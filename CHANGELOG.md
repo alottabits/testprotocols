@@ -5308,6 +5308,11 @@ their tags and PR history.
   `L3Rule` address pairs: the tuple when filled, else the text split at its commas (`"any"` and
   `None` are any address, the empty tuple). Each goes in the release that removes its text field.
   Migration: none. Proposal `docs/proposals/2026-12-25-filter-and-nat-rules.md` P7; PR #145.
+- **parameter** `testoperations.segmentation:find_matching_deny(dst_port)` — keyword-only,
+  `dst_port: int | None = None`: the destination port whose block is asked for. A rule that blocks
+  that port, or every port, is a match; `None` asks for a block of every port. It requires
+  *protocol* `TCP` or `UDP` and a port number from 1 to 65535 (`ValueError` otherwise).
+  Migration: none. no proposal; PR #152.
 
 #### Changed
 
@@ -5503,6 +5508,12 @@ their tags and PR history.
   error message) and `testoperations.homing:verify_home` — neutral words in place of a vendor's
   product and overlay names. Text only.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P14; PR #122.
+- **function** `testoperations.segmentation:find_matching_deny` — it ignored the ports of a rule,
+  so a rule that blocks TCP port 22 alone was found as the block of all TCP traffic. Without
+  `dst_port` only a rule that blocks every port is a match now, and a rule limited by its source
+  port never is. A later rule that blocks every port is still found. The ports are read in either
+  form of the record; a malformed port text on a rule that matches otherwise raises `ValueError`.
+  no proposal; PR #152.
 
 #### Consumer action
 
@@ -5543,6 +5554,11 @@ their tags and PR history.
   not compare equal to a rule read from a driver that has not yet filled the field: a test
   confirms the rule with `find_matching_deny`, not with `==` or `in`.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P11; PR #122.
+- **function** `testoperations.segmentation:find_matching_deny` — a test that confirmed a block by
+  a rule for some ports passed wrongly and now finds no match (`None`). A test that means one port
+  passes `dst_port=`; a test that means all traffic of the protocol needs a rule that blocks every
+  port. A rule that names a source port is not found, with or without `dst_port`.
+  no proposal; PR #152.
 - **operations** `testoperations.segmentation:SpokeCandidate`, `select_roles` — a keyword
   caller passes `model=` and `source_model=`, and a reader reads `.model`; a consumer that runs
   with warnings as errors migrates its `select_roles` calls before it upgrades, or filters the
