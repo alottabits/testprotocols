@@ -5312,7 +5312,7 @@ their tags and PR history.
   `dst_port: int | None = None`: the destination port whose block is asked for. A rule that blocks
   that port, or every port, is a match; `None` asks for a block of every port. It requires
   *protocol* `TCP` or `UDP` and a port number from 1 to 65535 (`ValueError` otherwise).
-  Migration: none. no proposal; PR #FFF.
+  Migration: none. no proposal; PR #152.
 
 #### Changed
 
@@ -5513,7 +5513,7 @@ their tags and PR history.
   `dst_port` only a rule that blocks every port is a match now, and a rule limited by its source
   port never is. A later rule that blocks every port is still found. The ports are read in either
   form of the record; a malformed port text on a rule that matches otherwise raises `ValueError`.
-  no proposal; PR #FFF.
+  no proposal; PR #152.
 
 #### Consumer action
 
@@ -5558,7 +5558,7 @@ their tags and PR history.
   a rule for some ports passed wrongly and now finds no match (`None`). A test that means one port
   passes `dst_port=`; a test that means all traffic of the protocol needs a rule that blocks every
   port. A rule that names a source port is not found, with or without `dst_port`.
-  no proposal; PR #FFF.
+  no proposal; PR #152.
 - **operations** `testoperations.segmentation:SpokeCandidate`, `select_roles` — a keyword
   caller passes `model=` and `source_model=`, and a reader reads `.model`; a consumer that runs
   with warnings as errors migrates its `select_roles` calls before it upgrades, or filters the
