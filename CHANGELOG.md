@@ -3299,7 +3299,9 @@ their tags and PR history.
   keyword-only, last on `BgpNeighbor`: the session switch and the switch of the exchange of IPv4
   unicast routes, each as the setting that applies to the neighbour (its own, else that of its peer
   group or template, else the device's default); the two are independent, and neither is the session's
-  state nor part of what identifies the neighbour. `enabled: bool = True`, keyword-only, last on
+  state nor part of what identifies the neighbour. On a write, a value that applies once the whole
+  request is written needs nothing; another is written as the neighbour's own setting, never on its
+  group. `enabled: bool = True`, keyword-only, last on
   `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
   its settings), independent of `passive`. `disabled_areas: list[str] = []`, keyword-only, last
   on `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
@@ -3311,7 +3313,8 @@ their tags and PR history.
   position: a released positional construction stays valid, and the new fields are named.
   Migration: a driver whose
   family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #132.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7 and its "Design delta
+  (2026-12-28)"; PRs #132, #155.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
   `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
   keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last

@@ -5186,7 +5186,8 @@ corrected in the drivers.
   families read the group's value already, so the field had two meanings. Both fields stay settings: `ipv4_unicast`
   `True` says that the exchange is switched on, also with no route to exchange or the session down. The switch of the
   whole process stays `BgpConfig.enabled`. A write that changes a value writes the neighbour's own setting, never its
-  group. The fields are new in the coming release, so no released member changes. The group itself becomes visible
+  group. A neighbour the request states ends with the values stated for it, also where the same request changes its
+  group through a range: it then gets its own setting, or is refused per value. The fields are new in the coming release, so no released member changes. The group itself becomes visible
   through a proposal of its own (`GAPS.md`, 2026-12-28). *Accepted by the maintainer on 2026-12-28.*
 
 ---

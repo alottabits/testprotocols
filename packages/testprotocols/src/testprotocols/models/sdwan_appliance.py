@@ -2139,7 +2139,9 @@ class BgpNeighbor:
 
     On a write, a value that applies already writes nothing. Another value is written as the
     neighbour's own setting, never on its group, and is refused per value where the family has no
-    form for it.
+    form for it. "Applies already" is judged against what the whole request leaves: a neighbour
+    stated at the old value, in a request that changes its group through a range
+    (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused.
 
     A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
     address twice in one request is a caller error (``ValueError``).
@@ -2226,7 +2228,7 @@ class BgpNeighborRange:
     accepted_as: tuple[AsRange, ...] | None  # None = any number; () = none until one is named
     group: str | None = None  # the device's peer group; None = the range has none
     enabled: bool = True  # the switch that applies; False = held off
-    ipv4_unicast: bool = True  # False = held not activated
+    ipv4_unicast: bool = True  # as enabled; False = held off
 
 
 @dataclass
@@ -2277,8 +2279,10 @@ class BgpConfig:
     that also serves others, they are written there, and the driver's docstring names what changes
     with them: ``BgpNeighbor.remote_as``, ``enabled`` and ``ipv4_unicast`` of each neighbour of the
     group that holds no such setting of its own, and the other ranges
-    (``docs/archetypes/README.md``, "Shared-object scope"). A request that states two different
-    values for one such place is refused per value.
+    (``docs/archetypes/README.md``, "Shared-object scope"). A neighbour the request states ends with
+    the values stated for it: where the group's new value is another, the neighbour's is written as
+    its own setting, or refused per value, naming the neighbour, where the family has no form for
+    it. A request that states two different values for one such place is refused per value.
     """
 
     enabled: bool

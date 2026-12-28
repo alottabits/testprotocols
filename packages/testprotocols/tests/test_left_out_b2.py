@@ -506,4 +506,9 @@ def test_the_role_of_an_anycast_gateway() -> None:
         "``BgpNeighbor.remote_as``, ``enabled`` and ``ipv4_unicast`` of each neighbour of the group"
         " that holds no such setting of its own" in bgp
     )
+    assert (
+        "A neighbour the request states ends with the values stated for it: where the group's new"
+        " value is another, the neighbour's is written as its own setting, or refused per value,"
+        " naming the neighbour, where the family has no form for it." in bgp
+    )
     assert "mean what they mean on ``BgpNeighbor``" in _doc(BgpNeighborRange)

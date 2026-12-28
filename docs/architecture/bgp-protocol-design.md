@@ -357,7 +357,8 @@ The session of such a neighbour is in no read (`GAPS.md`, 2026-12-27).
 template, else the device's default (the own-state proposal's "Design delta (2026-12-28)"). Both are
 settings: `ipv4_unicast` `True` says that the exchange is switched on, also with no route to
 exchange or the session down. A write that changes a value writes the neighbour's own setting and
-never its group. The group itself, and which group a neighbour is in, are in no read yet
+never its group. A neighbour the request states ends with the values stated for it, also where the
+same request changes its group through a range. The group itself, and which group a neighbour is in, are in no read yet
 (`GAPS.md`, 2026-12-28).
 
 `vrf` `None` is the instance the driver works in by default
