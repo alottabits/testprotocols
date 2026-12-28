@@ -98,22 +98,28 @@ class SdwanPolicyManager(Protocol):
         *name* is the key, one policy per name (``SLAPolicy``): the member creates the policy
         ``policy.name`` or updates it in place.
 
-        The record is complete: after the write the policy holds the thresholds given and no others.
-        A threshold given as ``None`` is removed where the policy held one; it never means "leave as
-        it is". A family that cannot hold a policy without that threshold refuses ``None`` per value
-        (``NotSupportedError``), naming the field, before anything is sent. A family that cannot
-        hold a policy without any threshold refuses ``None`` for all of them in the same way. A
-        family that has no voice-quality threshold refuses a *min_mos* other than ``None`` per
-        value, naming the field, and its read reports ``None``. The driver never writes a figure in
-        the place of ``None``, neither a large one nor the device's own default.
+        The record is complete: after the write the policy holds the thresholds and conditions given
+        and no others. A field given as ``None``, or ``False`` for *use_remote_status*, takes away
+        what the policy held there. It never means "leave as it is" ("``None`` in a request",
+        ``docs/archetypes/README.md``). A family that has no such threshold or condition refuses a
+        value per value (``NotSupportedError``), naming the field, and its read reports ``None`` or
+        ``False``. A family that cannot hold a policy without a given threshold, or without any,
+        refuses ``None`` in the same way. All refusals come before anything is sent. The driver
+        never writes a figure in the place of ``None``, neither a large one nor the device's own
+        default.
 
-        The same holds for *unreported_conditions*. A word of *unreported_conditions* that the held
-        policy carries keeps that condition; a held condition the tuple leaves out is removed, as a
-        threshold given as ``None`` is. A word that no held policy of the name carries is refused
-        per value (``NotSupportedError``), before anything is sent, since the record cannot say what
-        the condition is. So a removed condition cannot be put back through this function. To change
-        one threshold and keep the rest, a caller writes the policy it read with that threshold
-        replaced.
+        *unreported_conditions* is no input. The words of the request must be those of the held
+        policy, and the conditions then stay as they are. A request that leaves a held word out is
+        refused per value, naming the word, since the condition could not be put back;
+        ``remove_sla_policy`` is the way out, which takes the policy whole. A word the held policy
+        does not carry is refused per value too, and so is any word for a policy the device does not
+        hold. A value for a field whose held form is among the words is refused per value, naming
+        both. To change one threshold and keep the rest, a caller writes the policy it read with
+        that threshold replaced (``dataclasses.replace``).
+
+        A probe the device does not hold is a ``KeyError``, naming it. The member creates no probe.
+        A name that two held probes answer to is refused per value, naming them, save where the held
+        limit names one of them already: that one stays.
         """
         ...
 
@@ -122,8 +128,8 @@ class SdwanPolicyManager(Protocol):
 
         *name* is the key, one policy per name (``SLAPolicy``); ``KeyError`` where none answers.
 
-        A removed policy comes back without its *unreported_conditions*: ``configure_sla_policy``
-        refuses a word that no held policy carries.
+        The policy goes whole, its *unreported_conditions* included. These cannot be written back:
+        ``configure_sla_policy`` accepts no word that the held policy does not carry.
         """
         ...
 
@@ -208,6 +214,10 @@ class SdwanPolicyManager(Protocol):
         express arbitrary performance thresholds raise unsupported-capability
         for such rules rather than approximating.
 
+        A rule given with *when_no_path_meets* ``None`` holds no such setting after the write: a
+        held value is taken away. A family without the setting refuses a value per value
+        (``UplinkSelectionRule``).
+
         On a family whose overlay exclusions are rules of this policy list
         (``SiteToSiteVpn.set_vpn_exclusions``), a rule carrying the exclusion members' mark (the tag
         or name mark the driver writes, which its docstring states) is neither reported nor written,
@@ -256,6 +266,8 @@ class SdwanPolicyManager(Protocol):
 
         Every rule is reported but those named below; a match condition the record has no field for
         is named in the rule's ``unreported_matches`` (``UplinkSelectionRule``).
+        *when_no_path_meets* is ``None`` where the rule holds no such setting, and on a family
+        without one.
 
         On a family whose overlay exclusions are rules of this policy list
         (``SiteToSiteVpn.get_vpn_exclusions``), a rule carrying the exclusion members' mark (the
@@ -275,18 +287,16 @@ class SdwanPolicyManager(Protocol):
         """Return the configured SLA policies (performance classes).
 
         The paired read of ``configure_sla_policy`` / ``remove_sla_policy``:
-        the thresholds the product applies, in the units of ``SLAPolicy``, and
-        ``None`` for one the policy does not state; names as configured. Policies
-        the product created outside this session are included — a caller
-        arranging classes captures this read as its restore reference and
-        removes only what it configured.
+        the thresholds and conditions the product applies, in the units of
+        ``SLAPolicy``, and ``None`` for one the policy does not state; names as
+        configured. Policies the product created outside this session are
+        included — a caller arranging classes captures this read as its restore
+        reference and removes only what it configured.
 
         A figure the device stores but does not apply reads ``None``. Where the device applies a
         threshold and does not publish the figure, ``None`` would be false: the read raises the
-        no-acknowledgement error, naming the policy and the field.
-
-        ``SLAPolicy`` says what *min_mos* and *unreported_conditions* report. ``None`` in *min_mos*
-        is read also where the family has no such threshold.
+        no-acknowledgement error, naming the policy and the field. ``None`` is read also where the
+        family has no such threshold or condition.
 
         A family whose classes are fixed, so that both writes are refused whole, refuses this read
         whole too (``NotSupportedError``): ``[]`` would say that no class steers the traffic.

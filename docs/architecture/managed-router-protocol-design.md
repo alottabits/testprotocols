@@ -6893,6 +6893,16 @@ stay open, each with the behaviour it states until it is made.
   them in both directions and 1 for the downlink only; the other 3 refuse it per
   value. `set_uplink_bandwidth` takes *down_burst* and *up_burst*, and
   `BandwidthLimit` (M76) carries them. No row is added: no member is new.
+- **2026-12-28 — delta: an SLA policy that says what the device judges a path
+  by.** The SLA-policy proposal
+  (`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1 and P2; its `feat!:`
+  PR) changes `SLAPolicy` and `UplinkSelectionRule`, which `SdwanPolicyManager`
+  brings to the tier `WanEdgeRouterDevice`. A tier driver builds the policy from
+  probes and tracks (§6, "SD-WAN policy"). A measure the probe does not judge
+  reads `None`. What its track judges beyond the fields goes to
+  `SLAPolicy.unreported_conditions`. A field or a value the family has no form
+  for is refused per value. No reviewed driver implements the capability on this
+  tier, and no page was read for it. No row is added: no member is new.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

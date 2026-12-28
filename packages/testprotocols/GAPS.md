@@ -2865,3 +2865,30 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 **Trigger to act:** a page or a device check that shows a form that clears the server, for example an empty or an absent host: the driver then sends it for the empty list, and the exception ends.
 **Out of scope right now because:** no form is invented, and a switch-off is never sent in place of a removal. `enabled=False` stops the log, and another server can take the held one's place.
 **Cross-references:** `syslog_config.py`, `models/syslog.py`; `docs/archetypes/README.md` ("Undo", *Removals*; "Refusal grounds").
+
+---
+
+## 2026-12-28 — `SLAPolicy.min_mos`: one figure can be a different bar on two families [priority: low]
+
+**Signal:** `docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1. The voice-quality score behind the threshold is worked out with a codec the family chooses, and the record does not name it. So one `min_mos` can be a different bar on the 2 appliance families that hold it.
+**Trigger to act:** a test that compares one figure, or one failover, across the two families.
+**Out of scope right now because:** how a device measures a path is no condition of the policy; the driver's docstring names the codec.
+**Cross-references:** `models/wan_edge.py` (`SLAPolicy`, `PathMetrics.mos`), `sdwan_policy_manager.py` (`configure_sla_policy`).
+
+---
+
+## 2026-12-28 — `SLAPolicy`: limits on application measurements, held as a hard and a soft limit [priority: low]
+
+**Signal:** `docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1. On 1 appliance family a policy also limits what the device measures of an application (the failure rate of connections, the round trip, the response time), each as a hard and as a soft limit. No page tells how the two differ, so no field states them: each is a word of `unreported_conditions` with its figure, and a write keeps it.
+**Trigger to act:** a page that tells hard from soft, or the device check that shows which of the two the controller's own page stores; and a test that has to set such a limit.
+**Out of scope right now because:** a field needs one stated meaning (`docs/archetypes/README.md`, "A condition a test needs has a field").
+**Cross-references:** `models/wan_edge.py` (`SLAPolicy.unreported_conditions`).
+
+---
+
+## 2026-12-28 — performance policy rules that no function reports [priority: medium]
+
+**Signal:** `docs/proposals/2026-12-27-sla-policy-thresholds.md`, P2. On 1 appliance family the rule that names an SLA policy is no steering rule. It is a rule of a separate performance policy, with a match, an order and actions of its own, one of which says what happens where no path meets the policy. No function reports these rules. `UplinkSelectionRule.performance_class` and `when_no_path_meets` read `None` there and refuse a value.
+**Trigger to act:** a test that has to read or write such a rule, or to see why the device moved the traffic there.
+**Out of scope right now because:** joining the action to a steering rule needs a match the driver would have to work out ("Nothing derived"), and a function of its own needs its own evidence.
+**Cross-references:** `sdwan_policy_manager.py` (`get_uplink_selection`, `get_sla_policies`), `models/sdwan_appliance.py` (`UplinkSelectionRule`).

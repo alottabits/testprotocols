@@ -553,7 +553,7 @@ optional comment marker, is the annotation.
 | `ApplianceVlans.get_dhcp_leases` | Prisma SD-WAN, Arista SD-WAN (VeloCloud) | no lease, binding or client-address read is published |
 | `L3Firewall.set_inbound_rules`, `get_inbound_rules` | Arista SD-WAN (VeloCloud) | inbound traffic is blocked unless port-forwarding or 1:1 NAT rules admit it (6.0 Administration Guide, "Firewall Overview") |
 | `L3Firewall.set_vpn_rules`, `get_vpn_rules` | Arista SD-WAN (VeloCloud) | the firewall module holds one outbound list per segment, none scoped to overlay traffic |
-| `SdwanPolicyManager.configure_sla_policy`, `remove_sla_policy`, `get_sla_policies` | Arista SD-WAN (VeloCloud) | the application SLAs are fixed per traffic class (6.0 Administration Guide, "Configure Business Policy"); the read since 2026-12-27 (the delta of that date) |
+| `SdwanPolicyManager.configure_sla_policy`, `remove_sla_policy`, `get_sla_policies` | Arista SD-WAN (VeloCloud) | the application SLAs are fixed per traffic class (6.0 Administration Guide, "Configure Business Policy"); the read since 2026-12-28 (the delta of that date) |
 
 `Router.get_telemetry` and `ContentFiltering.get_url_rules`, deprecated in 0.13.0,
 return their successors' records in the released form on all five families.
@@ -868,22 +868,6 @@ others as held. P2: 1 writes *tls_profile*; on 2 an entry that names a certifica
 the read raise until its role is established. P3: 1 implements the switch pair, for the
 segment (`GAPS.md`, 2026-12-27).
 
-**2026-12-27 — an SLA policy that states no threshold.** The sla-policy-thresholds proposal
-(`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1; its `feat:` PR) changes these members;
-the record above and its deltas stand as first written, save the row of the refused SLA members,
-which gains `get_sla_policies`. The three thresholds of `SLAPolicy` are `float | None`, default
-`None`: the policy states no such threshold. Of the 5 appliance families, 4 hold a policy with a
-threshold left out, each in a form of its own (the table of that date in
-`typed-path-steering-protocol-design.md`). The 1 whose classes are fixed refuses
-`get_sla_policies` whole, as it refuses both writes (the maintainer's decision of 2026-12-27): its
-stored latency thresholds serve a quality score, and `[]` would say that no class steers the
-traffic. Its count of unsupported members above rises by one, and its members mapped with a stated
-gap fall by one. The record gains `min_mos`, a minimum on the voice-quality score, by the
-maintainer's decision of the same day: 2 of the 5 families hold it (FortiGate, Prisma SD-WAN), 2
-refuse a value per value, and the 1 with fixed classes has no such policy. It also gains
-`unreported_conditions`, the words of each condition the device holds for the policy that no field
-states: 3 of the 5 families can hold one.
-
 **2026-12-27 — every rule, every instance.** The every-rule-shown proposal
 (`docs/proposals/2026-12-27-every-rule-shown.md`, P1 to P8; its `feat:` PR) changes these
 members; the record above and its deltas stand as first written, and where they say otherwise
@@ -935,3 +919,20 @@ are of the 5 appliance families, from the proposal. P1: 1 holds a burst for a ru
 amount in bytes; 2 hold a limit without one and refuse a burst per value; the other 2 refuse a
 limit in kbit/s on a rule already. P2: none holds a burst for an uplink's limit: 2 refuse it per
 value, and 3 refuse the member whole, as before.
+
+**2026-12-28 — an SLA policy that says what the device judges a path by.** The SLA-policy proposal
+(`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1 and P2; its `feat!:` PR) changes these
+members; the record above and its deltas stand as first written, save the row of the refused SLA
+members, which gains `get_sla_policies`. Counts are of the 5 appliance families, from the proposal;
+each family's form is in the tables of that date in `typed-path-steering-protocol-design.md`. P1:
+the three thresholds of `SLAPolicy` are `float | None`, default `None`: the policy states no such
+threshold. 4 hold a policy with a threshold left out. The 1 whose classes are fixed refuses
+`get_sla_policies` whole, as it refuses both writes: its stored latency thresholds serve a quality
+score, and `[]` would say that no class steers the traffic. Its count of unsupported members above
+rises by one, and its members mapped with a stated gap fall by one. 2 hold `min_mos`; 1 each holds
+`use_remote_status`, `probe_thresholds`, `best_path_fallback` and `utilization_thresholds`; of the 4,
+those without a field refuse a value per value. `unreported_conditions` names what no field states, on 1 for a
+documented form. P2: 1 holds `UplinkSelectionRule.when_no_path_meets`. The four fields that 1 family
+holds, and the values of P2, are the maintainer's stated exception of 2026-12-28 to the bar of two
+families (`docs/archetypes/README.md`, "The evidence bar"), which stands: without a field a test
+could see the condition and not set it.

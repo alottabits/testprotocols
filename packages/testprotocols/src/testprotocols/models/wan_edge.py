@@ -146,9 +146,84 @@ class RouteEntry:
     vrf: str | None = None
 
 
+class PathMeasure(StrEnum):  # request and result
+    """A figure by which a device compares paths (``BestPathFallback.criteria``)."""
+
+    LATENCY = "latency"
+    JITTER = "jitter"
+    LOSS = "loss"
+
+
+@dataclass(frozen=True)
+class BestPathFallback:
+    """How the device picks a path where no path meets the policy.
+
+    *criteria* names the measures in the order the device applies them. It holds at least one, and
+    none twice: anything else is a caller error (``ValueError``). A tolerance widens "best": each
+    path whose figure lies within it of the best figure counts as equally good. With a latency
+    tolerance of 10 and a best path at 110 ms, every path up to 120 ms is as good. Latency and
+    jitter tolerances are in milliseconds, 0 or more. The loss tolerance is in percentage points, 0
+    to 100: with ``1`` and a best path at 2 %, a path at 3 % is as good. ``None`` means that the
+    policy states no such tolerance.
+    """
+
+    criteria: tuple[PathMeasure, ...]  # in the order they are applied; one to three, none twice
+    latency_tolerance_ms: float | None = None  # milliseconds; None: no such tolerance
+    jitter_tolerance_ms: float | None = None  # milliseconds; None: no such tolerance
+    loss_tolerance_percent: float | None = None  # percentage points; None: no such tolerance
+
+
+@dataclass(frozen=True)
+class ProbeLimit:
+    """A limit on one figure of one probe.
+
+    *maximum* is in the unit of the field that holds the limit: milliseconds from 0 for latency and
+    jitter, a percentage from 0 to 100 for loss and for the two failure rates. *probe* is the
+    probe's name, as the device lists it, and never the device's internal number. It is the same
+    name ``ProbeConfig`` has where the device class also manages its probes. An empty name is a
+    caller error. What the figure covers follows from the probe: the latency of an echo probe is a
+    round trip.
+    """
+
+    maximum: float  # in the unit of the field that holds it
+    probe: str  # the name of the probe that measures the figure
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProbeThresholds:
+    """Limits on what separate probes measure (``SLAPolicy.probe_thresholds``).
+
+    ``None``: no such limit. Each limit names its own probe, and two limits may name different ones.
+    *max_dns_failure_percent* is the share of name lookups that fail,
+    *max_connection_failure_percent* the share of connections that cannot be set up.
+    """
+
+    max_latency_ms: ProbeLimit | None = None
+    max_jitter_ms: ProbeLimit | None = None
+    max_loss_percent: ProbeLimit | None = None
+    max_dns_failure_percent: ProbeLimit | None = None
+    max_connection_failure_percent: ProbeLimit | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class UtilizationThresholds:
+    """Limits on how busy the device and its circuits are.
+
+    Each is a percentage from 0 to 100: the circuit, the concurrent flows, the processor, the memory
+    and the disk. Above a limit the device raises an incident. No limit here moves traffic, and a
+    rule that uses the policy does not fail over on it. ``None``: no such limit.
+    """
+
+    max_circuit_percent: float | None = None
+    max_flows_percent: float | None = None
+    max_cpu_percent: float | None = None
+    max_memory_percent: float | None = None
+    max_disk_percent: float | None = None
+
+
 @dataclass
 class SLAPolicy:
-    """Holds SLA thresholds for latency, jitter, packet loss and the voice-quality score.
+    """Holds the thresholds and the further conditions of an SLA policy.
 
     *name* is the key, one policy per name (``docs/proposals/README.md``, question 12, *Identity*;
     ``docs/archetypes/README.md``, "Matched by key"): ``SdwanPolicyManager.configure_sla_policy``
@@ -157,20 +232,34 @@ class SLAPolicy:
 
     ``None`` in a threshold means that the policy states no such threshold: the device does not
     judge a path by that measure for this policy. ``0`` is a threshold like any other and never
-    means "none". Latency and jitter are in milliseconds, 0 or more. Loss is a percentage from 0
-    to 100, so ``1`` is one percent. *min_mos* is a minimum, where the other three are maxima: a
-    path whose voice-quality score (Mean Opinion Score, MOS) is below it does not meet the
-    policy. The score runs from 1 to 5, 5 the best. A figure outside these limits, or one that is
-    not a finite number, is a caller error (``ValueError``).
+    means "none". Latency and jitter are in milliseconds, 0 or more. Loss is a percentage from 0 to
+    100, so ``1`` is one percent. *min_mos* is a minimum, where the other three are maxima: a path
+    whose voice-quality score (Mean Opinion Score, MOS) is below it does not meet the policy. The
+    score runs from 1 to 5, 5 the best.
 
-    *unreported_conditions* names each condition by which the device judges or chooses a path
-    under this policy and that no field states, in the device's own words, with its value where it
-    has one (``remote``, ``hard_limit_app_metrics.max_rtt=100``). The words are sorted, so two
-    reads of one policy are equal. The empty tuple means that the thresholds are the whole
-    policy. ``None`` for all four thresholds and ``()`` is a policy without any condition; with a
-    word it is not. It is not *unreported_matches* of the rule records: it says when a path is
-    good enough, not which traffic is meant, and it is no part of the key. How the device
-    measures a path is no condition: the driver's docstring names such a setting.
+    *use_remote_status*: ``True`` means that the device also judges a path by the SLA status the
+    other end reports. ``False`` means that it does not. It is a setting, not the status itself.
+
+    *probe_thresholds*: limits on what a separate probe measures, beside the device's own
+    measurement of the path. *best_path_fallback*: how the device picks a path where none meets the
+    policy. It takes effect for a rule whose *when_no_path_meets* is ``UnmetPolicyAction.BEST_PATH``
+    (``UplinkSelectionRule``). *utilization_thresholds*: limits above which the device raises an
+    incident. They steer no traffic. ``None`` in any of the three means that the policy states none.
+
+    *unreported_conditions* names each condition of the policy that no field states, or that its
+    field cannot state in full, in the device's own words and with its value
+    (``hard_limit_app_metrics.max_rtt=100``, not ``hard_limit_app_metrics.max_rtt``). A field that
+    cannot state the held form then reads as if nothing were held, and the word says what is. The
+    words are sorted, so two reads of one policy are equal. The empty tuple means that the fields
+    are the whole policy. The words are a signal for the reader and no input ("Device text is a
+    signal", ``docs/archetypes/README.md``). They are no part of the key, and they are not
+    *unreported_matches* of the rule records: they say when a path is good enough, not which traffic
+    is meant. How the device measures a path is no condition: the driver's docstring names such a
+    setting.
+
+    A figure outside its limits, or one that is not a finite number, is a caller error
+    (``ValueError``). So is an empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: ``None``
+    says "none".
     """
 
     name: str
@@ -178,6 +267,10 @@ class SLAPolicy:
     max_jitter_ms: float | None = None  # milliseconds; None: no such threshold
     max_loss_percent: float | None = None  # 0 to 100; None: no such threshold
     min_mos: float | None = field(default=None, kw_only=True)  # 1 to 5, a minimum; None: none
+    use_remote_status: bool = field(default=False, kw_only=True)
+    probe_thresholds: ProbeThresholds | None = field(default=None, kw_only=True)
+    best_path_fallback: BestPathFallback | None = field(default=None, kw_only=True)
+    utilization_thresholds: UtilizationThresholds | None = field(default=None, kw_only=True)
     unreported_conditions: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
