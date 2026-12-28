@@ -2226,6 +2226,19 @@ their tags and PR history.
   found = next(p for p in sdwan.get_sla_policies() if p.name == "voice")
   sdwan.configure_sla_policy(dataclasses.replace(found, max_latency_ms=100.0))
   ```
+- **field** `testprotocols.models:UplinkSelectionRule.when_no_path_meets` — new, `None` by default:
+  a rule that `testprotocols.sdwan_policy_manager:SdwanPolicyManager.set_uplink_selection` writes
+  without it holds no such setting afterwards, where a released call kept a held "drop" or "best
+  path" without saying so. Migration: a driver whose device has the setting reports it, writes it
+  and takes it away for `None`; every other driver refuses a value per value; a caller builds the
+  write from the read. The default is a recorded maintainer departure
+  (`docs/architecture/precise-types-design.md`, "The no-period exception", the note of 2026-12-28).
+  Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #SSS.
+  ```python
+  # After (0.14.0): a rule changed from the read keeps its action
+  rules = [dataclasses.replace(r, preferred_uplink="wan2") for r in sdwan.get_uplink_selection()]
+  sdwan.set_uplink_selection(rules)
+  ```
 - **protocol member** `testprotocols.static_routes:StaticRoutes.list_vrfs` — new mandatory member:
   the routing instances the device holds, `None` for the one the driver works in by default.
   Migration: `return [None]` where the device holds no other instance, else implement it or raise
@@ -3577,7 +3590,8 @@ their tags and PR history.
   keyword-only: whether the device also judges a path by the SLA status the other end reports
   (`bool = False`); limits on what a separate probe measures; how the device picks a path where none
   meets the policy; and limits on how busy the device is, which raise an incident and steer no
-  traffic (each `None` by default, "the policy states none"). A family without a condition refuses a
+  traffic (each `None` by default: no such condition in a form the field can state; a word of
+  `unreported_conditions` stands for one held in another form). A family without a condition refuses a
   value per value, naming the field, and reads `None` or `False`. A probe the device does not hold
   is a `KeyError`. A released construction stays valid. Migration: a driver reports and writes each
   one its device has, and refuses the others. Proposal

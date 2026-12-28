@@ -179,6 +179,14 @@ no bar; it is split or tagged even where one family shows it
 then placed is unchanged: the paragraph above decides whether it is core, a
 tier, or a documented per-method unsupported case.
 
+*Added 2026-12-28.* One stated exception, by the maintainer's decision of that
+day (`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1, *The bar*, and
+P2): `SLAPolicy.use_remote_status`, `probe_thresholds`, `best_path_fallback`
+and `utilization_thresholds`, and `UplinkSelectionRule.when_no_path_meets`,
+each rest on one family. Without a field a test could see the condition and
+not set it, since no write takes device words from a test ("Device text is a
+signal"). The bar itself does not change.
+
 ## The reference corpus and the `conformance` check
 
 The maintainers keep a **private** reference corpus: one reference driver per
@@ -970,9 +978,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   no driver parses it. A write only compares it with what the device holds: to
   find the held rule it is part of ("Match conditions"), or to see that the
   caller knows what stays ("Conditions of an SLA policy"). Text the device
-  does not hold is refused per value. *Why:* a test that writes device words
-  works on one device only, and a mistake in such text cannot be told from a
-  condition.
+  does not hold is refused per value. Where a condition later gets a field and
+  its word stays beside it for the deprecation period, the driver writes the
+  field in the device's words and compares the texts; it does not read the
+  word. *Why:* a test that writes device words works on one device only, and a
+  mistake in such text cannot be told from a condition.
 - **A condition a test needs has a field.** Where a test has to set, change or
   remove such a condition, the condition gets a field of its own, with a
   neutral name and one stated meaning, through a proposal. *Why:* only a field

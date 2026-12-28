@@ -115,7 +115,7 @@ def test_each_condition_makes_another_policy() -> None:
         probe_thresholds=ProbeThresholds(max_latency_ms=ProbeLimit(80.0, "dc-echo")),
         best_path_fallback=BestPathFallback((PathMeasure.LOSS, PathMeasure.LATENCY)),
         utilization_thresholds=UtilizationThresholds(max_cpu_percent=90.0),
-        unreported_conditions=("soft_limit_app_metrics.max_rtt=100",),
+        unreported_conditions=("app_round_trip=100",),
     )
     assert dataclasses.replace(held) == held
     for field in dataclasses.fields(SLAPolicy)[4:]:
@@ -235,14 +235,28 @@ def test_the_models_package_exports_the_types(name: str) -> None:
         ),
         (
             SLAPolicy,
-            "They steer no traffic. ``None`` in any of the three means that the policy states "
-            "none.",
+            "``None`` in any of the three, or in one limit of *probe_thresholds* or "
+            "*utilization_thresholds*, means that the policy holds no such condition in a form "
+            "the field can state.",
+        ),
+        (
+            SLAPolicy,
+            "Where it holds one in another form, *unreported_conditions* has a word for it. So "
+            '"none held" is ``None`` with no word for that condition.',
+        ),
+        (
+            SLAPolicy,
+            '*use_remote_status* has no other form: ``False`` always means "not held".',
+        ),
+        (
+            SLAPolicy,
+            "they say how the device judges or picks a path, not which traffic is meant.",
         ),
         (
             SLAPolicy,
             "*unreported_conditions* names each condition of the policy that no field states, or "
             "that its field cannot state in full, in the device's own words and with its value "
-            "(``hard_limit_app_metrics.max_rtt=100``, not ``hard_limit_app_metrics.max_rtt``).",
+            "(``app_round_trip=100``, not ``app_round_trip``).",
         ),
         (
             SLAPolicy,
@@ -323,7 +337,8 @@ def test_the_records_say_what_a_field_means(record: type, sentence: str) -> None
         "policy whole.",
         "A word the held policy does not carry is refused per value too, and so is any word for a "
         "policy the device does not hold.",
-        "A value for a field whose held form is among the words is refused per value, naming both.",
+        "A field whose held form is among the words stays ``None`` in the request, as it was read, "
+        "and the condition stays; a value for it is refused per value, naming both.",
         "A probe the device does not hold is a ``KeyError``, naming it. The member creates no "
         "probe.",
     ],
@@ -421,7 +436,11 @@ def test_the_changelog_names_each_change(entry: str) -> None:
         "- **Device text is a signal.** Text in the device's own words that a read gives because "
         "no field states a condition (*unreported_matches*, *unreported_conditions*) tells the "
         "reader that the device holds something more. It is no input.",
-        "Text the device does not hold is refused per value.",
+        "Text the device does not hold is refused per value. Where a condition later gets a field "
+        "and its word stays beside it for the deprecation period, the driver writes the field in "
+        "the device's words and compares the texts; it does not read the word.",
+        "*Added 2026-12-28.* One stated exception, by the maintainer's decision of that day "
+        "(`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1, *The bar*, and P2)",
         "- **A condition a test needs has a field.** Where a test has to set, change or remove "
         "such a condition, the condition gets a field of its own",
         "The conditions of an SLA policy are the exception (next paragraph). *Conditions of an SLA "
@@ -454,3 +473,13 @@ def test_the_refused_read_is_in_the_row_of_the_two_writes() -> None:
         "| `SdwanPolicyManager.configure_sla_policy`, `remove_sla_policy`, `get_sla_policies` |"
         in _flat("docs/architecture/sdwan-appliance-protocol-design.md")
     )
+
+
+def test_the_migrations_of_the_policy_and_of_the_rule_stand_together() -> None:
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    kinds = [line for line in changelog.splitlines() if line.startswith("- **")]
+    rule = "- **field** `testprotocols.models:UplinkSelectionRule.when_no_path_meets` — "
+    at = [i for i, line in enumerate(kinds) if line.startswith(rule)]
+    assert len(at) == 2  # Breaking for driver authors, Consumer action
+    for i in at:
+        assert "`testprotocols.models:SLAPolicy.max_latency_ms`" in kinds[i - 1]

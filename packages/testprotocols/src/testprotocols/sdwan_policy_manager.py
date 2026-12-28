@@ -113,9 +113,10 @@ class SdwanPolicyManager(Protocol):
         refused per value, naming the word, since the condition could not be put back;
         ``remove_sla_policy`` is the way out, which takes the policy whole. A word the held policy
         does not carry is refused per value too, and so is any word for a policy the device does not
-        hold. A value for a field whose held form is among the words is refused per value, naming
-        both. To change one threshold and keep the rest, a caller writes the policy it read with
-        that threshold replaced (``dataclasses.replace``).
+        hold. A field whose held form is among the words stays ``None`` in the request, as it was
+        read, and the condition stays; a value for it is refused per value, naming both. To change
+        one threshold and keep the rest, a caller writes the policy it read with that threshold
+        replaced (``dataclasses.replace``).
 
         A probe the device does not hold is a ``KeyError``, naming it. The member creates no probe.
         A name that two held probes answer to is refused per value, naming them, save where the held

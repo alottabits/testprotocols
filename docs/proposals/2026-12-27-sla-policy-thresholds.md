@@ -4,8 +4,8 @@
 | --- | --- |
 | Date | 2026-12-27 |
 | Use case | `sla-policy-thresholds` — maintainer-originated: a test that reads or writes an SLA policy can tell a threshold of the device from no threshold at all, and sees each further condition of the policy, before 0.14.0 |
-| Round | 2 |
-| Status | `under review` |
+| Round | 3 |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -136,16 +136,18 @@ Everything else is proposed here.
   > *probe_thresholds*: limits on what a separate probe measures, beside the device's own measurement of the path.
   > *best_path_fallback*: how the device picks a path where none meets the policy. It takes effect for a rule whose
   > *when_no_path_meets* is ``UnmetPolicyAction.BEST_PATH`` (``UplinkSelectionRule``). *utilization_thresholds*:
-  > limits above which the device raises an incident. They steer no traffic. ``None`` in any of the three means that
-  > the policy states none.
+  > limits above which the device raises an incident. They steer no traffic. ``None`` in any of the three, or in one
+  > limit of *probe_thresholds* or *utilization_thresholds*, means that the policy holds no such condition in a form
+  > the field can state. Where it holds one in another form, *unreported_conditions* has a word for it. So "none held"
+  > is ``None`` with no word for that condition. *use_remote_status* has no other form: ``False`` always means "not
+  > held".
   >
   > *unreported_conditions* names each condition of the policy that no field states, or that its field cannot state in
-  > full, in the device's own words and with its value (``hard_limit_app_metrics.max_rtt=100``, not
-  > ``hard_limit_app_metrics.max_rtt``). A field that cannot state the held form then reads as if nothing were held,
-  > and the word says what is. The words are sorted, so two reads of one policy are equal. The empty tuple means that
+  > full, in the device's own words and with its value (``app_round_trip=100``, not ``app_round_trip``). The words are
+  > sorted, so two reads of one policy are equal. The empty tuple means that
   > the fields are the whole policy. The words are a signal for the reader and no input ("Device text is a signal",
   > ``docs/archetypes/README.md``). They are no part of the key, and they are not *unreported_matches* of the rule
-  > records: they say when a path is good enough, not which traffic is meant. How the device measures a path is no
+  > records: they say how the device judges or picks a path, not which traffic is meant. How the device measures a path is no
   > condition: the driver's docstring names such a setting.
   >
   > A figure outside its limits, or one that is not a finite number, is a caller error (``ValueError``). So is an
@@ -190,7 +192,8 @@ Everything else is proposed here.
   > then stay as they are. A request that leaves a held word out is refused per value, naming the word, since the
   > condition could not be put back; ``remove_sla_policy`` is the way out, which takes the policy whole. A word the
   > held policy does not carry is refused per value too, and so is any word for a policy the device does not hold. A
-  > value for a field whose held form is among the words is refused per value, naming both. To change one threshold
+  > field whose held form is among the words stays ``None`` in the request, as it was read, and the condition stays; a
+  > value for it is refused per value, naming both. To change one threshold
   > and keep the rest, a caller writes the policy it read with that threshold replaced (``dataclasses.replace``).
   >
   > A probe the device does not hold is a ``KeyError``, naming it. The member creates no probe. A name that two held
@@ -271,8 +274,10 @@ Everything else is proposed here.
   **4. What the read says.** `None` is not "the device did not say". A driver returns it only where the family's
   documentation shows the form of an absent threshold: a field left out, a `null`, or a measure that is not selected.
   For a threshold on latency, jitter, loss or the score, a form the driver does not know raises the no-acknowledgement
-  error, naming the field. A further condition in such a form is a word of `unreported_conditions`. A write followed
-  by the read gives the same record.
+  error, naming the field. A further condition in such a form is a word of `unreported_conditions`, and its field reads
+  `None`: "no such condition in a form this field states". One odd fallback or probe limit then does not make every
+  policy of the device unreadable, and the word keeps it visible. A test reads "none held" from `None` only where no
+  word stands for that condition. A write followed by the read gives the same record.
 
   **5. The other places that use the thresholds.**
 
@@ -291,6 +296,7 @@ Everything else is proposed here.
   each documented by one family. They are the exception the maintainer stated on 2026-12-28. The reason: without a
   field the policy has a condition a test can see and not set, and the alternative, a write that takes the device's
   words from a test, is ruled out. The exception covers these fields and the values of P2. It does not change the bar.
+  A dated sentence under "The evidence bar" cites this proposal, so that a later review finds the ground.
 
   **7. What gets no field.** A condition whose meaning no page settles stays a word. Today that is one family's limits
   on application measurements, which it holds twice, as a hard and a soft limit, without a page that says how the two
@@ -395,7 +401,7 @@ Everything else is proposed here.
     order, none twice. The client library has the same fifteen words, requires the field, and has no word for "None"
     [4]. So a fallback without a measure has no documented form: an empty *criteria* is a caller error, and what the
     Manager stores for the menu entry "None" is a device check. A held fallback without a measure, or with another
-    word, is a word of `unreported_conditions`.
+    word, is a word of `unreported_conditions`, and `best_path_fallback` reads `None` (part 4).
   - *Tolerance.* The guide's "variance", in ms, ms and %. Its formula for latency is "(best_latency, best_latency +
     latency_variance)", with the example 110 ms to 120 ms for 10 ms. For loss the example is 2 % to 3 % for 1 %, so
     the figure is in percentage points. The library takes 1 to 1000 ms and 0 to 100 %.
@@ -443,7 +449,8 @@ Everything else is proposed here.
 
   - *Naming the probe.* A probe has an `id` and a required `name` [15]. The driver resolves one to the other through
     "Get ProbeConfigList (v2.1)". No page says that a name is unique, so the docstring settles two probes of one name.
-    A held limit without a probe, or with an `id` that the list does not hold, is a word of `unreported_conditions`.
+    A held limit without a probe, or with an `id` that the list does not hold, is a word of `unreported_conditions`,
+    and that limit reads `None` (part 4).
   - *Transaction times.* For a DNS or HTTP probe the guide names a "Transaction Time", 1 to 500 ms, where it names a
     latency for an ICMP probe. The schema has no field for it. That it is stored as `latency` is inferred: a device
     check. The docstring is true either way, since the probe says what is timed.
@@ -574,7 +581,7 @@ Everything else is proposed here.
   rung fits: a driver has no place in the record to report it.
 - **Placement**: promote — `testprotocols.models.sdwan_appliance`.
 - **Affected**: `UplinkSelectionRule`; every driver of `set_uplink_selection` and `get_uplink_selection`;
-  `CHANGELOG.md`, *Added* and, for the departure, *Consumer action*; `precise-types-design.md`, the departure;
+  `CHANGELOG.md`, *Added* and, for the departure, beside the entries of P1, with the migration; `precise-types-design.md`, the departure;
   `typed-path-steering-protocol-design.md`, a dated note at "No `FailoverCriterion` enum",
   which stands: that enum would say when a rule fails over, this one what follows where nothing is left to fail over
   to. `GAPS.md`: one line, for the family whose performance policy rules are reported by no function (evidence below).
@@ -639,6 +646,8 @@ Everything else is proposed here.
   >   It is no input. No write creates or changes a condition from it, and no driver parses it. A write only compares
   >   it with what the device holds: to find the held rule it is part of ("Match conditions"), or to see that the
   >   caller knows what stays ("Conditions of an SLA policy"). Text the device does not hold is refused per value.
+  >   Where a condition later gets a field and its word stays beside it for the deprecation period, the driver writes
+  >   the field in the device's words and compares the texts; it does not read the word.
   >   *Why:* a test that writes device words works on one device only, and a mistake in such text cannot be told from
   >   a condition.
   > - **A condition a test needs has a field.** Where a test has to set, change or remove such a condition, the
@@ -662,7 +671,8 @@ Everything else is proposed here.
 - **Mechanism**: `extend`
   No contract change: driver-facing rules, for which the ladder has no rung.
 - **Placement**: promote — the document of the driver-facing rules.
-- **Affected**: `docs/archetypes/README.md`. The drivers of `SLAPolicy`. No driver of a rule list: "Match conditions"
+- **Affected**: `docs/archetypes/README.md`, with the dated sentence under "The evidence bar" (P1, *The bar*). The
+  drivers of `SLAPolicy`. No driver of a rule list: "Match conditions"
   already asks what the first rule says.
 - **Neutrality evidence**: not a matter of a family; the rules are on the contract's own records.
 
@@ -709,6 +719,27 @@ acknowledgement, and reads no state back after a write (`docs/archetypes/README.
 *New since the reviewed text*: the four further fields and their types (P1), P2 and P3, from the maintainer's
 decisions of 2026-12-28. The words that round 1 reported for the best-path fallback, the remote status, the probe
 limits and the utilization limits are fields now.
+
+## Round 3 — response to conditions
+
+| Condition or note | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1) | The first way. `None` in a further field means "no such condition in a form this field states", and a word stands for a held form it cannot state. `use_remote_status` never reads `False` beside a word | P1, docstrings of `SLAPolicy` and `configure_sla_policy`, part 4; the evidence on the fallback and on the probe |
+| C2 (P1, P2) | It is met by the `feat:` PR | Verification |
+| N1 (P1) | Taken: a neutral example | P1, docstring of `SLAPolicy` |
+| N2 (P1, P2) | Taken: a dated sentence under "The evidence bar" | P1, *The bar*; P3, *Affected* |
+| N3 (P3) | Taken: a sentence in the first rule | P3 |
+| N4 (P2) | Taken: both migrations stand together in the changelog | P2, *Affected* |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-28. Every item is accepted; each row names what binds the `feat:` PR.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-28 | every reference driver of the four families implemented before merge, and the refused read of the family with fixed classes recorded (Verification) |
+| P2 | accepted with conditions | 2026-12-28 | every reference driver of the four families implemented before merge, and the refused read of the family with fixed classes recorded (Verification) |
+| P3 | accepted | 2026-12-28 | the document of the driver-facing rules says it |
 
 ---
 
@@ -795,3 +826,100 @@ No finding. `configure_sla_policy` is the only writer of the thresholds, the sco
 - N2 (P1): `WanEdgeRouterDevice` composes the capability from probes and tracks. A driver there reports in `unreported_conditions` what its track conditions on, beyond the three measures. A line on that in the managed-router design's dated note would help the first tier driver.
 - N3 (P1): A MOS threshold is judged against a score the family computes with a codec of its choice. The delta leaves the codec to the drivers' docstrings as "how measured", which is acceptable. If a test ever compares one figure across the two families, a `GAPS.md` pointer would record that the same `min_mos` can mean a different bar.
 - N4 (P1): The fixed-class family's citations are thin: [8] could not be opened again, and [9]'s quoted sentence comes from a search extract. A fuller citation would help at the next design delta. It does not change the decision, because that family refuses both writes and, after this change, the read.
+
+---
+
+<!-- reviewer: reviewing-change-proposals sha: c7f757fe8158495301eb1418f37fa15c46be2600 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Not a status refresh: the delta since db315cb folds back C1–C5, and it also adds new design. That design is four further fields of `SLAPolicy` with four new records and the enum `PathMeasure` (P1), a new item P2 (`UplinkSelectionRule.when_no_path_meets`, `UnmetPolicyAction`) and a new item P3 (two driver-facing rules). So this review counts as a round (round 2). P1's new fields, P2 and P3 are reviewed in full (escalated, step 6). The retype and the `None` default of the three thresholds are carried from db315cb.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | C1–C5 of round 1 are met or deferred. The retype and the `None` default of the three thresholds are carried from db315cb. The four further fields are sound. One gap: the docstring gives `None` in them two meanings, "none held" and "held in a form the field cannot state" (C1). The `feat:` conditions are carried (C2). |
+| P2 | accept with conditions | yes | A closed two-value setting on the rule. Its `None` has one meaning, the dependency on the class's fallback follows "No side effects", 3, and every family's form is cited. It is bound only by the `feat:` conditions (C2). |
+| P3 | accept | yes | Two rules that agree with "Match conditions" and "Refusal grounds". The paragraph names the sentence it is an exception to, as "Stated deviations" requires. Notes only. |
+
+The PR still adds one file, `docs/proposals/2026-12-27-sla-policy-thresholds.md` (`KIND=proposal`). The delta touches only that file. The round-1 review is appended to the document, as the README requires.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-27-sla-policy-thresholds.md:189` (refused per value before any request, naming the word, `remove_sla_policy` as the way out); `:650`–`:660` (the paragraph, and the sentence of "Match conditions" it is an exception to, with the added cross-reference) |
+| C2 | met | `…:300`–`:321` (a ground for each step, the five new fields included, recorded as a second departure beside the first); `:237`–`:245` (the migration built from the read); `:323`–`:328` (consumer check); `:336`, `:340` (changelog and `precise-types-design.md` in Affected) |
+| C3 | met | `…:431`–`:436`: the sentence is gone. The score is read from the query call, every page. A profile the query does not return raises, so a held score never reads `None` |
+| C4 | met | `…:142`–`:145` (each word with its value, `…=100`, not the bare name); `:650`; `:459`–`:462` (the application limits as words with block and figure) |
+| C5 | deferred | `…:685`–`:690` binds the `feat:` PR to (a) and (b). (c) is now unconditional in Affected (`:336`–`:337`, `:344`–`:345`) and lands with the decision-file change |
+
+### 0. Neutrality
+Met for the whole document. In the new text, vendor and product names, schema names and error codes appear only in the Neutrality evidence of P1 and P2 and in the document list. The maintainer decisions, the Need texts, the P1 parts 6 and 7 and P3 name families only by what they hold ("the one family with the setting"). There are no organisation, site, host, address, person or ticket identifiers. One family's schema word appears as the example in the `SLAPolicy` docstring. It is a device word, not a vendor name (N1).
+
+### 1. Recorded decisions
+- `typed-path-steering-protocol-design.md`, "Performance class = `SLAPolicy` referenced by name": stands. The key stays `name`, and every new field is stated to be no part of it. Carried from db315cb.
+- Same document, "No `FailoverCriterion` enum … grow on evidence": not reopened. `UnmetPolicyAction` says what follows once no path is left to fail over to, not when a rule fails over. Affected adds a dated note that says so, and the enum rests on cited evidence. Met.
+- `sdwan-appliance-protocol-design.md`, "Arbitrary SLA thresholds are 4/5": kept. The fixed-class family refuses all three members whole, and Affected now adds the read to "Unsupported cells" unconditionally.
+- `precise-types-design.md`, the rule on released defaults (2026-12-11, `RedundancyGroup`): the defaults of the five new P1 fields and of P2's field are each argued under "Change at once" and recorded as maintainer departures beside the thresholds' departure (decision 9; P1 *Mechanism* 3; P2 *Mechanism*). Required fields and a "makes no statement" `None` were both weighed and rejected for stated reasons. Met.
+- `docs/archetypes/README.md`, "The evidence bar" (two families for a new field): four P1 fields and the P2 field each rest on one family. This is argued openly as the maintainer's exception of 2026-12-28 (decision 5; P1 part 6). The reason is that, with no field, the only write would take device words from a test, which decision 6 rules out. The text states that the bar itself is unchanged. It is not a silent reopening (N2 on where it is recorded).
+
+### 2. Vendor and tool neutrality
+The SD-WAN appliance design records the reviewed-family list (five families), and P1 and P2 use it. Each new field and each value of P2 has a cell per family: read and written with its source, refused per value, or (for the fixed-class family) the member refused whole. Each family's uncertain points are marked as unverified, inferred or a device check. None of them changes a decision, because each one either sends a documented form or refuses per value. The managed-router tier is still covered only by the statement that a further value is refused per value and a track's other conditions go to `unreported_conditions` (`…:476`–`:478`, `:346`). That is enough for a field. Met for P1 and P2. P3 concerns no family.
+
+### 3. Placement ladder walked
+- P1, the three thresholds: `deprecate` under the no-period exception, with the `None` default under "Change at once". Carried from db315cb.
+- P1, `min_mos`, `use_remote_status`, `probe_thresholds`, `best_path_fallback`, `utilization_thresholds`, `unreported_conditions`: rung 3, defaulted keyword-only fields. No lower rung fits, because the record has no place to report them. The changed behaviour of a released call has its ground (step 3) and its migration. Met.
+- P2: rung 3, a defaulted field, with the same ground and a departure recorded. A driver-only fix fails because the rule record has no place for the setting, and today the read of the family with the setting raises over such a rule. Met.
+- P3: `extend` for driver-facing rules. This follows the merged driver-rules proposal, which names its rule additions the same way. Met.
+
+### 4. Correct home
+`testprotocols` for all three: records, an enum, docstrings and rule text. No logic enters the contract. The range checks, "one to three measures, none twice", the empty-group check and the empty probe name are stated as caller errors for the driver to raise before any request, not as `__post_init__` checks (C5 of the contract model). No `testoperations` operation builds or reads `SLAPolicy` or the new field of `UplinkSelectionRule` (checked against the index). Met.
+
+### 5. Overlap with capability protocols
+No finding. `ProbeLimit.probe` refers to a probe by the name `ProbeConfig` has, and does not copy the probe. `configure_sla_policy` creates no probe and gives `KeyError` for one the device does not hold. `when_no_path_meets` is on the rule, and `best_path_fallback` is on the policy. These are two device objects with one writer each, and the docstrings say how they depend on each other. `LinkHealthReport.sla_compliant` is untouched.
+
+### 6. Overlap with operations
+No finding. No operation reads the policy or the rule's new field, and none reconstructs them field by field.
+
+### 7. One consumer, and why now
+- Substitute accepted: neutrality evidence across the recorded reviewed-family list. For `min_mos` the field bar is met (two families). For `use_remote_status`, `probe_thresholds`, `best_path_fallback`, `utilization_thresholds` and P2's field, the bar is replaced by the maintainer's stated exception (decision 5), each with one family's cited documentation. For P3, no substitute applies (rule text).
+- Corpus impact: at the reference corpus commit 980722c the SD-WAN appliance archetype has `configure_sla_policy` / `remove_sla_policy` on 4 of 5 families and `get_sla_policies`, `get_uplink_selection` and `set_uplink_selection` on 5 of 5. Open choice 2 brings `get_sla_policies` to 4 of 5, still a majority. The new fields are fields, not members: `min_mos` can be written on 2 families, each further field and P2's values on 1, and the other families refuse per value and read `None` or `False` truthfully. No member changes its place. No reference driver at that commit implements any of the new fields yet (C2).
+
+### 8. Every write verifiable
+- `configure_sla_policy` (new fields): paired read `get_sla_policies`, which reports every field the write sets. The docstring promises the acknowledgement, not a read-back. What the device normalises is stated: whole numbers on two families (a fraction is refused per value), and a stored but unselected figure reads `None`. Each family writes the policy in one step (one class, one target, one profile), so there is no multi-step failure outcome to state. The refusals have grounds that "Refusal grounds" gives: no documented form, a held word left out (no way back), and a value for a field whose held form is among the words (not exact). A probe the device does not hold is `KeyError` ("Which error", 3). Met.
+- `remove_sla_policy`: the docstring adds that the words go with the policy and cannot be written back. That is the statement "Undo, on removals" asks for. Met.
+- `set_uplink_selection` (P2): paired read `get_uplink_selection` reports the field. A value is sent in the rule's own write. `BEST_PATH` over a policy without a fallback is sent, and a device refusal is a rejection error. That is "No side effects", 3, and the driver adds no fallback. The same holds in the other direction for `configure_sla_policy`. Met.
+
+### 9. Precise types
+Met. `float | None` with the unit and the meaning of `None` stated; `bool` for a two-state setting; `tuple[PathMeasure, ...]` over a closed enum; `str` for a probe name (an open value). The new records are plain frozen dataclasses with no checks in them (C5). `UnmetPolicyAction` is an `Enum`, not a free `str`. There is no `Any`, `object`, `dict` or empty-string sentinel.
+
+### 10. Proportionality
+`yes` for all three.
+- P1: a type checker now catches a caller who passes a threshold without its probe, a fallback measure outside the three, or a utilization limit in a probe group. A driver that returns device words where a field exists is caught too. The cost is four small records and one closed enum. That is heavier than "listed as not covered" for a one-family value, but it is the form the maintainer chose over device words a test cannot check (decision 6), and it adds no runtime code and no `OTHER`.
+- P2: a closed two-member enum (C4 of the contract model: a new closed value is an `E`), no period.
+- P3: no typing change.
+
+### 11. Method grain
+No finding. Each new P1 field is written only by `configure_sla_policy`, and P2's only by `set_uplink_selection`. The class's fallback and the rule's switch are separate device settings with one writer each. Their dependency is a prerequisite ("No side effects", 2 and 3), not a shared concern. None of the reviewed families writes the policy or the rule in more than one step, so there is no window. No orchestration is held in the records.
+
+### 12. Unambiguous members
+- (a) Values standing for "nothing". In the three thresholds and `min_mos`, `None` has one meaning, because a held form the driver does not know raises (part 4). `use_remote_status=False` has one meaning on every family. `probe_thresholds`, `best_path_fallback` and `utilization_thresholds` are `None` for "the policy states none" (`…:139`–`:140`), and an empty group is a caller error, so `None` is the only "none". **Finding:** the same docstring then says that a field that cannot state the held form "reads as if nothing were held, and the word says what is" (`…:144`). The evidence applies this to a fallback held without a measure (`:397`–`:398`) and to a probe limit without a resolvable probe (`:446`). So `best_path_fallback is None` is both "no fallback" and "a fallback this field cannot state". A test that asserts "no fallback" from the field alone passes falsely. Under "Ambiguous object", a `None` may stand in for the part the record cannot state only where the docstring gives `None` that meaning. Here the field's own sentence gives it the opposite meaning (C1). The `RuleProtocol.ANY` precedent works the same way, but there the field's own text states it.
+- (b) Enums. `PathMeasure` and `UnmetPolicyAction` are filled from documented switches and measure words, not from an open device vocabulary. A word outside them goes to `unreported_conditions`, and two Catalyst switches both set raise. So neither needs `UNKNOWN`. Request and result have the same members, so one enum each is right. No finding.
+- (c) Defaults. The new fields are settings on a record, not choices between quantities in a request. Their write effect is argued under *Mechanism*. No finding.
+- (d) Keys. The policy key stays `name` and the rule key stays `(scope, match, unreported_matches)`. Both docstrings state that the new fields are not part of the key. `ProbeLimit.probe` is the probe's listed name, never its internal number. A name two held probes answer to is refused, and only an unchanged held binding stays. That is "a write that keeps the object keeps the setting", not a pick. No finding.
+- (e) Forms. The per-family forms are an absent field, a `null`, a selection word or a profile group, which is translation. The one family whose answer to P2 sits on a different object (a performance-policy rule) refuses the field whole and gets a `GAPS.md` line, rather than having a driver join two objects. No finding.
+- (f) Complete-record writes. `None` and `False` take away and never mean "leave as is". A held word left out is refused per value. No finding.
+- (g) Visibility. The documented further conditions now have fields, and the rest are words with their values. The other settings of a rule that act where no path meets the policy (a backup colour and others) make the read raise. That is correct, because `None` in `when_no_path_meets` would then be false. No finding beyond C1.
+- (h) Shared device lists: none. No finding.
+- (i) Kinds of state. `use_remote_status` is stated to be the setting, not the reported status. Every new field is a setting. No finding.
+
+### Conditions
+- C1 (P1): Give `None` in `probe_thresholds` (and each of its limits) and in `best_path_fallback` one stated meaning, so that the field and the words cannot contradict each other. Choose one way. (a) Keep the read: in the `SLAPolicy` docstring, change "``None`` in any of the three means that the policy states none" so that `None` means "no such condition in a form this field states". State there, at the field, that a held form the field cannot state reads `None`, with its word in `unreported_conditions`, and that a test reads "none held" only where no word stands for that field. Make P1 part 5 and the `configure_sla_policy` text say the same. (b) Or have the read raise the no-acknowledgement error over such a policy, naming the field, as part 4 does for the four thresholds, and drop the sentence at `…:144`. Either way, the evidence paragraphs at `:397`–`:398` and `:446` follow the chosen rule. If `utilization_thresholds` and `use_remote_status` can never read `None`/`False` beside a word, say so.
+- C2 [was C5] (P1, P2): Conditions on the `feat:` PR, as the document states at `…:685`–`:690`:
+  - (a) Every reference driver of the four families that hold SLA policies implements the `None` thresholds, `min_mos`, the four further fields, `unreported_conditions` and `when_no_path_meets`: read and written, or a value refused per value with the read giving `None` or `False`. Each driver has the plugin driver shape, checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write.
+  - (b) The fixed-class family's driver refuses `get_sla_policies` whole, and its support grade changes with it.
+  - (c) `sdwan-appliance-protocol-design.md`, "Unsupported cells", and the changelog record the refused read, as Affected now states.
+
+### Notes
+- N1 (P1): The `SLAPolicy` docstring's example word comes from one family's schema. A neutral example in the style of `dscp=46` (for instance `app_rtt_hard=100`) would keep a public docstring free of one family's field names. The family's own words belong in its driver's docstring.
+- N2 (P1, P2): The exception to the two-family bar (decision 5) is recorded only in this proposal. A dated sentence under "The evidence bar" in `docs/archetypes/README.md`, or in the SD-WAN appliance design's dated note, citing this proposal would let a later review find why four fields rest on one family.
+- N3 (P3): "Device text is a signal" says that no driver parses the words. "Match conditions" lets a writer give a field, its word, or both during a deprecation period, and makes a disagreement a `ValueError`. A clause saying that the driver detects such a disagreement by rendering the field in the device's words and comparing texts, not by parsing the word, would keep the two rules from appearing to conflict when an SLA condition first gets a field (P1 part 7).
+- N4 (P2): Affected files P2's changelog entry under *Added* and *Consumer action*, while P1's equivalent change of a released call's behaviour is under *Breaking for driver authors*. Whatever the hygiene gate settles, one place for both migrations would be easier for a 0.13.0 caller to find.

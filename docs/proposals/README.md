@@ -418,7 +418,8 @@ The review answers these questions, in this order, for every item:
     **Visibility.** The contract, not each single pair, gives visibility of
     every value the reviewed families hold on an object. A value no read
     reports and two families hold is a field; one that a single family holds
-    goes to a product-specific function or is listed as not covered. This is
+    goes to a product-specific function or is listed as not covered (one
+    stated exception: `docs/archetypes/README.md`, "The evidence bar"). This is
     about a missing value: a member with two meanings is split or tagged also
     for one family, as *One meaning* says. No read leaves an object out
     because the record cannot state it: the object is reported with the fields

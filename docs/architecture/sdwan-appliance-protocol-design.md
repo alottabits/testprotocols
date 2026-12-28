@@ -934,5 +934,4 @@ rises by one, and its members mapped with a stated gap fall by one. 2 hold `min_
 those without a field refuse a value per value. `unreported_conditions` names what no field states, on 1 for a
 documented form. P2: 1 holds `UplinkSelectionRule.when_no_path_meets`. The four fields that 1 family
 holds, and the values of P2, are the maintainer's stated exception of 2026-12-28 to the bar of two
-families (`docs/archetypes/README.md`, "The evidence bar"), which stands: without a field a test
-could see the condition and not set it.
+families, which stands (`docs/archetypes/README.md`, "The evidence bar").

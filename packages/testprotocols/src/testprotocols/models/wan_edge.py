@@ -193,9 +193,10 @@ class ProbeLimit:
 class ProbeThresholds:
     """Limits on what separate probes measure (``SLAPolicy.probe_thresholds``).
 
-    ``None``: no such limit. Each limit names its own probe, and two limits may name different ones.
-    *max_dns_failure_percent* is the share of name lookups that fail,
-    *max_connection_failure_percent* the share of connections that cannot be set up.
+    ``None``: no such limit in a form the field can state (``SLAPolicy``). Each limit names its own
+    probe, and two limits may name different ones. *max_dns_failure_percent* is the share of name
+    lookups that fail, *max_connection_failure_percent* the share of connections that cannot be set
+    up.
     """
 
     max_latency_ms: ProbeLimit | None = None
@@ -211,7 +212,8 @@ class UtilizationThresholds:
 
     Each is a percentage from 0 to 100: the circuit, the concurrent flows, the processor, the memory
     and the disk. Above a limit the device raises an incident. No limit here moves traffic, and a
-    rule that uses the policy does not fail over on it. ``None``: no such limit.
+    rule that uses the policy does not fail over on it. ``None``: no such limit in a form the field
+    can state (``SLAPolicy``).
     """
 
     max_circuit_percent: float | None = None
@@ -244,18 +246,20 @@ class SLAPolicy:
     measurement of the path. *best_path_fallback*: how the device picks a path where none meets the
     policy. It takes effect for a rule whose *when_no_path_meets* is ``UnmetPolicyAction.BEST_PATH``
     (``UplinkSelectionRule``). *utilization_thresholds*: limits above which the device raises an
-    incident. They steer no traffic. ``None`` in any of the three means that the policy states none.
+    incident. They steer no traffic. ``None`` in any of the three, or in one limit of
+    *probe_thresholds* or *utilization_thresholds*, means that the policy holds no such condition in
+    a form the field can state. Where it holds one in another form, *unreported_conditions* has a
+    word for it. So "none held" is ``None`` with no word for that condition. *use_remote_status* has
+    no other form: ``False`` always means "not held".
 
     *unreported_conditions* names each condition of the policy that no field states, or that its
     field cannot state in full, in the device's own words and with its value
-    (``hard_limit_app_metrics.max_rtt=100``, not ``hard_limit_app_metrics.max_rtt``). A field that
-    cannot state the held form then reads as if nothing were held, and the word says what is. The
-    words are sorted, so two reads of one policy are equal. The empty tuple means that the fields
-    are the whole policy. The words are a signal for the reader and no input ("Device text is a
-    signal", ``docs/archetypes/README.md``). They are no part of the key, and they are not
-    *unreported_matches* of the rule records: they say when a path is good enough, not which traffic
-    is meant. How the device measures a path is no condition: the driver's docstring names such a
-    setting.
+    (``app_round_trip=100``, not ``app_round_trip``). The words are sorted, so two reads of one
+    policy are equal. The empty tuple means that the fields are the whole policy. The words are a
+    signal for the reader and no input ("Device text is a signal", ``docs/archetypes/README.md``).
+    They are no part of the key, and they are not *unreported_matches* of the rule records: they say
+    how the device judges or picks a path, not which traffic is meant. How the device measures a
+    path is no condition: the driver's docstring names such a setting.
 
     A figure outside its limits, or one that is not a finite number, is a caller error
     (``ValueError``). So is an empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: ``None``
