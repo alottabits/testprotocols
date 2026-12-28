@@ -201,8 +201,10 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
     `exceed-action` drops, as on a limit the driver writes. So `be` fills *excess_bytes* only where that action sends
     the packet on. Otherwise it is a burst the record cannot state: a `lossy:` line names it, the write of the rule as
     read keeps it, and a request for an excess on a limit that drops is refused. Beside a `pir` (`police`, two rates)
-    `be` is *peak_bytes*: a packet that conforms is taken from both buckets, "Tp(t) = Tp(t) - B" and "Tc(t) = Tc(t) -
-    B", so the second one counts the committed part. It is written only where the held limit has a `pir`.
+    `be` is *peak_bytes*. The same reference, `police (two rates)`, "Marking Traffic", takes a packet that conforms from
+    both buckets, "Tp(t) = Tp(t) - B" and "Tc(t) = Tc(t) - B", so the second one counts the committed part. It is
+    written only where the held limit has a `pir`. Elsewhere it is refused, a field that limit does not hold: `be` is an
+    excess there, and no member writes a `pir`.
   - *Juniper Junos OS.* CLI Reference, "burst-size-limit (Policer)": "configure the burst size as a number of bytes";
     "Range: 1500 through 100,000,000,000"; "Default: None". On two hardware lines the minimum is 1 ms of the rate, and
     "Junos OS overrides the configuration and applies the actual minimum": a `lossy:` line. `None` writes the driver's
@@ -262,7 +264,11 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
     released field holds, so it takes the placement ladder: a deprecation, or a stated "Change at once" ground ("the old
     result was silently wrong").
   - RouterOS: how many decimals does `bucket-size` keep? The range of a sibling property, up to 10000, suggests three;
-    an exact size that needs more is sent, and one that no decimal states is refused as rounded. How long does a burst rate last? The page "Queue Burst" is not saved.
+    an exact size that needs more is sent, and one that no decimal states is refused as rounded. How long does a burst
+    rate last? The page "Queue Burst" is not saved.
+  - VRP: on the boards where "the value 16777215 is used", does the configuration print the entered `cbs` or 16777215?
+    The page does not say. The read gives what the configuration prints. If that is 16777215, the device normalises the
+    value, and the driver's docstring says so.
   - Junos OS, for P2: does `shaping-rate` take a burst? Until a page shows it, a held one raises as today.
   - SR OS: does the hardware round `mbs`? No saved page says so; the configured size is reported.
 
@@ -412,8 +418,12 @@ None.
 After these notes the maintainer decided on 2026-12-28 that a burst outside the documented range is sent and the
 device decides, as for the port of a login server: a test may want to see the device refuse it, and a driver's check
 would refuse to write back a held burst outside the range. "Refusal grounds" names no such ground. `LimitBurst` says
-so, and the RouterOS lines follow. Building the drivers showed two more facts, both in the evidence of P1: IOS XE holds a
-peak burst beside a second rate, and the client shaper of FortiOS lists no burst.
+so, and the RouterOS lines follow. Building the drivers showed two more facts, both in the evidence of P1: IOS XE
+holds a peak burst beside a second rate, and the client shaper of FortiOS lists no burst.
+
+The review of that text (round 3, 2026-12-28) approved it with four notes. N1 is taken as a device check for VRP. N2:
+the two formulas are printed in the command reference itself; the text now names the command and the heading. N3 is
+taken in the evidence of IOS XE. N4: the line is wrapped.
 
 ## Review response (testprotocols review team, 2026-12-28)
 
@@ -653,3 +663,77 @@ None.
 - **N2 (P1): the VRP check could remove a released field.** The VRP device check (`:252`–`:254`) says that if bucket P is additive, `pbs` moves to *excess_bytes* and *peak_bytes* is removed. *Device checks* says none of them blocks the proposal, so this may happen after 0.14.0. Once released, moving a figure to another field and removing *peak_bytes* is a change to a released record. It then needs rung 5 `deprecate`, or a stated "Change at once" ground ("the old result was silently wrong"). Either run the check before the `feat:` PR merges, or say that the follow-up takes the ladder.
 - **N3 (P1): two cited texts are not on `main` yet.** The `limit_group` sentence now leaves out the priority because "P6 as built" allows different priorities (`:109`). The "Reads back" exception sits beside a sentence from `2026-12-27-servers-channels-bindings.md` P3. Neither is on `main`, so this review could not check them. The stated merge order covers both. If either proposal changes in its own review, revise this text to match.
 - **N4 (P1): "Nothing picked" gets no exception text of its own.** "Reads back" gets a written exception (`:121`), but "Nothing picked" does not, although the deviation is argued (`:153`). The public `ShapingRule` docstring binds either way. Adding a matching sentence to "Nothing picked" would keep that rule's text true on its own.
+
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve review on bd4d8c5; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | The delta takes up the prior notes. It sends a burst outside the documented range, as "Refusal grounds" requires, and adds IOS XE as a second family for *peak_bytes*. No member, signature or placement is added. The new findings are notes |
+| P2 | accept | yes | Carried from bd4d8c5. The delta does not touch P2's text. P2 inherits the `LimitBurst` change through "as `ShapingRule.limit_burst` does", with no finding |
+
+This review covers the delta from bd4d8c5 to 669910a, which changes one file: `docs/proposals/2026-12-27-burst-size.md`. The PR is still one added file under `docs/proposals/`, which matches `KIND=proposal`. The contract-surface report shows no change.
+
+**Scope: still a refresh.** Most hunks take up the four notes of the prior review (N1, N2 and N4 are taken; N3 is answered with no change, `:409`). Two hunks go beyond the notes, so P1 escalates for them, and both are reviewed in full below:
+- **`LimitBurst` (`:71`–`:73`).** A value outside the documented range is now sent and the device decides, instead of being refused per value. This is the maintainer's decision of 2026-12-28 (`:412`–`:416`). RouterOS follows it (`:241`, `:264`–`:265`).
+- **IOS XE (`:184`, `:203`–`:205`).** Beside a `pir`, `be` now fills *peak_bytes*. FortiOS's per-IP shaper is also cited as holding no burst (`:251`).
+
+Neither hunk adds a member, a field, a signature or a placement. The first removes a refusal that "Refusal grounds" does not give. The second maps a family onto a field the design already has. Neither raises a condition, so this stays a refresh.
+
+### Prior conditions
+The prior review (bd4d8c5) set no conditions. Nothing is carried.
+
+### 0. Neutrality
+Met. The new vendor text (IOS XE two-rate `police`, FortiOS `per-ip-shaper`) sits under Neutrality evidence and *Device checks*. The maintainer's paragraph (`:412`–`:416`) names no organisation, site or person.
+
+### 1. Recorded decisions
+- **Out-of-range values.** Sending a value outside the documented range is in line with "Refusal grounds" (`public-main/docs/archetypes/README.md:504`–`:517`). A refusal there needs one of these grounds: not exact, no round trip, no way back, no documented form, or no such object. A value outside a published range is none of these. Round 1's text (`:483`) listed it as a per-value refusal. The new text corrects that, and the paragraph at `:412`–`:416` records the decision and its reason (a held burst outside the range must still write back). No recorded decision is reopened.
+- **"Nothing picked".** The rule now gets a written exception (`:125`–`:127`), beside the one for "Reads back" (`:121`–`:123`). The "Affected" line names both rules (`:175`). This matches the argued deviation (`:157`–`:162`).
+- **VRP device check.** It now says that a later move of `pbs` is a change of a released field and takes the placement ladder (`:259`–`:263`). That is the record's rule, and it is stated where the follow-up will look for it.
+
+### 2. Vendor and tool neutrality
+- **IOS XE two-rate policer.** Verified against Cisco's IOS XE "Two-Rate Policing" configuration guide. The syntax is `police cir cir [bc conform-burst] pir pir [be peak-burst]`: in the two-rate form, `be` is the *peak* burst. The guide cites RFC 2698 for the algorithm. In RFC 2698, a green packet takes B from both Tp and Tc, so the peak bucket counts the committed part. That matches the *peak_bytes* docstring ("never added to *committed_bytes*"). With this, *peak_bytes* has two families (VRP and IOS XE), and the device check no longer proposes to remove it (`:261`).
+- **Single-rate `be` on IOS XE.** Unchanged. It is an excess only where the exceed action sends the packet on; otherwise it is a `lossy:` setting that is kept (`:200`–`:203`).
+- **FortiOS.** The per-IP shaper is now cited, replacing an `unverified:` line (`:251`). The neutrality count does not change: 8 of 13 families for a rule's limit.
+- **Junos OS.** The driver's figure is now the larger of 5 ms of the rate and 1500 bytes (`:185`, `:209`), so it stays inside the documented range on slow limits.
+
+### 3. Placement ladder walked
+Carried from bd4d8c5: P1 is rung 3 and P2 is rung 5 `extend`. The delta changes no mechanism. The VRP follow-up now names the ladder (`:262`–`:263`).
+
+### 7. One consumer, and why now
+Carried from bd4d8c5. The counts do not change: 8 of 13 families for a rule's limit, 5 for an uplink's limit.
+
+### 8. Every write verifiable
+- **`set_shaping_rules` and `set_uplink_bandwidth`, out-of-range values.** A value outside the documented range is now sent:
+  - if the device rejects it, the write raises the rejection error ("Acknowledged calls");
+  - if the device accepts it, the read shows what is held.
+
+  This removes a refusal on a ground the rules do not give, which is the direction question 8 asks for. One gap remains: a device that takes such a value and stores a different one (see N1).
+- **RouterOS `bucket-size`.** An exact size that needs more decimals than the device may keep is sent, and the decimal count is a device check (`:264`–`:265`). That follows "Refusal grounds": "a documented form whose effect is not documented is sent, and the open question is listed". A size that no decimal states exactly is still refused as rounded, on the *exact* ground. No finding.
+- **IOS XE *peak_bytes*.** It is written only where the held limit has a `pir` (`:205`). Without a `pir`, `be` is an excess, so writing a peak there would not be *exact*, and the refusal stands on a named ground. See N3 for its wording.
+- No new multi-step write. No member text promises the resulting state.
+
+### 9. Precise types
+Carried from bd4d8c5: met. The delta adds no field or type.
+
+### 10. Proportionality
+Carried from bd4d8c5: `yes` for both items. The delta changes docstring text only and adds no runtime code (C1, C5).
+
+### 11. Method grain
+No change since bd4d8c5. The delta touches no member's transition, and the `limit_group` sentence is unchanged.
+
+### 12. Unambiguous members
+- **(a) *peak_bytes* on two families.** On VRP and on IOS XE it is the size of a second bucket that a conforming packet also draws from, so it has one meaning. The bucket fills at the peak rate: on IOS XE that is the held `pir`, which the record does not state; on VRP it is the CIR, unless the device check finds otherwise. Fill rate is not part of the field's stated meaning, so this is no finding.
+- **(e) One form per field.** On IOS XE, `be` fills *excess_bytes* or *peak_bytes* according to whether a `pir` is held. The driver does not have to guess: the configuration line shows the form. No finding.
+- **(g) Reads.** A held `pir` on IOS XE is a setting the record cannot state, and it is kept, as on `main`. This is on unchanged lines, and the prior reviews did not raise it. It is not Critical, so it is out of scope here.
+- The checks the delta does not touch are carried from bd4d8c5.
+
+### Conditions
+None.
+
+### Notes
+- **N1 (P1): say what a read gives where the device stores a value other than the one sent.** `LimitBurst` now sends a value outside the documented range. It covers a size the hardware uses in place of the configured one (`:75`–`:76`). It does not cover a device that accepts the value and stores a clamped one in its configuration, which then does not read back. One candidate is VRP's "the value 16777215 is used" on some boards (`:338`–`:340`), if that is a configuration value rather than a hardware one. Either state that case as a normalisation in the driver's docstring, or record that the cited families clamp only in hardware.
+- **N2 (P1): give the full source of the two-rate formulas.** The IOS XE passage quotes "Tp(t) = Tp(t) - B" and "Tc(t) = Tc(t) - B" (`:204`–`:205`). Cisco's two-rate policing guide does not print these. It cites RFC 2698, which does. Name RFC 2698 (section 4) as the source beside the `police` reference.
+- **N3 (P1): name the refusal for a peak without a `pir`.** "It is written only where the held limit has a `pir`" (`:205`) implies a per-value refusal everywhere else. `LimitBurst` lists "a field it does not hold" and "one amount without another that its form needs", but a `pir` is not an amount. The IOS XE driver's docstring should name the ground (*exact*: without a `pir`, `be` is an excess) and say that no way out exists through the contract, since no member writes a `pir`.
+- **N4 (P1): wrap one line.** The RouterOS device check (`:265`) runs past the document's line width. The text does not mislead anyone.
