@@ -355,7 +355,8 @@ def find_matching_deny(
     a match: the same traffic from another source port passes it. Each rule is judged alone, so two
     rules that block every port only together are not found. The ports are read with
     ``testoperations.pairs.l3_rule_src_ports`` and ``l3_rule_dst_ports``, whose ``ValueError`` on a
-    malformed port text passes through; ranges that together cover 1 to 65535 are every port.
+    malformed port text passes through for a rule whose other conditions match; ranges that together
+    cover 1 to 65535 are every port.
     *dst_port* requires *protocol* ``TCP`` or ``UDP`` and a port number from 1 to 65535
     (``ValueError`` otherwise).
 

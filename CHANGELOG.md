@@ -2198,7 +2198,7 @@ their tags and PR history.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.list_vrfs` — new mandatory member:
   the routing instances the device holds, `None` for the one the driver works in by default.
   Migration: `return [None]` where the device holds no other instance, else implement it or raise
-  `NotSupportedError`. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #LLL.
+  `NotSupportedError`. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #155.
 - **protocol members** `testprotocols.l3_firewall:L3Firewall.set_outbound_rules`,
   `get_outbound_rules`, `set_inbound_rules`, `get_inbound_rules`, `set_vpn_rules`, `get_vpn_rules`,
   `testprotocols.l7_firewall:L7Firewall.set_rules`, `get_rules`,
@@ -2211,38 +2211,38 @@ their tags and PR history.
   `get_vpn_exclusions` — new keyword-only argument `vrf: str | None = None`: the instance whose
   rules the call reads or replaces. Migration: take the argument; a family without rules per
   instance refuses every value but `None` (`NotSupportedError`). Proposal
-  `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #155.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_policy_routes` — new
   mandatory member: every entry that sends a flow around the routing table, as `PolicyRoute`,
   whoever wrote it. Migration: implement it, or raise `NotSupportedError`. Proposal
-  `docs/proposals/2026-12-27-every-rule-shown.md` P3; PR #LLL.
+  `docs/proposals/2026-12-27-every-rule-shown.md` P3; PR #155.
 - **protocol member** `testprotocols.l3_firewall:L3Firewall.get_rule_table` — new mandatory member:
   one device rule table in its own order, as `PolicyTableRule`. Migration: implement it, or raise
   `NotSupportedError` where the device has no such table. Proposal
-  `docs/proposals/2026-12-27-every-rule-shown.md` P4, P5; PR #LLL.
+  `docs/proposals/2026-12-27-every-rule-shown.md` P4, P5; PR #155.
 - **protocol member** `testprotocols.firewall_zones:FirewallZones.list_interface_groups` — new
   mandatory member: every named interface group a firewall rule can refer to, as `InterfaceGroup`,
   whose *is_zone* says whether `list_zones` returns it. Migration: implement
   it, or raise `NotSupportedError` where the family holds no such group beside its zones. Proposal
-  `docs/proposals/2026-12-27-every-rule-shown.md` P7; PR #LLL.
+  `docs/proposals/2026-12-27-every-rule-shown.md` P7; PR #155.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.get_vlan`, `delete_vlan`,
   `get_dhcp_leases` — `vlan_id` takes a default of `None`; new keyword-only `vrf`, and `name` on the
   first two, which selects a network without a VLAN id. Exactly one of `vlan_id` and `name` is given
   (`ValueError`). Migration: take the arguments; key a VLAN by `(vrf, vlan_id)`, a network without
   an id by `(vrf, name)`. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P2, P3; PR
-  #LLL.
+  #155.
 - **model** `testprotocols.models:VlanConfig.vlan_id` — widened from `int` to `int | None`; `None`
   is a LAN network the device holds without a VLAN id. Changed at once ("The no-period exception").
   Migration: report such a network, or refuse `None` per value. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P3; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P3; PR #155.
 - **model** `testprotocols.models:PortForwardRule.lan_ip` — widened from `str` to `str | None`;
   `None` is the device itself. Changed at once ("The no-period exception"). Migration: report such a
   rule, or refuse `None` per value. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P2; PR
-  #LLL.
+  #155.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.remove_static_route` — new
   keyword-only `gateway_learned` and `gateway_vrf`, both parts of the key, beside the fields of one
   name on `testprotocols.models:StaticRoute`. Migration: take both; refuse per value what the family
-  cannot hold. Proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md` P4, P5; PR #LLL.
+  cannot hold. Proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md` P4, P5; PR #155.
 - **protocol members** `testprotocols.reachability_probe:ReachabilityProbe.list_probes`,
   `ReachabilityProbe.get_probe`, `remove_probe`, `get_probe_state` (`name`, `owner`, `probe_id`) —
   `list_probes() -> list[ProbeKey]` returns the key of every ICMP-echo probe the device holds,
@@ -2250,20 +2250,20 @@ their tags and PR history.
   and `owner`, or by `probe_id`, exactly one of `name` and `probe_id` given. The capability is
   unreleased, so no period applies. Migration: list the keys, move the raise over an unstatable
   probe to `get_probe`, and take the two arguments. Proposal
-  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PR #155.
 - **field** `testprotocols.models:ProbeConfig.name` — `str | None` where it was `str`: `None` where
   the device holds no name for the probe. Migration: read `None`, never a made-up name. Proposal
-  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PR #155.
 - **field** `testprotocols.models:RedundancyGroup.kind` — a required keyword-only `RedundancyKind`,
   part of the group's key; a construction without it raises `TypeError` (a further case of the
   departure of 2026-12-11). Migration: fill the kind the device holds. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
 - **protocol members** `testprotocols.gateway_redundancy:GatewayRedundancy.get_group`,
   `get_group_status`, `remove_group` (`kind`, `family`) — the kind and the address family join the
   key. `get_group` takes `kind` with a protocol default and `family: IpFamily = IpFamily.V4`; the
   two others, new in this release, require both. Migration: take the arguments, refuse per value a
   kind or a family the device or the driver does not cover, and detect an omitted `kind` with a
-  private sentinel. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #LLL.
+  private sentinel. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
 - **protocol members and fields** `testprotocols.aaa_client:AaaClient.list_servers`, `get_server`,
   `update_server`, `remove_server`, `test_server_reachable`, `add_server`, `get_server_order`,
   `set_server_order`, `testprotocols.models:AaaServerConfig.name` — every server the device holds is
@@ -2279,7 +2279,7 @@ their tags and PR history.
   of one name, and `set_server_order` then refuses. Migration: report every server and fill *server_id*
   on each; select by it; refuse a *vrf* the family's server entry has no form for, and a change or a
   removal of a server with *held_in* where the family documents no such write. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155.
 - **field and protocol members** `testprotocols.models:NtpServer.vrf`,
   `testprotocols.ntp_config:NtpConfig.get_ntp_servers`, `set_ntp_servers` — an NTP server is identified
   by *host* and *vrf* together, and both members cover every routing instance, effective at once. Old
@@ -2289,7 +2289,7 @@ their tags and PR history.
   every read; pair by *host* and *vrf*; refuse per value a *vrf* the family has no form for, a second
   instance of one host where the family identifies a server by its host alone, and a request whose
   removal would also take a server it keeps. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2; PR #155.
 - **field and protocol member** `testprotocols.models:LinkAggregationGroup.mode`,
   `testprotocols.link_aggregation:LinkAggregation.list_groups` — every group is reported, one without a
   member port included, effective at once under the no-period exception. Old shape: `mode:
@@ -2298,7 +2298,7 @@ their tags and PR history.
   the family holds the mode on the ports. Migration: report such a group, with `None` only there;
   accept any *mode* for a group without a port and create the group; raise `ValueError` for `None` with
   a member port; a family that holds the mode on the group refuses `None` per value. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P3; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P3; PR #155.
 - **protocol members** `testprotocols.syslog_config:SyslogConfig.get_syslog_servers`,
   `set_syslog_servers`, `get_syslog_enabled`, `set_syslog_enabled` — the destinations and the switch of
   every routing instance or segment. Old behaviour: the destinations of one segment, and one switch
@@ -2306,7 +2306,7 @@ their tags and PR history.
   switch members take the keyword-only `vrf: str | None = None`. Migration: report the destinations of
   every segment with its name as *vrf*, remove those the list leaves out, read and write the switch of
   the segment named, and refuse a *vrf* per value where the device holds one switch. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P4; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P4; PR #155.
 - **enum member, field and protocol members** `testprotocols.models:SyslogRole.NONE`,
   `testprotocols.models:SyslogServer.other_messages`, `SyslogServer.roles`,
   `testprotocols.syslog_config:SyslogConfig.get_syslog_servers`, `set_syslog_servers` — a destination
@@ -2317,14 +2317,14 @@ their tags and PR history.
   empty in a read. Migration: fill both; write a word where the family's form can state it, and refuse
   any other per value unless the held destination carries it; raise `ValueError` for `NONE` beside
   another role; a family with no selection per destination refuses `NONE` and any word. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P5; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P5; PR #155.
 - **enum member and protocol members** `testprotocols.models:BindingSource.UNKNOWN`,
   `testprotocols.models:FhsBinding.source`,
   `testprotocols.first_hop_security:FirstHopSecurity.get_dhcp_bindings`, `set_dai` — an entry whose
   source the device does not give, or gives in a word the driver does not recognise, reads `UNKNOWN`
   (released: `DYNAMIC_SNOOPING`, a guess). Migration: always set *source*; raise `ValueError` for
   `set_dai(binding_source=BindingSource.UNKNOWN)` before anything is sent. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #155.
 - **behaviour** one key twice in a request — where the contract states the key of a list, a request
   with two entries of one key is a caller error (`ValueError`) on every family, naming the key, and
   nothing is sent. The lists: `testprotocols.models:NtpServer`, `SyslogServer`, `DhcpReservation`,
@@ -2341,8 +2341,11 @@ their tags and PR history.
   holds for the server, its default included, also while login accounting is off or was never asked
   for; `None` only where the device holds none. Whether operator sessions are accounted is read by
   `testprotocols.operator_login:OperatorLogin.get_accounting`. Migration: report the held port and
-  do not derive `None` from the accounting switch. no proposal: the maintainer's decision of
-  2026-12-27 (`GAPS.md`, 2026-12-25); PR #154.
+  do not derive `None` from the accounting switch. Changed at once: the released `None` stood for two
+  situations, accounting off and no port held, and on 1 of the 8 reviewed router families it came
+  from a switch for the whole device, so it was silently wrong there; no `testoperations` operation
+  reads the field. no proposal: the maintainer's decision of 2026-12-27 (`GAPS.md`, 2026-12-25);
+  PR #154.
 - **field** `testprotocols.models:AccessPolicy.max_macs` — `None` means no limit: a write of `None`
   removes a held limit, and is refused per value where no form to remove it is documented (released:
   no meaning stated). Migration: send the family's documented form that removes the limit, or refuse
@@ -2356,7 +2359,7 @@ their tags and PR history.
   Migration: take both; a family without a burst for a direction refuses any value but `None` there
   (`NotSupportedError`). `get_uplink_limits` reports each burst with its rate, and
   `get_global_client_limit` reads `None` in both. Proposal
-  `docs/proposals/2026-12-27-burst-size.md` P2; PR #BBB.
+  `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
   `get_shaping_rules` — a burst held with a rule's limit is reported as `ShapingRule.limit_burst`,
   and the write sets it: `None` removes one the read reported, where some drivers kept it at a
@@ -2368,7 +2371,7 @@ their tags and PR history.
   state is kept by a write that keeps the rule, does not make the read raise, and is named in a
   `lossy:` line; a burst in the request replaces it. A family whose form requires a burst, and which
   documents none of its own, writes the figure its driver's docstring states, and the read gives it
-  as a stated burst. Proposal `docs/proposals/2026-12-27-burst-size.md` P1; PR #BBB.
+  as a stated burst. Proposal `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
 
 #### Added
 
@@ -2730,7 +2733,7 @@ their tags and PR history.
   `LimitBurst | None = None`, the burst of each direction's limit.
   Design `docs/architecture/managed-router-protocol-design.md` M76;
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; Proposal
-  `docs/proposals/2026-12-27-burst-size.md` P2; PRs #66, #122, #BBB.
+  `docs/proposals/2026-12-27-burst-size.md` P2; PRs #66, #122, #156.
 - **fields** `testprotocols.models:InterfaceDhcpConfig.network` (`None`) and `gateways` (empty)
   — the server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateways*
   the default gateways handed out, in order, the first preferred; an empty list beside a
@@ -2901,7 +2904,7 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P9; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P2, P7; Proposal
   `docs/proposals/2026-12-25-probe-schedule.md` P1, P2; Proposal
-  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PRs #115, #132, #141, #143, #LLL.
+  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PRs #115, #132, #141, #143, #155.
 - **enums and models** `testprotocols.models:ProbeConfig`, `ProbeSchedule`, `ProbeStart`,
   `ProbeStartDate`, `ProbeState`, `ProbeVerdict`, `ProbeSpan` — defined in
   `testprotocols.models.router`: a configured probe (`name`, `None` where the device holds none,
@@ -3583,63 +3586,63 @@ their tags and PR history.
   without `UNSTATED`, a transport nobody states making the read raise.
 - **fields** `testprotocols.models:StaticRoute.probe_owner`, `probe_id` — the followed probe by its
   whole key; default `None`. Proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md` P2; PR
-  #LLL.
+  #155.
 - **fields and enum** `testprotocols.models:StaticRoute.gateway_learned`, `gateway_vrf`,
   `testprotocols.models:GatewayVrf` — a next hop learned by DHCP or PPP, and the instance a next hop
-  is looked up in. Proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md` P4, P5; PR #LLL.
+  is looked up in. Proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md` P4, P5; PR #155.
 - **field** `testprotocols.models:ShapingRule.limit_group` — rules with one value share one limit;
   `None`, the default, is a limit of the rule's own. The rules of a group state one limit, one burst
   and one scope; different priorities are refused per value where the object that holds the limit
   also holds the priority. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P6; Proposal
-  `docs/proposals/2026-12-27-burst-size.md` P1; PRs #LLL, #BBB.
+  `docs/proposals/2026-12-27-burst-size.md` P1; PRs #155, #156.
 - **fields and enum** `testprotocols.models:VlanConfig.vrf`, `DhcpLease.vrf`,
   `DhcpLease.network_name`, `testprotocols.models:LeaseVrf` — the instance of a LAN network and of a
   lease, and the network of a lease without a VLAN id. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2; PR #155.
 - **fields and models** `testprotocols.models:BgpConfig.advertisement_rules`, `neighbor_ranges`,
   with `testprotocols.models:AdvertisementRule`, `PrefixRange`, `BgpNeighborRange`, `AsRange` — the
   rules that decide what is advertised, and the neighbours accepted from a range. `None`, the
   default, makes no statement on a write. A range has its own switch (`enabled`), and `ipv4_unicast`
   says whether its sessions exchange IPv4 unicast routes. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5; PR #155.
 - **models and enums** `testprotocols.models:PolicyRoute`, `PolicyRouteAction`,
   `PolicyRouteTraffic`, `PolicyTableRule`, `PolicyListName`, `InterfaceGroup` — the records of the
-  three new reads. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P3, P4, P5, P7; PR #LLL.
+  three new reads. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P3, P4, P5, P7; PR #155.
 - **models and enum** `testprotocols.models:ProbeKey`, `EchoCount`, and the fields
   `ProbeConfig.owner`, `probe_id`, `source_interface`, `echo_count` — the device's own key of a
   probe, the interface it sends from and its echoes per run; all four default to `None`. Proposal
-  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1; PR #155.
 - **models and enums** `testprotocols.models:RedundancyKind`, `GlbpBalancing`, `GlbpSettings`, and
   the fields `RedundancyGroup.family`, `RedundancyGroup.glbp` — VRRP, HSRP, GLBP, a warm spare or an
   anycast gateway, and the settings only a GLBP group has. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
 - **field** `testprotocols.models:OspfConfig.unplaced_interfaces` — `tuple[str, ...] | None = None`:
   the interfaces for which the configuration does not tell whether OSPF runs on them. A finding: a
   read always gives a tuple, `None` on a write makes no statement. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P6; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P6; PR #155.
 - **models and fields** `testprotocols.models:AaaContainer`, `AaaContainerKind` (`ENTRY`,
   `SERVER_GROUP`), and `testprotocols.models:AaaServerConfig.server_id`, `AaaServerConfig.held_in`,
   `AaaServerConfig.vrf`, `AaaServerConfig.group_vrfs` — the device's own identifier of an AAA server,
   the entry or group it exists only in, its routing instance, and the instances its groups give where
   they decide; keyword-only, defaults `None`, `None`, `None`, `()`. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155.
 - **field** `testprotocols.models:NtpServer.vrf` — `str | None = None`, keyword-only: the routing
   instance the server is reached in, part of its key; `None` is the default one. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2; PR #155.
 - **enum member and field** `testprotocols.models:SyslogRole.NONE`,
   `testprotocols.models:SyslogServer.other_messages` — no role in full, and the messages a destination
   receives beside its roles, sorted and in the device's own words (`tuple[str, ...] = ()`,
-  keyword-only). Proposal `docs/proposals/2026-12-27-servers-channels-bindings.md` P5; PR #LLL.
+  keyword-only). Proposal `docs/proposals/2026-12-27-servers-channels-bindings.md` P5; PR #155.
 - **enum member** `testprotocols.models:BindingSource.UNKNOWN` — read only: the device does not say how
   the entry came in, or says it in a word the driver does not recognise. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #155.
 - **models and field** `testprotocols.models:LimitBurst`, `BurstRate`,
   `testprotocols.models:ShapingRule.limit_burst` — what a rate limit lets through above its rate:
   `LimitBurst(committed_bytes, excess_bytes, peak_bytes, rate)`, the amounts in bytes, and
   `BurstRate(kbps, threshold_kbps, window_ms)`, a higher rate for a time; both frozen and
   keyword-only. `limit_burst` is `LimitBurst | None = None`, keyword-only: `None` is "none stated",
   never "no burst". It is not part of the rule's key. Proposal
-  `docs/proposals/2026-12-27-burst-size.md` P1; PR #BBB.
+  `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
 
 #### Changed
 
@@ -4391,7 +4394,7 @@ their tags and PR history.
   groups or addresses as if they were IPv4. Migration: fill *family*, or state that the IPv6 groups
   are left out (`GAPS.md`, 2026-12-26). Proposal
   `docs/proposals/2026-12-25-router-and-switch-records.md` P14; Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PRs #144, #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PRs #144, #155.
 - **docstrings** `testprotocols.device_lifecycle:DeviceLifecycle.reset`,
   `testprotocols.models:BgpConfig`, `VlanConfig`, `testprotocols.ospf:Ospf.set_ospf_config` — on
   a family that boots from a saved configuration a reset loses what was not saved, and the
@@ -4440,7 +4443,7 @@ their tags and PR history.
 - **protocol member** `testprotocols.gateway_redundancy:GatewayRedundancy.list_groups` — lists every
   kind, where a group of a second protocol was left out; a protocol no `RedundancyKind` names
   raises. Migration: see *Consumer action*. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
 - **docstrings** `testprotocols.ospf:Ospf`, `Ospf.list_ospf_processes`, `Ospf.get_ospf_config`,
   `Ospf.set_ospf_config`, `testprotocols.network_probe:NetworkProbe.icmp_can_reach`,
   `testprotocols.static_routes:StaticRoutes`, `testprotocols.bgp:Bgp`,
@@ -4450,7 +4453,7 @@ their tags and PR history.
   where the device holds the instance on each neighbour, a section is the neighbours and the
   redistributions of that instance. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1;
   Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P6, P7; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P6, P7; PR #155.
 - **behaviour** driver-facing rules, three more — `docs/archetypes/README.md`, "Driver-facing rules"
   (now twenty-two rules), gains "One meaning of `vrf`" (the part of the device with its own routes;
   `None` the instance the driver works in by default, which its docstring names), "Which lists cover
@@ -4463,11 +4466,11 @@ their tags and PR history.
   `docs/proposals/2026-12-27-every-rule-shown.md` P1, P3, P4, P7, P9; Proposal
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; Proposal
   `docs/proposals/2026-12-27-probes-and-routes-shown.md` P2; Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2 to P5; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2 to P5; PR #155.
 - **docstring** `testprotocols.operator_login:OperatorLogin` — an order that holds a server without
   a name, or one whose name two held servers carry, cannot be stated by names: its read raises the
   no-acknowledgement error, naming the *server_id*. Text only. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155.
 - **docstrings** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults`,
   `testprotocols.nat_rules:NatRules.set_outbound_rules`, `set_uplink_translation` — the sentence
   that both reads agree after either write is removed, because it was not so: a zone's *masquerade*
@@ -4480,7 +4483,7 @@ their tags and PR history.
   back as the figure the device holds, on the families the docstring of
   `testprotocols.models:ShapingRule.limit_burst` describes; and where a family's form requires a
   burst and it documents none of its own, the driver writes the figure its docstring states. Text
-  only; no signature changes. Proposal `docs/proposals/2026-12-27-burst-size.md` P1, P2; PR #BBB.
+  only; no signature changes. Proposal `docs/proposals/2026-12-27-burst-size.md` P1, P2; PR #156.
 
 #### Deprecated
 
@@ -4939,7 +4942,7 @@ their tags and PR history.
   the driver selects the one group with the other parts of the key and warns (`DeprecationWarning`);
   two kinds are refused per value. Earliest removal: the first release 6 months after the release
   that deprecates it. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; register
-  `packages/testprotocols/DEPRECATIONS.md`; PR #LLL.
+  `packages/testprotocols/DEPRECATIONS.md`; PR #155.
 
 #### Fixed
 
@@ -5557,66 +5560,66 @@ their tags and PR history.
   accounting is on: ask `testprotocols.operator_login:OperatorLogin.get_accounting`. no proposal:
   the maintainer's decision of 2026-12-27; PR #154.
 - **field** `testprotocols.models:AccessPolicy.max_macs` — a policy written with `max_macs=None`
-  over a port that holds a limit removes the limit, or raises `NotSupportedError`; to keep the
-  limit, state it. no proposal: the maintainer's decision of 2026-12-27; PR #154.
+  or with *max_macs* left at its default, over a port that holds a limit removes the limit, or
+  raises `NotSupportedError`; to keep the limit, state it. no proposal: the maintainer's decision of 2026-12-27; PR #154.
 - **fields** `testprotocols.models:PortForwardRule.lan_ip`,
   `testprotocols.models:VlanConfig.vlan_id` — handle `None` where you read them. Proposal
   `docs/proposals/2026-12-27-every-rule-shown.md` P2; Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P3; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P3; PR #155.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.get_vlan`, `delete_vlan`,
   `set_vlan` — a call or a hand-built record without `vrf` means the default instance only. On three
   families `list_vlans` already listed VLANs of another instance, without saying so: pass `vrf`. A
   clean-up loop becomes `delete_vlan(v.vlan_id, name=v.name if v.vlan_id is None else None,
   vrf=v.vrf)`, and may reach more VLANs. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2; PR #155.
 - **protocol members** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `set_uplink_selection` — on one family the calls now cover the default instance only; pass `vrf`
-  for another. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #LLL.
+  for another. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #155.
 - **protocol member** `testprotocols.static_routes:StaticRoutes.list_static_routes` — on three
   appliance families the list now holds the routes of every instance, and on two of them it can
   raise where it did not. Filter on `vrf is None` to compare the whole list; a clean-up should
   remove only the routes it added. Pass `gateway_learned` and `gateway_vrf` along when removing a
   listed route. Read `discard`, not "no `gateway` and no `interface`", for a discard route. On one
   family `gateway` no longer holds `address@table`: read `gateway_vrf`. Proposal
-  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P3 to P5; PR #LLL.
+  `docs/proposals/2026-12-27-probes-and-routes-shown.md` P3 to P5; PR #155.
 - **protocol members** `testprotocols.nat_rules:NatRules.set_port_forwarding_rules`,
   `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` — on one family a list built by
   hand now removes held redirects, and marks with their queues, that the read did not return before;
   on two families a rule without `limit_group` leaves a shared shaper. Start from the read. Proposal
-  `docs/proposals/2026-12-27-every-rule-shown.md` P2, P6; PR #LLL.
+  `docs/proposals/2026-12-27-every-rule-shown.md` P2, P6; PR #155.
 - **protocol member** `testprotocols.bgp:Bgp.set_bgp_config` — on the families that advertise by
   policy `advertised_networks` may list more, and a shorter list removes those too. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4; PR #155.
 - **behaviour** every rule list on one appliance family — returns, and removes, the rules of every
   policy set of the stack, sets shared with other sites included. Proposal
-  `docs/proposals/2026-12-27-every-rule-shown.md` P8; PR #LLL.
+  `docs/proposals/2026-12-27-every-rule-shown.md` P8; PR #155.
 - **behaviour** the instance `None` stands for — on one appliance family with several service VPNs
   the driver's inventory must name the one `None` stands for; without it every member that takes or
-  reports a `vrf` raises. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #LLL.
+  reports a `vrf` raises. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #155.
 - **field and protocol members** `testprotocols.models:RedundancyGroup.kind`,
   `testprotocols.gateway_redundancy:GatewayRedundancy.get_group`, `list_groups` — a hand-built group
   needs `kind=`; pass *interface* and *kind* to `get_group`; `list_groups` may return more. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; PR #155.
 - **protocol member** `testprotocols.reachability_probe:ReachabilityProbe.list_probes` — returns
   keys: read the settings with `get_probe`, and remove only the names the test wrote, since the list
   holds the operator's probes too. Proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md`
-  P1; PR #LLL.
+  P1; PR #155.
 - **protocol members and field** `testprotocols.aaa_client:AaaClient.list_servers`,
   `testprotocols.models:AaaServerConfig.name` — the list has more entries, and `name` can be `None`:
   code that uses it as text handles that, and selects such a server by `server_id=`. A call with a name
   that one held server carries does not change. A removed server that had no name, or was held in an
   entry or a group, cannot be put back with `add_server`. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155.
 - **protocol members** `testprotocols.ntp_config:NtpConfig.set_ntp_servers`, `get_ntp_servers` — the
   write also removes the servers of other routing instances that the list leaves out: read the list
   first and write back what it gave. On four families `NtpServer("192.0.2.20")` could name a server of
   another instance; it now means the default one. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P2; PR #155.
 - **field and protocol member** `testprotocols.models:LinkAggregationGroup.mode`,
   `testprotocols.link_aggregation:LinkAggregation.list_groups` — the list has more entries, and `mode`
   can be `None`, for a group without a port on a family whose ports hold the mode; a test that expects
   `LACP` for an empty group there changes. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P3; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P3; PR #155.
 - **protocol members** `testprotocols.syslog_config:SyslogConfig.set_syslog_servers`,
   `get_syslog_servers` — the write also removes the destinations of other segments and those that were
   hidden because no role selects a message for them, and the other messages of a destination the list
@@ -5624,17 +5627,17 @@ their tags and PR history.
   service VPNs `SyslogServer("192.0.2.30")` without *vrf* now means the service VPN, and `vrf="0"` the
   transport VPN; with several service VPNs the inventory names one, or the read raises. A test that
   takes a non-empty list as "logs are sent" looks for `SyslogRole.NONE`, and a role received in part is
-  no longer listed. Proposal `docs/proposals/2026-12-27-servers-channels-bindings.md` P4, P5; PR #LLL.
+  no longer listed. Proposal `docs/proposals/2026-12-27-servers-channels-bindings.md` P4, P5; PR #155.
 - **enum member and protocol member** `testprotocols.models:BindingSource.UNKNOWN`,
   `testprotocols.first_hop_security:FirstHopSecurity.get_dhcp_bindings` — a test that expects
   `DYNAMIC_SNOOPING` may read `UNKNOWN` on a family that gives no source. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #LLL.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #155.
 - **protocol member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` — a rule
   built without `limit_burst` asks for the device's own burst, so one the read reports is removed;
   until now some drivers kept it at a changed limit, and no read showed it. Start from the read to
   keep it: `dataclasses.replace(rule, bandwidth_limit_kbps=20_000)` keeps the burst. A rule read and
   one built by hand are unequal (`==`) where the read gives a burst: compare the fields you test.
-  Proposal `docs/proposals/2026-12-27-burst-size.md` P1; PR #BBB.
+  Proposal `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
   `get_uplink_bandwidth` — `set_uplink_bandwidth(uplink, down, up)` removes a held burst, also
   with unchanged rates. Pass the bursts that were read; the deprecated `get_uplink_bandwidth` gives
@@ -5654,7 +5657,7 @@ their tags and PR history.
       up_burst=held.up_burst,
   )
   ```
-  Proposal `docs/proposals/2026-12-27-burst-size.md` P2; PR #BBB.
+  Proposal `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
 
 ### testoperations
 
@@ -5846,7 +5849,7 @@ their tags and PR history.
   routing instance (`VlanConfig.vrf`) is refused (`NotSupportedError`), by `realize` before its
   first write, since `VpnSubnet` names no instance; a LAN network without a VLAN id is selected by
   its name. A call with a released record is unchanged. Migration: none. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2, P3; PR #LLL.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2, P3; PR #155.
 
 #### Deprecated
 
