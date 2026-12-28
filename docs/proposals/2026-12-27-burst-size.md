@@ -68,12 +68,12 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
   > another kind of burst: for a time, traffic may run at a higher rate (``BurstRate``). A family may hold an amount
   > and a rate at once. ``None`` in a field: the configuration states no such value, or one the record cannot state
   > (``ShapingRule.limit_burst``). On a write, a negative amount and a record with every field ``None`` are caller
-  > errors (``ValueError``). A family refuses per value a field it does not hold, a value outside its documented
-  > range, one it could only hold rounded, and one amount without another that its form needs beside it. A device that
-  > holds an amount in bits or as a share of the rate is read in whole bytes, a part of a byte left out; the amount so
-  > read, written back with the same limit, is what the device holds. Where the hardware uses another size than the
-  > one configured, the read gives the configured one, and the driver's docstring states what its documentation says
-  > (``lossy:``).
+  > errors (``ValueError``). A family refuses per value a field it does not hold, a value it could only hold rounded,
+  > and one amount without another that its form needs beside it. A value outside the documented range is sent: the
+  > device decides. A device that holds an amount in bits or as a share of the rate is read in whole bytes, a part of
+  > a byte left out; the amount so read, written back with the same limit, is what the device holds. Where the
+  > hardware uses another size than the one configured, the read gives the configured one, and the driver's docstring
+  > states what its documentation says (``lossy:``).
 
   *Docstring of `BurstRate`*, **new**:
 
@@ -181,7 +181,7 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
 
   | Family | Holds, on a rule's limit | Unit and range | Own burst when none is stated |
   | --- | --- | --- | --- |
-  | IOS XE | `bc`; `be` | bytes, 1000 to 2000000000 | not stated for this family |
+  | IOS XE | `bc`; `be`, an excess, or a peak beside a `pir` | bytes, 1000 to 2000000000 | not stated for this family |
   | Junos OS | `burst-size-limit` | bytes, 1500 to 100000000000 | none; the driver writes 5 ms of the rate, at least 1500 |
   | SR OS | `mbs` | bytes, 0 to 268435456, or `auto` | `auto`: 10 ms of the rate |
   | Comware 7 | `cbs`; `ebs` | bytes, 1000 to 1000000000; `ebs` from 0 | `cbs` 62.5 x CIR |
@@ -200,7 +200,9 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
     allowed excess burst size". The driver fills *committed_bytes* from `bc`. A second bucket passes nothing while the
     `exceed-action` drops, as on a limit the driver writes. So `be` fills *excess_bytes* only where that action sends
     the packet on. Otherwise it is a burst the record cannot state: a `lossy:` line names it, the write of the rule as
-    read keeps it, and a request for an excess on a limit that drops is refused.
+    read keeps it, and a request for an excess on a limit that drops is refused. Beside a `pir` (`police`, two rates)
+    `be` is *peak_bytes*: a packet that conforms is taken from both buckets, "Tp(t) = Tp(t) - B" and "Tc(t) = Tc(t) -
+    B", so the second one counts the committed part. It is written only where the held limit has a `pir`.
   - *Juniper Junos OS.* CLI Reference, "burst-size-limit (Policer)": "configure the burst size as a number of bytes";
     "Range: 1500 through 100,000,000,000"; "Default: None". On two hardware lines the minimum is 1 ms of the rate, and
     "Junos OS overrides the configuration and applies the actual minimum": a `lossy:` line. `None` writes the driver's
@@ -236,7 +238,7 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
     "Default: 0.1". RouterOS Manual, "HTB": "Bucket capacity = bucket-size * max-limit"; with 10 at 10 Mbit/s "the
     next 100 Mb of traffic passes through the queue at an unrestricted speed". So this family holds both kinds. The
     driver fills *committed_bytes* by the relation the manual states, always, since a queue always holds a bucket;
-    *rate* is `None` while `burst-limit` is 0. A size of more than 10 seconds of the rate is refused. `burst-limit`
+    *rate* is `None` while `burst-limit` is 0. A size of more than 10 seconds of the rate is sent. `burst-limit`
     and `burst-threshold` are in bit/s: where one of them is no whole number of kbit/s, *rate* reads `None`,
     *committed_bytes* is reported as before, and a `lossy:` line names the setting. It is not rounded ("Nothing
     derived").
@@ -256,11 +258,11 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
     accepted, the driver stops doing so, and `None` reads back `None`.
   - VRP: does a `car` without `pir` count the committed part in bucket P? A burst after a pause shows it: about 313 x
     CIR passes if it does, about 501 x CIR if the bucket is additive. If it is additive, `pbs` moves to
-    *excess_bytes*, and *peak_bytes*, which no other family fills, is removed. After the release that is a change of a
-    released record, so it takes the placement ladder: a deprecation, or a stated "Change at once" ground ("the old
+    *excess_bytes*; *peak_bytes* stays, since IOS XE fills it too. After the release that is a change of what a
+    released field holds, so it takes the placement ladder: a deprecation, or a stated "Change at once" ground ("the old
     result was silently wrong").
   - RouterOS: how many decimals does `bucket-size` keep? The range of a sibling property, up to 10000, suggests three;
-    a size that needs more is refused. How long does a burst rate last? The page "Queue Burst" is not saved.
+    an exact size that needs more is sent, and one that no decimal states is refused as rounded. How long does a burst rate last? The page "Queue Burst" is not saved.
   - Junos OS, for P2: does `shaping-rate` take a burst? Until a page shows it, a held one raises as today.
   - SR OS: does the hardware round `mbs`? No saved page says so; the configured size is reported.
 
@@ -406,6 +408,12 @@ None.
 | N2 (P1) | Said at the device check: after the release, a move of the figure takes the placement ladder | P1 *Device checks* |
 | N3 (P1) | No change. The merge order covers both texts; if either changes in its own review, this text follows | — |
 | N4 (P1) | Taken: "Nothing picked" gets a matching sentence | P1, before *What a caller meets* |
+
+After these notes the maintainer decided on 2026-12-28 that a burst outside the documented range is sent and the
+device decides, as for the port of a login server: a test may want to see the device refuse it, and a driver's check
+would refuse to write back a held burst outside the range. "Refusal grounds" names no such ground. `LimitBurst` says
+so, and the RouterOS lines follow. Building the drivers showed two more facts, both in the evidence of P1: IOS XE holds a
+peak burst beside a second rate, and the client shaper of FortiOS lists no burst.
 
 ## Review response (testprotocols review team, 2026-12-28)
 
