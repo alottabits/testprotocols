@@ -107,7 +107,8 @@ If the text of one changes before or at its acceptance, the items that use it co
     where a page shows that form, and is refused per value elsewhere, as for *preempt*. For *balancing*, `None` (nothing
     configured, the default method) and `OFF` are two states; no page shows the way from a held method back to `None`.
     On a new group the address goes last: the group runs as soon as it has one. A removal takes the whole group: the
-    addresses first, so that the group stops, then its other settings. *A read*: a group that learns its address from
+    addresses first, so that the group stops, then its other settings (one exception while a *balancing* is held: the
+    evidence below, *unverified*). *A read*: a group that learns its address from
     another member holds none.
   - *Write and removal*: only the group of the full key is touched. A kind the family lacks is refused per value.
   - *Migration*: `get_group(10)` works where one group has the id. *Consumer action*: a construction without *kind*
@@ -145,7 +146,10 @@ If the text of one changes before or at its acceptance, the items that use it co
     which is `OFF`. *IPv6*: `glbp <n> ipv6 [<address> | autoconfig]`, without `secondary`; no IOS XE release is named.
   - unverified, on none of the three: whether the last `no glbp <n> ip` takes the group's other lines along (until then
     the driver sends the `no` form of each, and `remove_group` refuses per value a group whose *balancing* is held,
-    naming that line: its `no` form is a setting, so the group would still be read); how the lines print, the
+    naming that line: its `no` form is a setting, so the group would still be read. For as long as it does,
+    `set_group` refuses per value a *balancing* that is not `None` where the found group holds none, a new group
+    included: the ground is "no way back" ("Refusal grounds"), the way out *balancing* `None`. Both refusals lift
+    together, when the check or a cited page shows a form that takes the line away); how the lines print, the
     default method included; whether IPv4 and IPv6 may share a number; `show glbp` on a member that is not active (its
     entry is in another volume). Device check: on three members (one a Catalyst 9300) set a group with every setting
     named here and `glbp 1 ipv6 autoconfig`, read `show running-config` and `show glbp`, remove it, and read again.
