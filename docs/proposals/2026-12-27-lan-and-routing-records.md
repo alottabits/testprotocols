@@ -547,7 +547,7 @@ what binds the `feat:` PR.
 | P4 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
 | P5 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
 | P6 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
-| P7 | accepted | 2026-12-28 | the class docstring of `Ospf` and the drivers' docstrings say it |
+| P7 | accepted | 2026-12-28 | the docstring of `Ospf.list_ospf_processes` and the driver's docstring say it |
 
 ## Review response (testprotocols review team, 2026-12-27)
 
@@ -1049,3 +1049,84 @@ The delta makes no typing or contract change, and `testprotocols` gains no runti
 ### Notes
 
 - **N1**: round 3 was the last round the README allows ("Rounds"), but the document does not show it yet. The header still says Round 2 (line 7), the round-3 review response is not appended, and no response table lists the answer to its C2 (lines 147–152). A maintainer merges only once every item has an **Outcome** ("Merge"). Adding the Outcome section, with each item's decision and date as in the table above, will let the PR merge.
+
+<!-- reviewer: reviewing-change-proposals sha: e0d5f5607cede4b2793eef9aa0595c112658fb38 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve-with-conditions review on c5ade99; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Outcome matches the final-round decision. Reference drivers deferred (C1 [was C1]); carried from c5ade99 |
+| P2 | accept with conditions | yes | Outcome matches the final-round decision. Reference drivers deferred (C1 [was C1]); carried from c5ade99 |
+| P3 | accept with conditions | yes | Outcome matches the final-round decision. Reference drivers deferred (C1 [was C1]); carried from c5ade99 |
+| P4 | accept with conditions | yes | Outcome matches the final-round decision. Reference drivers deferred (C1 [was C1]); carried from c5ade99 |
+| P5 | accept with conditions | yes | Outcome matches the final-round decision. Reference drivers deferred (C1 [was C1]); carried from c5ade99 |
+| P6 | accept with conditions | yes | Outcome matches the final-round decision. Reference drivers deferred (C1 [was C1]); carried from c5ade99 |
+| P7 | accept | yes | Outcome matches the final-round decision; no finding (N1 on the Outcome's wording); carried from c5ade99 |
+
+This incremental review covers c5ade99 to e0d5f56. The only changed path is the proposal file. It has three hunks, and none of them touches an item's text:
+
+- the header (lines 7–8): Round 3, Status `accepted with conditions`;
+- "Round 3 — response to conditions" (lines 526–535) and **Outcome** (lines 537–550);
+- the review responses on 0c42203 (line 859) and c5ade99 (line 957), appended below the earlier ones. The c5ade99 text is the same as the prior review.
+
+This is the record that the prior review's note asked for. It is the status refresh after the final round (round 3, the last the README's "Rounds" allows), so it is judged on three points:
+
+1. **Every final-round condition is answered, with where it lives.** Round 3's C1 is carried to the `feat:` PR (line 530, Verification at lines 483–486). Its C2 is taken in P1's evidence (line 531, lines 149–152). Its N1 is answered too (line 532), although notes need no answer.
+2. **The Outcome gives every item a decision and a date and matches the final-round table.** P1–P6 are `accepted with conditions` and P7 `accepted`, all dated 2026-12-28. That is the decision the round-3 review (lines 866–872) and the c5ade99 refresh (lines 964–970) gave each item. No item is raised above its review decision.
+3. **No new design.** The delta adds no member, signature, placement or decision, so no item escalates. The P1 Outcome row binds the paired GLBP refusals and the device checks, which P1's evidence (lines 147–155) and the Verification section (line 482) already state. `accepted with conditions` is one of the README's Status values (`docs/proposals/README.md`, header table).
+
+The contract-surface report shows no change, as expected for a proposal.
+
+### 0. Neutrality
+
+The changed lines break no neutrality rule. The new tables name no organisation, site, address or person. The command words in the appended reviews (`no glbp <n> ip`, `load-balancing`) quote P1's Neutrality evidence, inside the review team's own text.
+
+### 1. Recorded decisions
+
+The delta reopens no decision. The Outcome records the maintainer's decision of 2026-12-28. It agrees with "Decisions of the maintainer" (lines 488–496) and with every review response.
+
+### 7. One consumer, and why now
+
+No capability or member changes, and the prior counts and core placement stand. The reference-driver condition stays deferred to the `feat:` PR. The Verification section (lines 483–486) and each Outcome row of P1–P6 record it → C1.
+
+### 8. Every write verifiable
+
+The delta changes no write. `set_group` / `remove_group` (P1), `set_vlan` / `delete_vlan`, `set_bgp_config` and `set_ospf_config` are carried from c5ade99.
+
+### 9. Precise types
+
+No type changes in the delta.
+
+### 10. Proportionality
+
+The delta makes no typing or contract change: `yes`.
+
+### 11. Method grain
+
+No member changes in the delta; carried from c5ade99.
+
+### 12. Unambiguous members
+
+No member, field or value changes in the delta; carried from c5ade99.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | `docs/proposals/2026-12-27-lan-and-routing-records.md:483`, `:530`, `:544` |
+
+### Conditions
+
+- **C1 [was C1] (P1–P6)**: before the `feat:` PR merges, every reference driver of the archetypes that compose the changed capabilities implements the change:
+  - *kind*, *family* and *glbp* on `GatewayRedundancy`, with the paired GLBP refusals of `set_group` and `remove_group`;
+  - *vrf*, the id-less network and the `DhcpLease` fields on `ApplianceVlans`;
+  - `advertisement_rules` and `neighbor_ranges` on `Bgp`;
+  - `unplaced_interfaces` on `Ospf`.
+
+  Each implementation checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. The Verification section (lines 483–486) and the Outcome (lines 544–549) record this, and the `feat:` PR discharges it.
+
+### Notes
+
+- **N1 (P7)**: the Outcome row (line 550) says "the class docstring of `Ospf`" carries P7's sentence. P7 itself places the sentence on the member `Ospf.list_ospf_processes` (lines 33, 450). The released member docstring already holds the paragraph on processes that a read leaves out. Naming the member in the Outcome row would keep the `feat:` PR from putting the sentence in the class docstring instead.
