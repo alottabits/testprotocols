@@ -2183,7 +2183,9 @@ their tags and PR history.
   refuses per value a request whose removals would take a destination it keeps, and does not touch
   syslog's own switch. The signatures are unchanged. Migration: as stated, and name in the driver's
   docstring the settings with no field, the values it sends for them and the part of the network it
-  manages. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P3; PR #151.
+  manages. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P3; PR #151; *proposed as*
+  the empty list sent on every family: one switch family, which has no form that clears its server,
+  refuses it over a held one.
 
 #### Added
 

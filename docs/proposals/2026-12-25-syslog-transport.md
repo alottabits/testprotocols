@@ -697,18 +697,18 @@ until then.
 | Whether the TLS line of those families takes a port and a profile together | P1, P2 | a profile with another port than 6514 is refused per value; a held line that prints both is reported |
 | What a removal by host takes on those families, where the host is held over two transports. The document says all logging to the host | P1 | removing one of the two is refused, removing both is sent |
 | The default port for TLS on the router family that documents it for UDP only | P1 | a TLS destination that prints no port makes the read raise |
-| Before the merge: the default port for TLS on the three families of one operating system that document 514 without naming a transport | P1 | a TLS destination that prints no port makes the read raise |
-| Before the merge: the default port and the default transport on the switch family that prints neither | P1 | an entry that prints no port, or no transport, makes the read raise |
+| Before the merge (released on 2026-12-28, "Design delta": an ordinary device check): the default port for TLS on the three families of one operating system that document 514 without naming a transport | P1 | a TLS destination that prints no port makes the read raise |
+| Before the merge (the port settled by a page; the transport released on 2026-12-28, "Design delta": an ordinary device check): the default port and the default transport on the switch family that prints neither | P1 | an entry that prints no port, or no transport, makes the read raise |
 | The default port on the switch family whose text and table disagree | P1 | an entry that prints no port makes the read raise |
 | The words of the transport setting on the one appliance family whose server field lists none | P1 | a word that is not established makes the read raise; only UDP is written |
-| Before the merge: the transport of the switch family with no transport setting | P1 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
+| Before the merge (released on 2026-12-28, "Design delta": an ordinary device check): the transport of the switch family with no transport setting | P1 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the part of the network by which one appliance family holds its destinations is a routing instance | P1 | the destinations of the one part the driver manages are reported; the others are left as held, as the docstring of `get_syslog_servers` says. Once a document shows it, they are reported with *vrf* |
 | What a device does with encryption over UDP, which one document shows and another of the same family excludes | P1 | the read raises; a write cannot ask for it |
 | Whether the two switch families of that vendor send over TCP | P1 | a write of TCP is refused per value; a held one is reported |
-| Before the merge: the default transport and the default port on the two switch families cited from the driver only | P1 | an entry that prints no transport, or no port, makes the read raise |
+| Before the merge (settled by a page for UDP and TCP; the port for TLS released on 2026-12-28, "Design delta": an ordinary device check): the default transport and the default port on the two switch families cited from the driver only | P1 | an entry that prints no transport, or no port, makes the read raise |
 | The form of the transport on those two families | P1 | as the driver cites it |
 | The form of the VRF command on those two families | P1 | a held entry is read with its *vrf*, as the driver cites the command; a write that would add, change or remove such an entry is refused per value, naming it, until a page or a device shows the form |
-| Before the merge: the transport of the appliance family whose documents print TLS on or off only, with TLS off, its ports, and its VRF field | P1, P2 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
+| Before the merge (the VRF field settled by the product's schema; the transport with TLS off and the ports released on 2026-12-28, "Design delta": an ordinary device check): the transport of the appliance family whose documents print TLS on or off only, with TLS off, its ports, and its VRF field | P1, P2 | a held destination makes the read raise; a write of one is refused per value; the empty list is sent |
 | Whether the certificate identifier of three families, and the CA certificate of one more, names what verifies the server | P2 | a name is refused per value; an entry that holds the identifier makes the read raise |
 | Syslog's own switch on the families where it is not established | P3 | both members raise `NotSupportedError` |
 | Added 2026-12-28: whether the device keeps a destination that is sent without its transport as it is, or fills a transport in, on the three families whose form lets the transport be left out: the switch family that prints neither port nor transport, the appliance family whose server field lists no words, and the appliance family that holds its destinations per segment | P1 | it is sent without the transport. The read reports what the device holds: `UNSTATED`, or the transport the device filled in (it raises where the driver does not recognise the word). That is then another key, and the next write of the same list replaces the destination |
@@ -770,6 +770,9 @@ condition its row binds to the `feat:` PR.
 | P3 | accepted with conditions | 2026-12-25 | the 7 families that hold the switch implemented and the others with the `NotSupportedError` stubs before merge, in the shape C1 names |
 
 The open points for the maintainer are accepted as recommended.
+
+The checks marked "Before the merge" that no page settled: see the line of 2026-12-28 in "Design
+delta (2026-12-27)".
 
 ---
 
@@ -1399,7 +1402,9 @@ marked "Added 2026-12-27"; this section names the families as "Device checks" do
 - **P1, the switch family with no transport setting: the empty list over a held server is refused.** The accepted
   interim says that it is sent. No page shows a form that clears the server's host, and switching the setting off
   is no removal ("Removals"), so the driver sends nothing and refuses. Where no server is held the empty list is
-  accepted. Another server in the list replaces the held one.
+  accepted. Another server in the list replaces the held one. A first server is still written, though it cannot be
+  removed again: a named exception to "Undo", *Removals*, by the maintainer's decision of 2026-12-28, recorded in
+  the delta of that date of `docs/architecture/l2-switch-protocol-design.md` and in `GAPS.md`.
 - **P1, the roles on the two switch families whose syslog setting other products of the network share.** By the
   vendor's article these switches send event-log messages only. The driver writes `EVENT_LOG` alone and refuses the
   other roles per value, as `SyslogServer` provides for a role the family cannot map. A transport other than UDP on
@@ -1409,3 +1414,21 @@ marked "Added 2026-12-27"; this section names the families as "Device checks" do
   server learnt from DHCP (`set_syslog_servers`).
 - **P1, a repeated key.** It stays a per-value refusal, `NotSupportedError` ("Out of scope"), as the docstring
   says; the driver-facing rules leave a docstring its own class.
+- **P1, P2, the checks "Before the merge" that are still open: the maintainer's decision of 2026-12-28.** The
+  Outcome binds the `feat:` PR to the five checks marked so. The maintainer releases the parts named here from that
+  set and keeps each as an ordinary device check, with this interim:
+  - the default port for TLS on the three families of one operating system that document 514 without naming a
+    transport: a TLS destination that prints no port makes the read raise;
+  - the default transport on the switch family that prints neither port nor transport: a destination that prints a
+    port and no transport reads `UNSTATED`, and one that prints neither makes the read raise;
+  - the transport of the switch family with no transport setting: a held server reads `UNSTATED` and is written so,
+    and one that prints no port makes the read raise;
+  - the default port for TLS on the two switch families cited from the driver only: a TLS destination that prints
+    no port makes the read raise;
+  - the transport with TLS off and the two ports of the appliance family whose documents print TLS on or off only:
+    with TLS off a server reads `UNSTATED` and is written so; the ports, 6514 with TLS on and 514 with TLS off, are
+    inferences the driver marks.
+  Why: no page states any of these, and no device is at hand. Nothing unknown is read as known: the read raises, or
+  reads `UNSTATED`. The one figure that could be false is the inferred port of the last family: 514 is the port
+  over UDP, and over TCP it would be 601. The driver says so. A page or a device that settles a check ends its
+  interim.

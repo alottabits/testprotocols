@@ -2757,3 +2757,12 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 **Trigger to act:** per family, a complete reference or a device check: one that shows the switch makes the driver implement the pair, one that establishes its absence makes the read return `None`.
 **Out of scope right now because:** the refusal reports nothing false, and `SyslogServer.enabled`, the state of one destination, does not depend on it.
 **Cross-references:** `syslog_config.py`, `models/syslog.py`; `docs/archetypes/README.md` ("The evidence bar"; "The reference corpus and the `conformance` check"); the 2026-12-20 own-state entry (this file).
+
+---
+
+## 2026-12-28 — `SyslogConfig.set_syslog_servers`: one switch family has no form that removes its server [priority: low]
+
+**Signal:** `docs/proposals/2026-12-25-syslog-transport.md`, P1, "Design delta (2026-12-27)". On 1 switch family, the one whose setting holds a single server and names no transport, "no server held" cannot be reached again once a server is held: the empty list over it is refused per value. Source: the family's API reference for the remote-logging setting, which the reference driver cites, describes the server's host and no form that clears it; its request example prints an empty host beside port 0, which the page's own range excludes, so it documents no such form. A first server is written all the same: a named exception to "Undo", *Removals*, by the maintainer's decision of 2026-12-28 (the delta of that date of `docs/architecture/l2-switch-protocol-design.md`).
+**Trigger to act:** a page or a device check that shows a form that clears the server, for example an empty or an absent host: the driver then sends it for the empty list, and the exception ends.
+**Out of scope right now because:** no form is invented, and a switch-off is never sent in place of a removal. `enabled=False` stops the log, and another server can take the held one's place.
+**Cross-references:** `syslog_config.py`, `models/syslog.py`; `docs/archetypes/README.md` ("Undo", *Removals*; "Refusal grounds").
