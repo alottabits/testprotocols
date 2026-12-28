@@ -6831,7 +6831,11 @@ stay open, each with the behaviour it states until it is made.
   both, so the two reads do not "agree afterwards"; and
   `AaaServerConfig.acct_port` is the port the device holds for the server,
   also while login accounting is off, where the switch is read by
-  `OperatorLogin.get_accounting` (1 of the 8 families read `None` then).
+  `OperatorLogin.get_accounting`. The change is made at once
+  (`docs/proposals/README.md`, "Change at once"): the old `None` stood for two
+  situations, accounting off and no port held, and 1 of the 8 families
+  derived it from a switch for the whole device before this decision, so it
+  was silently wrong there. No `testoperations` operation reads the field.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

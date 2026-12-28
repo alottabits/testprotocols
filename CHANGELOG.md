@@ -2204,8 +2204,11 @@ their tags and PR history.
   holds for the server, its default included, also while login accounting is off or was never asked
   for; `None` only where the device holds none. Whether operator sessions are accounted is read by
   `testprotocols.operator_login:OperatorLogin.get_accounting`. Migration: report the held port and
-  do not derive `None` from the accounting switch. no proposal: the maintainer's decision of
-  2026-12-27 (`GAPS.md`, 2026-12-25); PR #154.
+  do not derive `None` from the accounting switch. Changed at once: the released `None` stood for two
+  situations, accounting off and no port held, and on 1 of the 8 reviewed router families it came
+  from a switch for the whole device, so it was silently wrong there; no `testoperations` operation
+  reads the field. no proposal: the maintainer's decision of 2026-12-27 (`GAPS.md`, 2026-12-25);
+  PR #154.
 - **field** `testprotocols.models:AccessPolicy.max_macs` — `None` means no limit: a write of `None`
   removes a held limit, and is refused per value where no form to remove it is documented (released:
   no meaning stated). Migration: send the family's documented form that removes the limit, or refuse
