@@ -2226,11 +2226,16 @@ their tags and PR history.
   it, or raise `NotSupportedError` where the family holds no such group beside its zones. Proposal
   `docs/proposals/2026-12-27-every-rule-shown.md` P7; PR #155.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.get_vlan`, `delete_vlan`,
-  `get_dhcp_leases` — `vlan_id` takes a default of `None`; new keyword-only `vrf`, and `name` on the
-  first two, which selects a network without a VLAN id. Exactly one of `vlan_id` and `name` is given
-  (`ValueError`). Migration: take the arguments; key a VLAN by `(vrf, vlan_id)`, a network without
-  an id by `(vrf, name)`. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P2, P3; PR
-  #155.
+  `get_dhcp_leases` — new keyword-only `vrf`. On the first two `vlan_id` takes a default of `None`,
+  as it has on `get_dhcp_leases`, and new keyword-only `name` selects a network without a VLAN id;
+  exactly one of `vlan_id` and `name` is given (`ValueError`). On `get_dhcp_leases` `vrf` is a
+  filter: omitted (`...`) it filters nothing, and `None` is the default instance. `delete_vlan` now
+  raises `KeyError` where the VLAN is not held in `vrf`; the released text left that to the
+  management plane. Migration: take the arguments; key a VLAN by `(vrf, vlan_id)`, a network without
+  an id by `(vrf, name)`; tell an omitted `vrf` of `get_dhcp_leases` from `None` by a private
+  sentinel; raise where your plane reports the removal of a missing VLAN as a success. Proposal
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2, P3 and its "Design delta (2026-12-27)";
+  PR #155.
 - **model** `testprotocols.models:VlanConfig.vlan_id` — widened from `int` to `int | None`; `None`
   is a LAN network the device holds without a VLAN id. Changed at once ("The no-period exception").
   Migration: report such a network, or refuse `None` per value. Proposal
@@ -3570,8 +3575,8 @@ their tags and PR history.
 - **field** `testprotocols.models:ShapingRule.limit_group` — rules with one value share one limit;
   `None`, the default, is a limit of the rule's own. The rules of a group state one limit and one
   scope; different priorities are refused per value where the object that holds the limit also holds
-  the priority. Proposal
-  `docs/proposals/2026-12-27-every-rule-shown.md` P6; PR #155.
+  the priority. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P6 and its "Design delta
+  (2026-12-27)" (the priorities); PR #155.
 - **fields and enum** `testprotocols.models:VlanConfig.vrf`, `DhcpLease.vrf`,
   `DhcpLease.network_name`, `testprotocols.models:LeaseVrf` — the instance of a LAN network and of a
   lease, and the network of a lease without a VLAN id. Proposal
@@ -3581,7 +3586,8 @@ their tags and PR history.
   rules that decide what is advertised, and the neighbours accepted from a range. `None`, the
   default, makes no statement on a write. A range has its own switch (`enabled`), and `ipv4_unicast`
   says whether its sessions exchange IPv4 unicast routes. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5; PR #155.
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its "Design delta (2026-12-27)"
+  (`ipv4_unicast`); PR #155.
 - **models and enums** `testprotocols.models:PolicyRoute`, `PolicyRouteAction`,
   `PolicyRouteTraffic`, `PolicyTableRule`, `PolicyListName`, `InterfaceGroup` — the records of the
   three new reads. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P3, P4, P5, P7; PR #155.
@@ -4440,7 +4446,8 @@ their tags and PR history.
 - **docstring** `testprotocols.operator_login:OperatorLogin` — an order that holds a server without
   a name, or one whose name two held servers carry, cannot be stated by names: its read raises the
   no-acknowledgement error, naming the *server_id*. Text only. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155.
+  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1, its "Design delta (2026-12-27)"; PR
+  #155.
 - **docstrings** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults`,
   `testprotocols.nat_rules:NatRules.set_outbound_rules`, `set_uplink_translation` — the sentence
   that both reads agree after either write is removed, because it was not so: a zone's *masquerade*
@@ -5534,8 +5541,10 @@ their tags and PR history.
   `set_vlan` — a call or a hand-built record without `vrf` means the default instance only. On three
   families `list_vlans` already listed VLANs of another instance, without saying so: pass `vrf`. A
   clean-up loop becomes `delete_vlan(v.vlan_id, name=v.name if v.vlan_id is None else None,
-  vrf=v.vrf)`, and may reach more VLANs. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P2; PR #155.
+  vrf=v.vrf)`, and may reach more VLANs. A clean-up that removes without checking first gets a
+  `KeyError` from `delete_vlan` where the VLAN is not held, on every family: check with `get_vlan`.
+  Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P2 and its "Design delta
+  (2026-12-27)"; PR #155.
 - **protocol members** `testprotocols.sdwan_policy_manager:SdwanPolicyManager.get_uplink_selection`,
   `set_uplink_selection` — on one family the calls now cover the default instance only; pass `vrf`
   for another. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P1; PR #155.

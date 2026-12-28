@@ -530,6 +530,26 @@ Each row names what binds the `feat:` PR. The document was merged on that day wi
 
 Its notes are folded in: N1 in `docs/architecture/precise-types-design.md`, N2 in P2, N3 in P4, N4 in the heading above.
 
+## Design delta (2026-12-27)
+
+What building the contract and the reference drivers changed or added to the items above. Where a line differs from an
+item, the line is the later reading.
+
+- **`ValueError` cases.** No record of the package checks itself (`docs/architecture/precise-types-design.md`, C1).
+  Each `ValueError` is a rule in a docstring, and the driver raises it before anything is sent.
+- **P2, `ReachabilityProbe.remove_probe`.** Added: "It also takes away a tracking object the driver created for that
+  probe (``StaticRoutes.add_static_route``)."
+- **P2, `remove_probe`, continued.** The tracking object stays where a route or another line names it, as both route
+  texts say. The driver's docstring states how it recognises an object it created.
+- **P2, `StaticRoutes.add_static_route`.** The docstring says what the design text says: a record equal to the held
+  entry sends nothing, also where its probe is gone.
+- **P1, `ProbeConfig.source_interface`.** Added: on a family that holds only one of the two, it takes the place of a
+  held *source*.
+- **P1, `ProbeConfig`.** The new fields are keyword-only by `field(..., kw_only=True)`, the form of the file, in place
+  of `KW_ONLY`. The shape is the same.
+- **P1, `set_probe`, `ProbeConfig`.** For a schedule that cannot be stated both point to `get_probe`, which holds that
+  text now, in place of `list_probes`.
+
 ## Review response (testprotocols review team, 2026-12-27)
 
 | Item | Decision | Proportionate (Q10) | Reason |

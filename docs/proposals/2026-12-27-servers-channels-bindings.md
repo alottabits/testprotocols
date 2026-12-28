@@ -507,6 +507,37 @@ Each row names what binds the `feat:` PR. The document was merged on that day wi
 
 Its note N1 is folded in (P2).
 
+## Design delta (2026-12-27)
+
+What building the contract and the reference drivers changed or added to the items above. Where a line differs from an
+item, the line is the later reading.
+
+- **`ValueError` cases.** No record of the package checks itself (`docs/architecture/precise-types-design.md`, C1).
+  Each `ValueError` is a rule in a docstring, and the driver raises it before anything is sent.
+- **P1, `OperatorLogin`.** Added: an order that holds a server without a name cannot be stated by names; its read
+  raises the no-acknowledgement error, naming the *server_id*. The same holds for an order with a server whose name
+  another held server carries.
+- **P5, `SyslogServer`.** "A family with no selection per destination accepts any roles" now excepts
+  `SyslogRole.NONE`, which such a family refuses.
+- **P1, module `aaa_client`.** It says that each server has the device's identifier and, where it has one, a name, in
+  place of "indexed by a logical *name*". `get_server` and `remove_server` say "*name* or *server_id* selects".
+- **P1, `AaaClient.set_server_order`.** Two sentences added: a server with *held_in* has no place, so *names* does not
+  hold it; and where the read raises over a server without a name or two of one name, the request is refused per
+  value.
+- **P2, `NtpConfig`.** The paragraph on identity is replaced whole. The pointer to "Matched by key" and the sentence
+  on another *prefer* stay, for the key of *host* and *vrf*.
+- **P2, P4, the citation of "Read and write reach".** It stays in the text on a server learnt from DHCP, where the
+  clause around it is gone.
+- **P4, `SyslogConfig.get_syslog_enabled`, `set_syslog_enabled`.** The first sentences say "above the destinations of
+  *vrf*"; the write writes the switch only.
+- **P6, `get_dhcp_bindings`, `set_dai`.** The item names both docstrings without a text. Added: an entry whose source
+  the device does not give is reported with `BindingSource.UNKNOWN`, and that value in a request is a `ValueError`,
+  before anything is sent.
+- **P5, `SyslogConfig.set_syslog_servers`, `SyslogServer.roles`, a role the family cannot map.** "Whatever roles were
+  written" and "accepts any roles but `NONE`" hold only for a family with no selection per destination. A family that
+  can select per destination, in whatever form, refuses such a role per value: the destination receives what the
+  record says and nothing else.
+
 ## Review response (testprotocols review team, 2026-12-27)
 
 | Item | Decision | Proportionate (Q10) | Reason |

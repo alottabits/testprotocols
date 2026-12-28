@@ -335,8 +335,8 @@ every role that then reads back, and refused per value otherwise.
 otherwise than its routing table or its tunnels would, whoever wrote it. *is_exclusion* marks the
 entries `get_vpn_exclusions` returns, so a policy of another hand no longer stays hidden behind
 an empty list of exclusions. Of the 13 families that implement the capability 8 implement the
-member, 2 refuse it until their driver can read the entries (`GAPS.md`, 2026-12-26), and 3 hold
-none beside their exclusions and steering rules. The exclusion pair takes *vrf*, in the
+member, 2 refuse it until their driver can read the entries (`GAPS.md`, 2026-12-26), and 3 refuse it because each such entry they hold is one that `get_vpn_exclusions` or
+`SdwanPolicyManager.get_uplink_selection` returns. The exclusion pair takes *vrf*, in the
 vocabulary of `RouteEntry.vrf`; `VpnSubnet` names no
 instance (`GAPS.md`, 2026-12-27).
 

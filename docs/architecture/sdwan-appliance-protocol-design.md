@@ -879,7 +879,8 @@ family on every list, 1 on the NAT, VPN, shaping, steering and exclusion lists, 
 rules only; the other 2 refuse every value but `None`. P3: `SiteToSiteVpn.get_policy_routes`
 returns the entries that
 send a flow around the routing table: 1 family implements it, 1 refuses it until its driver can
-read them (`GAPS.md`, 2026-12-26), and 3 hold none beside their exclusions and steering rules. P4
+read them (`GAPS.md`, 2026-12-26), and 3 refuse it because each such entry they hold is one that `get_vpn_exclusions` or
+`SdwanPolicyManager.get_uplink_selection` returns. P4
 and P5: `L3Firewall.get_rule_table`
 returns the one rule table of the device in its own order, on 3 families; on 1 it needs a later
 controller release than the one its driver is built for, and 1 holds each list apart. P6:
