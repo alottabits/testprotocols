@@ -122,6 +122,10 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
   `2026-12-27-servers-channels-bindings.md` adds: "A second: a request with a burst of `None` may read back as the
   figure the device holds, on the families the docstring of `ShapingRule.limit_burst` describes."
 
+  *Rule "Nothing picked"* (the same document), **added** at its end: "One stated exception: on a family whose form
+  requires a burst with a rate limit, and which documents none of its own, the driver writes the figure its docstring
+  states where the request gives none (`ShapingRule.limit_burst`)."
+
   *What a caller meets.*
 
   | Held | Request | Result |
@@ -168,17 +172,17 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
   Rungs 1 and 2 fail: no field can carry the value.
 - **Placement**: **promote** to `testprotocols.models.sdwan_appliance`.
 - **Affected**: the models and the exports of `testprotocols.models`; the class docstring of `TrafficShaping` and the
-  tests that pin it; the rule "Reads back" in `docs/archetypes/README.md`; the `GAPS.md` entry of 2026-12-14, its
-  design note included. All 13 drivers compile unchanged: 8 fill the field, 5 refuse it. No helper of `testoperations`
-  changes: `pairs.shaping_rule_match` reads the match alone, and `throughput.py`, `iperf_generator.py` and
-  `path_placement.py` never read a device's limit. A test gains the fact for its margin.
+  tests that pin it; the rules "Reads back" and "Nothing picked" in `docs/archetypes/README.md`; the `GAPS.md` entry
+  of 2026-12-14, its design note included. All 13 drivers compile unchanged: 8 fill the field, 5 refuse it. No helper
+  of `testoperations` changes: `pairs.shaping_rule_match` reads the match alone, and `throughput.py`,
+  `iperf_generator.py` and `path_placement.py` never read a device's limit. A test gains the fact for its margin.
 - **Neutrality evidence**: 8 of the 13 reviewed families document a burst for a rule's limit, every trigger family of
   the managed router among them. Seven hold amounts only; one holds an amount and a rate.
 
   | Family | Holds, on a rule's limit | Unit and range | Own burst when none is stated |
   | --- | --- | --- | --- |
   | IOS XE | `bc`; `be` | bytes, 1000 to 2000000000 | not stated for this family |
-  | Junos OS | `burst-size-limit` | bytes, 1500 to 100000000000 | none; the driver writes 5 ms of the rate |
+  | Junos OS | `burst-size-limit` | bytes, 1500 to 100000000000 | none; the driver writes 5 ms of the rate, at least 1500 |
   | SR OS | `mbs` | bytes, 0 to 268435456, or `auto` | `auto`: 10 ms of the rate |
   | Comware 7 | `cbs`; `ebs` | bytes, 1000 to 1000000000; `ebs` from 0 | `cbs` 62.5 x CIR |
   | VRP | `cbs` with `pbs` | bytes, 1500 to 4294967295 | 188 x CIR and 313 x CIR |
@@ -200,7 +204,8 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
   - *Juniper Junos OS.* CLI Reference, "burst-size-limit (Policer)": "configure the burst size as a number of bytes";
     "Range: 1500 through 100,000,000,000"; "Default: None". On two hardware lines the minimum is 1 ms of the rate, and
     "Junos OS overrides the configuration and applies the actual minimum": a `lossy:` line. `None` writes the driver's
-    figure, 5 ms of the rate, and the read gives it as a stated burst (the deviation above).
+    figure, the larger of 5 ms of the rate and 1500 bytes, and the read gives it as a stated burst (the deviation
+    above).
   - *Nokia SR OS.* MD-CLI Command Reference 25.3, `ip-filter … rate-limit mbs`: "Range 0 to 268435456", "Units bytes",
     "Default auto". Router Configuration Guide: "Rate limit policers are configured with the maximum burst size (MBS)
     equals the committed burst size (CBS) equals 10 ms of the rate". So `mbs` is *committed_bytes*; `auto` reads `None`.
@@ -251,7 +256,9 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
     accepted, the driver stops doing so, and `None` reads back `None`.
   - VRP: does a `car` without `pir` count the committed part in bucket P? A burst after a pause shows it: about 313 x
     CIR passes if it does, about 501 x CIR if the bucket is additive. If it is additive, `pbs` moves to
-    *excess_bytes*, and *peak_bytes*, which no other family fills, is removed.
+    *excess_bytes*, and *peak_bytes*, which no other family fills, is removed. After the release that is a change of a
+    released record, so it takes the placement ladder: a deprecation, or a stated "Change at once" ground ("the old
+    result was silently wrong").
   - RouterOS: how many decimals does `bucket-size` keep? The range of a sibling property, up to 10000, suggests three;
     a size that needs more is refused. How long does a burst rate last? The page "Queue Burst" is not saved.
   - Junos OS, for P2: does `shaping-rate` take a burst? Until a page shows it, a held one raises as today.
@@ -390,6 +397,15 @@ None.
 | N4 | Taken, in the docstring; the two deprecated reads are reworded too | P2 |
 | N5 | Not rounded: it is a burst the record cannot state, so *rate* reads `None` and the read does not raise | P1, `BurstRate` |
 | N6 | Taken | P1, `ShapingRule` |
+
+## Status refresh after round 2 — response to notes
+
+| Note | Resolution | Where |
+| --- | --- | --- |
+| N1 (P1) | Taken: the figure is the larger of 5 ms of the rate and 1500 bytes | P1 Neutrality evidence |
+| N2 (P1) | Said at the device check: after the release, a move of the figure takes the placement ladder | P1 *Device checks* |
+| N3 (P1) | No change. The merge order covers both texts; if either changes in its own review, this text follows | — |
+| N4 (P1) | Taken: "Nothing picked" gets a matching sentence | P1, before *What a caller meets* |
 
 ## Review response (testprotocols review team, 2026-12-28)
 
@@ -548,3 +564,84 @@ The three amount fields are justified by one meaning per field. An additive seco
 - **N4 (P2):** state in the `get_global_client_limit` docstring itself that *down_burst* and *up_burst* are always `None` there, not only in the item's prose.
 - **N5 (P1):** RouterOS `burst-limit` and `burst-threshold` are in bit/s, while `BurstRate` is in whole kbit/s. Say what a read does with a value that is not a whole kbit/s: raise, or report it per "Nothing derived".
 - **N6 (P1):** "the driver's docstring gives the size its documentation states" could add "or states that it documents none". FortiOS and Meraki MX have no figure to give.
+
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve-with-conditions review on 3df23fa; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | C1, C2 and C3 are met. `None` now removes only a burst the read reported. A burst the record cannot state is kept by a write that keeps the rule. The driver's figure on two families is argued as a stated deviation, and it reads back as a stated burst. The overturned `GAPS.md` note and the "Change at once" ground are named. The remaining findings are notes |
+| P2 | accept | yes | `set_uplink_bandwidth` and `BandwidthLimit` carry the same three answers through "as `ShapingRule.limit_burst` does". The `get_global_client_limit` docstring now states its `None` bursts. The remaining findings are notes |
+
+This review covers the delta from 3df23fa to bd4d8c5, which changes one file: `docs/proposals/2026-12-27-burst-size.md`. The PR is still one added file under `docs/proposals/`, which matches `KIND=proposal`. The contract-surface report shows no change.
+
+**Scope: a refresh, not a round.** Each changed hunk does one of these:
+- answers a prior condition;
+- follows from one, for example the new "Reads back" exception that the C3 outcome (b) needs;
+- takes up a prior note (the `get_global_client_limit` docstring, the VRP passage, the RouterOS bit/s case, the `limit_group` sentence).
+
+No protocol member, signature or placement changes beyond what the conditions asked, so no item escalates to a full review.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-27-burst-size.md:144` (*What this overturns* quotes the 2026-12-14 design note and says which half ends; the `feat:` PR corrects it, also `:171`, `:369`). `:352` (**Change at once**: first ground of `docs/proposals/README.md`, consumer check stated) |
+| C2 | met | `pr-head/docs/proposals/2026-12-27-burst-size.md:90` (`None` removes "one the read reported"). `:98`–`:102` (a burst the record cannot state is kept, also with another limit; any other *limit_burst* replaces it whole). `:135`–`:137` (table rows). `:149` (reason). `:198` (IOS XE `be` under a dropping action). `:81` (`BurstRate` values that are not whole). `:116` (`TrafficShaping`) and `:336` (*Out of scope*) now say the same. `:288` (P2) |
+| C3 | met | Outcome (b). `pr-head/docs/proposals/2026-12-27-burst-size.md:93`–`:95` (the figure is written and read back as a stated burst, not as the device's own). `:153` (the deviation argued, with its end). `:121` ("Reads back" exception). `:138`–`:139` (table rows). `:181`, `:187`, `:203`, `:240` (the figures per family). `:289` (P2) |
+
+### 0. Neutrality
+Met, and the delta does not change this. The new vendor passages (VRP "Token Bucket", Junos and Catalyst SD-WAN figures) sit under Neutrality evidence and *Device checks*. The PR body no longer claims acceptance.
+
+### 1. Recorded decisions
+- The `GAPS.md` 2026-12-14 design note is now cited as overturned (`:144`), with its ground (`:352`). This is no longer a silent reopening.
+- `2026-12-24-driver-rules.md` P4 (a burst does not make the read raise) is kept and extended. The read reports the part it can state (`:98`).
+- The new "Reads back" exception (`:121`) is placed beside P3 of `2026-12-27-servers-channels-bindings.md`, which is not on `main` yet. The stated merge order covers it (`:25`), as it covers #146 (see N3).
+
+### 2. Vendor and tool neutrality
+The delta changes no family row except to state the driver's figure on Junos OS (5 ms of the rate) and Catalyst SD-WAN (15000, the documented minimum).
+
+The VRP mapping of `pbs` to *peak_bytes* now cites the QoS Configuration Guide's two-rate passage: bucket P counts the committed part (`:215`–`:224`). It also states that no saved page settles the single-rate `car`, and makes that a device check with a measurable outcome (`:252`). That is the right place for an open question. See N2 for what follows if the answer is "additive".
+
+### 3. Placement ladder walked
+Unchanged: P1 is rung 3 and P2 is rung 5 `extend`, both carried from 3df23fa. The behaviour change to the two released writes now names its "Change at once" ground and consumer check (`:352`–`:356`), so a period is not required.
+
+### 7. One consumer, and why now
+Carried from 3df23fa. The delta changes no count.
+
+### 8. Every write verifiable
+- **`set_shaping_rules`.** Writing back what was read is now a no-op for every held burst, reported or not (`:135`), so "Undo" and "Read and write reach" hold.
+  - The one remaining read-back difference is a request of `None` that reads back as a figure. It is limited to the families the docstring names, it is recorded as an exception to "Reads back" (`:121`), and the table shows it (`:138`).
+  - The "Nothing picked" deviation is argued under "Stated deviations": a refusal would refuse every limit without a burst. It also states its end condition.
+- **`set_uplink_bandwidth`.** The same rules hold through "as `ShapingRule.limit_burst` does" (`:286`–`:291`).
+- **`set_global_client_bandwidth`.** Unchanged. Its read now states in its docstring that both bursts are `None` (`:299`).
+- No new multi-step write, and no member promises the resulting state.
+
+### 9. Precise types
+Carried from 3df23fa: met. The delta adds no field or type.
+
+### 10. Proportionality
+Carried from 3df23fa: `yes` for both items. The delta adds docstring text only, with no runtime code (C1, C5).
+
+### 11. Method grain
+- **The `limit_group` sentence** (`:107`–`:110`) now names the limit, the burst and the scope as shared, and no longer names the priority. The burst stays on the shared object with the limit, so this is still one writer per object, as before. No finding.
+- No other change.
+
+### 12. Unambiguous members
+- **(a) "Nothing" values.**
+  - On a read, `None` in *limit_burst* now has one meaning: no burst the record can state is reported. Any held setting the record cannot state is named by a `lossy:` line (`:98`).
+  - In a request, `None` removes exactly what the read reported, and nothing else (`:90`, `:100`).
+  - The same holds for `LimitBurst` fields (`:69`) and `BurstRate` values that are not whole (`:81`).
+  - The prior finding (C2) is closed.
+- **(f) Complete-list writes.** An omitted *limit_burst* has the meaning of the request rule, applied only to what the read reported. No finding.
+- **(g) Reads.** A limit that holds a burst the record cannot state is still reported, with the setting named. No finding.
+- The checks the delta does not touch are carried from 3df23fa.
+
+### Conditions
+None.
+
+### Notes
+- **N1 (P1): the Junos OS figure can fall below the documented range.** The driver's figure of 5 ms of the rate (`:181`, `:203`) is below the documented minimum of 1500 bytes for any rate under 2.4 Mbit/s. State the figure as the larger of 5 ms of the rate and 1500 bytes. Otherwise, a request of `None` on a slow limit writes a value the device rejects.
+- **N2 (P1): the VRP check could remove a released field.** The VRP device check (`:252`–`:254`) says that if bucket P is additive, `pbs` moves to *excess_bytes* and *peak_bytes* is removed. *Device checks* says none of them blocks the proposal, so this may happen after 0.14.0. Once released, moving a figure to another field and removing *peak_bytes* is a change to a released record. It then needs rung 5 `deprecate`, or a stated "Change at once" ground ("the old result was silently wrong"). Either run the check before the `feat:` PR merges, or say that the follow-up takes the ladder.
+- **N3 (P1): two cited texts are not on `main` yet.** The `limit_group` sentence now leaves out the priority because "P6 as built" allows different priorities (`:109`). The "Reads back" exception sits beside a sentence from `2026-12-27-servers-channels-bindings.md` P3. Neither is on `main`, so this review could not check them. The stated merge order covers both. If either proposal changes in its own review, revise this text to match.
+- **N4 (P1): "Nothing picked" gets no exception text of its own.** "Reads back" gets a written exception (`:121`), but "Nothing picked" does not, although the deviation is argued (`:153`). The public `ShapingRule` docstring binds either way. Adding a matching sentence to "Nothing picked" would keep that rule's text true on its own.
