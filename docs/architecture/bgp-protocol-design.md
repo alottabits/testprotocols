@@ -282,8 +282,8 @@ lists it) and 3 of the 5 appliance families (2 report it, 1 that left it out lis
 resending it on every write); the other 2 appliance families read `True` and refuse `False` per
 value (1 has no form, 1 until its form is established). `ipv4_unicast` is held on 5 of the 8
 router families, which read and write it; the others read `True` and refuse `False`. A stop or
-activation held on a peer group, a template or the process is another object's setting and plays
-no part. `BgpPeerStatus.admin_stopped` stays the operational report of the session and is never
+activation held on a peer group or a template counted as another object's setting; this changed on
+2026-12-28 (below). `BgpPeerStatus.admin_stopped` stays the operational report of the session and is never
 filled from the configured setting, which is `BgpNeighbor.enabled`; the field `admin_stopped_basis`
 and the enum `AdminStopBasis` of the delta of 2026-12-07 are not shipped, since the two kinds of
 state no longer share a field and the basis has nothing left to name. A neighbour held stopped keeps its
@@ -351,6 +351,14 @@ one per value. A range has a switch of its own for IPv4 unicast routes,
 `BgpNeighborRange.ipv4_unicast` (the proposal's "Design delta (2026-12-27)"): 12 of the 13 hold the
 setting, most of them in the peer group of the range, and the other reads `True` and refuses `False`.
 The session of such a neighbour is in no read (`GAPS.md`, 2026-12-27).
+
+**2026-12-28 — `enabled` and `ipv4_unicast` state the setting that applies.** On `BgpNeighbor` and
+`BgpNeighborRange` alike each states the entry's own setting, else that of its peer group or
+template, else the device's default (the own-state proposal's "Design delta (2026-12-28)"). Both are
+settings: `ipv4_unicast` `True` says that the exchange is switched on, also with no route to
+exchange or the session down. A write that changes a value writes the neighbour's own setting and
+never its group. The group itself, and which group a neighbour is in, are in no read yet
+(`GAPS.md`, 2026-12-28).
 
 `vrf` `None` is the instance the driver works in by default
 (`docs/proposals/2026-12-27-every-rule-shown.md`, P1), in place of "the main table" above; "main

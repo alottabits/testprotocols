@@ -598,7 +598,9 @@ item, the line is the later reading.
   `False` per value. *Shared place:* the docstring of `BgpConfig` names the setting beside the AS numbers. Where it
   stands in a group that also serves others, configured neighbours included, it is written there, the driver's
   docstring names what changes with it, and a request that states two values for one such place is refused per value.
-  *Accepted by the maintainer on 2026-12-28.*
+  *Accepted by the maintainer on 2026-12-28.* Later that day *enabled* and *ipv4_unicast* got one meaning on a range and
+  on a configured neighbour, the setting that applies: `docs/proposals/2026-12-18-own-state-per-object.md`, "Design delta
+  (2026-12-28)".
 - **P4, `AdvertisementRule`, `BgpConfig.advertised_networks`.** A single network accepted without a condition stands
   in `advertised_networks` only where that acceptance announces it by itself. On a family that announces a network by
   a statement of its own, an acceptance in an export policy announces nothing alone: there it is a rule. This narrows

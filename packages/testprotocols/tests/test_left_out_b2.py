@@ -20,7 +20,7 @@ from testprotocols.models.router import (
     ProbeConfig,
     ProbeKey,
 )
-from testprotocols.models.sdwan_appliance import BgpConfig
+from testprotocols.models.sdwan_appliance import BgpConfig, BgpNeighborRange
 from testprotocols.models.switch_routing import (
     GlbpBalancing,
     GlbpSettings,
@@ -502,4 +502,8 @@ def test_the_role_of_an_anycast_gateway() -> None:
         RedundancyGroup
     )
     bgp = _doc(BgpConfig)
-    assert "``BgpNeighbor.remote_as`` and ``ipv4_unicast`` of the group's neighbours" in bgp
+    assert (
+        "``BgpNeighbor.remote_as``, ``enabled`` and ``ipv4_unicast`` of each neighbour of the group"
+        " that holds no such setting of its own" in bgp
+    )
+    assert "mean what they mean on ``BgpNeighbor``" in _doc(BgpNeighborRange)
