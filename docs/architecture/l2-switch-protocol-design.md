@@ -1058,3 +1058,15 @@ with `SyslogTransport.UNSTATED` (the maintainer's decision of 2026-12-27). 1 of 
 per value. P2: 6 write *tls_profile* (4 in the proposal, 2 more by the same delta). P3: 4
 implement the switch pair (2 and 2 more); on the others both members raise until a complete
 reference is read (`GAPS.md`, 2026-12-27).
+
+**2026-12-28 — syslog: one switch family keeps its one server, a named exception to "Undo".**
+"Undo", *Removals* (`docs/archetypes/README.md`), refuses the creation of an object the family
+cannot remove. By the maintainer's decision of 2026-12-28, 1 of the 11 switch families departs
+from it, for `SyslogConfig.set_syslog_servers` and no other member. The family has one server,
+in a setting the whole site shares, and no page shows a form that clears the server's host. A
+server is written also where none is held; the empty list over a held server is refused per
+value, the message naming the management system of the family as the way out. The reason: under
+the rule the family's one server could not be written at all, while its effect can be taken
+away (`enabled=False` stops the log) and another server can take its place. What the contract
+cannot reach again is "no server held". The driver's docstring states the departure. It ends
+when a page or a device shows a form that clears the host (`GAPS.md`, 2026-12-28).

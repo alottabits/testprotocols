@@ -72,7 +72,9 @@ class SyslogServer:
     transport that form cannot name is refused there per value, the message naming ``UNSTATED``,
     since it could not read back. Elsewhere a new destination with ``UNSTATED`` is refused per
     value. A held destination that reads ``UNSTATED`` and is asked for by the same key is kept, on
-    every family.
+    every family. Where the family's form has a field for the transport and lets it be left out, the
+    device may fill one in: the read then reports that transport, which is another key, and the
+    driver's docstring states what is known of its family.
 
     *vrf* is the routing instance the destination is reached in; ``None`` means the device's main
     table. The main table has no name in this contract: a driver refuses the family's own name for
@@ -87,10 +89,12 @@ class SyslogServer:
     *transport* than ``TLS`` it is a ``ValueError``. A family whose TLS form requires a name refuses
     ``None`` with ``TLS`` per value; a family whose TLS form takes none refuses a name per value. A
     family whose TLS form takes a name or a port, not both, refuses a name with another *port* than
-    its documented default per value. A certificate the device presents for itself is not this
-    field: the driver's docstring names it, and a write that keeps the destination keeps it. Where
-    an entry names an object and the family's documents do not establish whether it verifies the
-    server, the read raises the no-acknowledgement error, naming the entry.
+    its documented default per value. A held ``TLS`` destination that names no object reads
+    ``None`` and is kept when it is written back so, also on a family that requires a name. A
+    certificate the device presents for itself is not this field: the driver's docstring names it,
+    and a write that keeps the destination keeps it. Where an entry names an object and the
+    family's documents do not establish whether it verifies the server, the read raises the
+    no-acknowledgement error, naming the entry.
 
     A destination is identified by *host*, *port*, *transport* and *vrf* together (the host an
     address by value or a name without regard to case; ``docs/archetypes/README.md``, "Matched by
