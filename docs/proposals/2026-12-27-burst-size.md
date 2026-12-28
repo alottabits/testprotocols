@@ -267,8 +267,10 @@ archetype composes `TrafficShaping`: eight of the managed router and five of the
     an exact size that needs more is sent, and one that no decimal states is refused as rounded. How long does a burst
     rate last? The page "Queue Burst" is not saved.
   - VRP: on the boards where "the value 16777215 is used", does the configuration print the entered `cbs` or 16777215?
-    The page does not say. The read gives what the configuration prints. If that is 16777215, the device normalises the
-    value, and the driver's docstring says so.
+    The page does not say. The read gives what the configuration prints. If that is 16777215, the driver refuses a
+    `cbs` above 16777215 per value on those boards ("Reads back": it would not read back), naming the way out, a size up
+    to 16777215. If it prints the entered value, the `lossy:` line of the VRP evidence below covers it. The driver's
+    docstring says which of the two the check found.
   - Junos OS, for P2: does `shaping-rate` take a burst? Until a page shows it, a held one raises as today.
   - SR OS: does the hardware round `mbs`? No saved page says so; the configured size is reported.
 
@@ -421,9 +423,14 @@ would refuse to write back a held burst outside the range. "Refusal grounds" nam
 so, and the RouterOS lines follow. Building the drivers showed two more facts, both in the evidence of P1: IOS XE
 holds a peak burst beside a second rate, and the client shaper of FortiOS lists no burst.
 
-The review of that text (round 3, 2026-12-28) approved it with four notes. N1 is taken as a device check for VRP. N2:
+The review of that text (the status refresh of 2026-12-28, 669910a) approved it with four notes. N1 is taken as a device check for VRP. N2:
 the two formulas are printed in the command reference itself; the text now names the command and the heading. N3 is
 taken in the evidence of IOS XE. N4: the line is wrapped.
+
+The review of 21a72f6 (2026-12-28) approved it with one condition and one note. C1 is taken: where the configuration
+prints a smaller size than the one entered, the driver refuses the greater one per value, by "Reads back"; the device
+check for VRP says so. The decision above stands beside it: a size the device itself refuses is still sent. N1: the
+review of 669910a is named as the status refresh it was.
 
 ## Review response (testprotocols review team, 2026-12-28)
 
