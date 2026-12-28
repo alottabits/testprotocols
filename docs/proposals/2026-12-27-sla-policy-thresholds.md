@@ -39,11 +39,15 @@ Of 2026-12-28:
    request that leaves out a held one is refused per value, naming it. The way out is to remove the whole policy. No
    write accepts device words that a test wrote.
 7. Two general rules go to `docs/archetypes/README.md` (P3).
-8. `UplinkSelectionRule` gets an optional field for what happens where no path meets the policy: any path, drop, or
-   best path (P2).
+8. `UplinkSelectionRule` gets an optional field for what happens where no path meets the policy (P2). Its values are
+   drop and best path. "Any path" is no value: the one family with the setting holds no such switch, so it would be a
+   second word for a rule that holds none.
+9. A field a request leaves out means "none", in the policy and in this field of the rule alike. A 0.13.0 call that
+   updates an object without stating a held condition takes the condition away (P1, P2, *Mechanism*).
+10. A selected measure that no document names is reported in `unreported_conditions`; the read does not raise.
+11. The names `use_remote_status`, `when_no_path_meets` and `UnmetPolicyAction`.
 
-Everything else is proposed here. What these decisions do not settle is listed under "Open choices for the
-maintainer".
+Everything else is proposed here.
 
 ### P1 — model `SLAPolicy`: thresholds that may be absent, and the further conditions
 
@@ -312,7 +316,7 @@ maintainer".
      Three ways were compared. Required fields would break every released construction, also for the families that
      hold none of the conditions. "Makes no statement" as the meaning of `None` would give one record two rules, since
      `None` in a threshold removes. So the defaults stay, and this is a second departure to record beside the first.
-     It needs the maintainer's word ("Open choices", 1).
+     Decided by the maintainer on 2026-12-28.
   4. *`unreported_conditions`.* A released call that updates a policy with such a condition is refused instead of
      keeping it unseen. The refusal is loud and nothing is lost.
 
@@ -524,7 +528,6 @@ maintainer".
 
   ```python
   class UnmetPolicyAction(StrEnum):
-      ANY_PATH = "any-path"
       DROP = "drop"
       BEST_PATH = "best-path"
 
@@ -534,56 +537,59 @@ maintainer".
 
   *Docstring of `UnmetPolicyAction`*:
 
-  > What the device does with a rule's traffic while no path meets the rule's SLA policy. ``ANY_PATH``: it uses an
-  > available path, whatever its quality. ``DROP``: it drops the traffic. ``BEST_PATH``: it uses the path that the
-  > policy's *best_path_fallback* picks (``SLAPolicy``).
+  > What a rule asks the device to do with its traffic while no path meets the rule's SLA policy. ``DROP``: drop it.
+  > ``BEST_PATH``: use the path that the policy's *best_path_fallback* picks (``SLAPolicy``).
 
   *Docstring of `UplinkSelectionRule`*, **added**:
 
-  > *when_no_path_meets* says what happens to the traffic where no path meets the policy *performance_class* names. In
-  > a request ``None`` makes no statement ("``None`` in a request", ``docs/archetypes/README.md``): a held rule keeps
-  > what it holds, and a new rule takes the device's own behaviour. ``ANY_PATH`` takes a held ``DROP`` or
-  > ``BEST_PATH`` away. A read gives ``None`` in two cases: the rule names no policy, or no document of the family
-  > says what the device does. It never gives ``None`` for a behaviour the device holds or documents. A value without
-  > a *performance_class* is a caller error (``ValueError``). A family that has no such setting refuses every value
-  > per value. The field is no part of the key.
+  > *when_no_path_meets* says what happens to the traffic where no path meets the policy *performance_class* names.
+  > ``None``: the rule holds no such setting, and the device does what it does without one; the driver's docstring
+  > names that where a document of the family states it. In a request ``None`` takes a held value away: it never means
+  > "leave as it is" ("``None`` in a request", ``docs/archetypes/README.md``). A value without a *performance_class*
+  > is a caller error (``ValueError``). A family that has no such setting refuses every value per value and reads
+  > ``None``. The field is no part of the key.
   >
   > ``BEST_PATH`` for a policy without a *best_path_fallback* is sent: the fallback is a setting of another object,
   > and the driver neither adds it nor refuses in the device's place. A device that refuses the pair makes the call
   > raise a rejection error. The same holds for ``configure_sla_policy`` where it takes the fallback away from a
   > policy that a rule with ``BEST_PATH`` uses.
 
-  **Why `None` makes no statement here, and removes in P1.** An SLA policy is a complete list of limits, so what is
-  not given is not there. A device always does something with traffic no path is good enough for, so "none" is no
-  state of this setting. A 0.13.0 caller builds the rule without the field, and it must not turn a held "drop" into
-  "any path" unseen. The rule "`None` in a request" asks that such a field has another value for "none held": it is
-  `ANY_PATH`.
+  **`None` has the meaning it has in P1.** What a request does not state is not held after the write, in the policy
+  and in the rule. A field with "makes no statement" as its default would need a third value for "none held". On the
+  one family with the setting that value is no switch of its own, so a rule written without it would read back with
+  it. The cost is a released call: it builds the rule without the field, and it now takes a held "drop" away
+  (*Mechanism*).
 
   **What a rule with `BEST_PATH` does over a policy without the fallback.** On the one family with the setting, the
   controller's own page refuses the choice. The contract does not make it a caller error: the rule record alone does
   not show what the policy holds. Nor does the driver refuse it, by "No side effects", 3: a write is sent whatever the
   state of a setting it depends on.
 - **Mechanism**: `defaulted field`
-  Rung 3. No released call changes: `None` keeps a held value, and a rule that made the read raise is now reported.
+  Rung 3. The default changes what a released call does, on the family with the setting only: a 0.13.0 call that writes
+  a rule over a held "drop" or "best path" takes the setting away, and the traffic then uses any path. The ground is
+  that of P1, *Mechanism*, 3, and it is recorded as a departure beside those: an omitted field cannot mean "none" and
+  "as held" at once. Decided by the maintainer on 2026-12-28. *Migration*: build the write from the read
+  (`dataclasses.replace`).
   The bar of two families is excepted as in P1 (*The bar*); the maintainer decided the field on 2026-12-28. No lower
   rung fits: a driver has no place in the record to report it.
 - **Placement**: promote — `testprotocols.models.sdwan_appliance`.
 - **Affected**: `UplinkSelectionRule`; every driver of `set_uplink_selection` and `get_uplink_selection`;
-  `CHANGELOG.md`, *Added*; `typed-path-steering-protocol-design.md`, a dated note at "No `FailoverCriterion` enum",
+  `CHANGELOG.md`, *Added* and, for the departure, *Consumer action*; `precise-types-design.md`, the departure;
+  `typed-path-steering-protocol-design.md`, a dated note at "No `FailoverCriterion` enum",
   which stands: that enum would say when a rule fails over, this one what follows where nothing is left to fail over
   to. `GAPS.md`: one line, for the family whose performance policy rules are reported by no function (evidence below).
 - **Neutrality evidence**: the documents are those of P1.
 
   | Family | Read | Write |
   | --- | --- | --- |
-  | Catalyst SD-WAN | the three values; `None` for a rule without a policy | the three values |
+  | Catalyst SD-WAN | the two values; `None` for a rule with neither switch | the two values; `None` takes the switch off |
   | Meraki MX | `None` | refused per value |
   | FortiGate | `None` | refused per value |
   | Prisma SD-WAN | `None`: a rule names no policy | refused per value, as `performance_class` is |
   | Arista SD-WAN (VeloCloud) | `None`: a rule names no policy | refused per value, as `performance_class` is |
 
   *Catalyst SD-WAN.* The guide [11]: "If no tunnel matches the SLA, data traffic is sent through one of the available
-  tunnels": `ANY_PATH`, a rule with neither switch. "Click Strict/Drop to perform strict matching of the SLA class. If
+  tunnels": `None`, a rule with neither switch, and the driver's docstring says so. "Click Strict/Drop to perform strict matching of the SLA class. If
   no data plane tunnel is available that satisfies the SLA criteria, traffic is dropped": `DROP`, `strict`. "Click
   Fallback to best path to select the best available tunnel to avoid a packet drop": `BEST_PATH`,
   `fallbackToBestPath`. The schema bars `strict` beside `fallbackToBestPath` [12], so the driver writes one and leaves
@@ -604,8 +610,7 @@ maintainer".
   *FortiGate.* A rule in SLA mode assigns "interfaces a priority based on selected SLA settings", and `tie-break` is
   for "more than one meets the SLA" (`config service`, 7.6.2 [5]). No page read says what happens where no member
   meets it. *Device check*, for this family and for Meraki MX: breach the policy on every path and see where the
-  traffic goes. If a document then states it, the read reports it as a fact of the family, and the write accepts that
-  one value.
+  traffic goes. If a document then states it, the driver's docstring names it.
 
   *Prisma SD-WAN.* The contract's rule is a rule of the network policy. It has no field for a threshold profile, so
   the driver reads `performance_class` as `None` and refuses a value. The profile is named by a rule of another
@@ -661,19 +666,6 @@ maintainer".
   already asks what the first rule says.
 - **Neutrality evidence**: not a matter of a family; the rules are on the contract's own records.
 
-## Open choices for the maintainer
-
-1. **A released call that updates a policy with a further condition takes the condition away (P1, *Mechanism*, 3).**
-   Recommended: accept it as a recorded departure, with the migration line. The other way is to make the five fields
-   required, which breaks every released construction.
-2. **`None` in `when_no_path_meets` (P2).** Recommended: "makes no statement", so that no released call changes a held
-   "drop". The other way is "none held", the same rule as in P1, and then a released call removes it.
-3. **A selected word outside the documented ones, on the family that selects the measures of a target (P1 evidence).**
-   Recommended: a word of `unreported_conditions`, by decision 6. Round 1 had the read raise, which blocks every
-   policy of the device for one word.
-4. **The names.** `use_remote_status` says that it is a setting; `remote_status` would read like a finding of the
-   device ("Kinds of state"). `when_no_path_meets` and `UnmetPolicyAction` are new here.
-
 ## Verification
 
 - Unit tests of the records: `SLAPolicy("x")` holds `None`, `False` and `()`; `0.0` stays `0.0`; the exports.
@@ -684,7 +676,7 @@ maintainer".
 - `unreported_conditions`: what was read is written back and sends nothing; a changed threshold keeps the words; a
   word left out, a word not held, and a word for a new policy are refused before any request, naming the word; after
   `remove_sla_policy` the found policy is refused.
-- `when_no_path_meets`: `None` keeps each of the three held values; `ANY_PATH` takes the other two away; a value
+- `when_no_path_meets`: `None` takes each of the two held values away; a held value given back sends nothing; a value
   without a `performance_class` is a `ValueError` on every family; `BEST_PATH` over a policy without the fallback is
   sent, and a rejection raises.
 - On a device, per family: every point marked unverified, inferred or as a device check above. None blocks a write
@@ -702,7 +694,7 @@ acknowledgement, and reads no state back after a write (`docs/archetypes/README.
 | Condition | Resolution | Where |
 | --- | --- | --- |
 | C1 (P1) | The first way, by the maintainer's decision of 2026-12-28: a request that leaves out a held word is refused per value before any request, naming it, and `remove_sla_policy` is the way out. A word not held is refused too. The paragraph names the sentence it is an exception to | P1, docstring of `configure_sla_policy`; P3 |
-| C2 (P1) | *Mechanism* names a ground for each step, the new fields included; the consumer check and a second migration line, built from the read, are given. The departure is put to the maintainer | P1, *Mechanism* and part 2; Affected; Open choices, 1 |
+| C2 (P1) | *Mechanism* names a ground for each step, the new fields included; the consumer check and a second migration line, built from the read, are given. The maintainer accepted the departure on 2026-12-28 | P1, *Mechanism* and part 2; Affected; decision 9 |
 | C3 (P1) | The sentence is deleted. The driver reads the score from the query call, every page, and compares the profiles with the list; a missing one raises | P1 evidence, "reading the score" |
 | C4 (P1) | Each word carries its value. Of the profile family's other thresholds, the documented ones have fields now, and the application limits are words with their figures | P1, docstring of `SLAPolicy`; P3; P1 evidence |
 | C5 (P1) | Stated as binding on the `feat:` PR; the refused read is in the "Unsupported cells" row and in the changelog | Verification; P1 *Affected* |
