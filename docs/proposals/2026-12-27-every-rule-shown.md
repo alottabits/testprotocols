@@ -666,6 +666,45 @@ Each row names what binds the `feat:` PR. The document was merged on that day wi
 Its notes N1 and N2 are folded in (P3, P4). N3: the sentence of P9 on `EchoCount.UNSTATED` says what the proposal on
 probes and routes says: a probe that holds no number of its own.
 
+## Design delta (2026-12-27)
+
+What building the contract and the reference drivers changed or added to the items above. Where a line differs from an
+item, the line is the later reading.
+
+- **`ValueError` cases.** No record of the package checks itself (`docs/architecture/precise-types-design.md`, C1).
+  Each `ValueError` is a rule in a docstring, and the driver raises it before anything is sent.
+- **P1, `L3Firewall.get_outbound_rules`, `set_outbound_rules`, `L7Firewall.get_rules`, `set_rules`.** The design text
+  on a URL rule stands in the docstrings: in an instance `ContentFiltering` does not reach, a marked rule is a
+  firewall rule too and is reported with its URL in `unreported_matches`; the writes leave the marked rules alone in
+  the instance `ContentFiltering` reaches.
+- **P1, `Bgp.get_device_router_id`.** "The setting of the main table is the device-wide one" is now "For ``None`` the
+  setting is the device-wide one, where the family has one", and the sentence after it names what is refused: a name.
+- **P3, `SiteToSiteVpn.get_policy_routes`.** Added: the entries of every routing instance are returned; an instance
+  the entry itself names is a condition and stands in `PolicyRoute.unreported_matches`; an entry bound to an interface
+  acts in that interface's instance.
+- **P4, `L3Firewall.get_outbound_rules`.** Added to the sentence on a rule between two zones: where the family refuses
+  `get_rule_table`, no function reports it.
+- **P3, P4, P7, where the records stand.** `PolicyRoute`, `PolicyTableRule`, `InterfaceGroup` and their enums are in
+  `testprotocols.models.firewall`; they use `RuleInterface` of `testprotocols.models.switch`.
+- **P6, `ShapingRule.limit_group`.** It stands before `unreported_matches`, which stays the last field. Both are
+  keyword-only.
+- **P2, P6, docstrings of the writes.** `NatRules.set_port_forwarding_rules` and `TrafficShaping.set_shaping_rules`
+  carry the sentences on writes that the items give as design text.
+- **P3, P4, the reads that point to the new ones.** `SiteToSiteVpn.get_vpn_exclusions` points to `get_policy_routes`,
+  and `L3Firewall.get_outbound_rules` and `L7Firewall.get_rules` to `get_rule_table`. Each keeps the `GAPS.md`
+  condition for the families that refuse the new member.
+- **P6, `ShapingRule.limit_group`, the priority.** The rules of a group state the same limit and the same scope. "And
+  priority" goes, from the rule and from the `ValueError`: on a family whose rules take their priority from another
+  object than the shared limit, two rules of one group can hold different priorities, and the read had to raise. Where
+  one object holds both, different priorities in one group are refused per value.
+- **P3, `SiteToSiteVpn.get_policy_routes`, who refuses it.** "Where it can hold no such entry" now ends with "beside
+  those `get_vpn_exclusions` and `SdwanPolicyManager.get_uplink_selection` return". The 3 families that refuse it hold
+  such entries, and each has a member of its own.
+- **P7, `FirewallZones.list_interface_groups`, the count.** 3 of the 13 drivers implement it, not 2, and 10 refuse it:
+  one more router family has a kind of group beside its zones that a policy can name. So 2 of the 8 router families.
+- **P7, `FirewallZones.list_interface_groups`, who refuses it.** "A family whose only such groups are its zones" is
+  now "a family that holds no such group beside its zones", so that a family without any named group is covered too.
+
 ## Review response (testprotocols review team, 2026-12-27)
 
 | Item | Decision | Proportionate (Q10) | Reason |

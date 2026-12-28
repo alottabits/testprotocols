@@ -399,6 +399,11 @@ If the text of one changes before or at its acceptance, the items that use it co
   | Comware (BGP commands, "peer as-number (for a BGP peer)", "peer ignore") | `peer <address> <mask-length>`, no group; own switch `ignore` | in the same command |
   | RouterOS ("Moving from ROSv6 to ROSv7") | a network as `remote.address`, `listen=yes`, no group; own switch `disabled` | `remote.as`; omitted: any |
 
+  - *The activation of a range for IPv4 unicast* (added 2026-12-28, "Design delta"): in the peer group, for IOS XE,
+    Catalyst 9300, OneOS6 and EOS (`activate`, beside the process's default), VRP (`peer <group> enable`), FortiOS and
+    FortiGate (`activate` of the `neighbor-group`), Junos, EX4400 and SR OS (the group's `family`); on the range or in
+    its group for Comware (`enable`); on the connection or in its template for RouterOS (`afi`). AOS-CX has no such
+    setting: every address family is activated on a dynamic neighbour.
   - *A device reaction*, stated by the driver: a changed EOS range resets the sessions it has accepted. *Shared place*:
     every form above whose numbers stand "in the group", or in a `peer-filter`.
   - *No range, `()`*: Meraki MX, Prisma SD-WAN, VeloCloud, and Catalyst SD-WAN (a neighbour is an address with a
@@ -548,6 +553,58 @@ what binds the `feat:` PR.
 | P5 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
 | P6 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
 | P7 | accepted | 2026-12-28 | the docstring of `Ospf.list_ospf_processes` and the driver's docstring say it |
+
+## Design delta (2026-12-27)
+
+What building the contract and the reference drivers changed or added to the items above. Where a line differs from an
+item, the line is the later reading.
+
+- **`ValueError` cases.** No record of the package checks itself (`docs/architecture/precise-types-design.md`, C1).
+  Each `ValueError` is a rule in a docstring, and the driver raises it before anything is sent.
+- **P1, *role* of an anycast gateway.** `RedundancyKind` states that *role* is `RedundancyRole.PRIMARY` on every
+  member of an `ANYCAST_GATEWAY`, since each forwards for the address. `RedundancyRole` has two members, `PRIMARY` and
+  `SPARE`; `ACTIVE` is a member of `RedundancyState`, the observed state.
+- **P2, `testoperations.homing`.** `home_client`, `realize` and `verify_home` refuse a VLAN with a *vrf*
+  (`NotSupportedError`), `realize` over the whole list before its first write. `verify_home` writes nothing; it
+  refuses too, because the subnet's advertisement cannot be told apart per instance.
+- **P1, *role* in a request for an anycast group.** `RedundancyRole.SPARE` is a caller error (`ValueError`). *Why:* every
+  member forwards, so no member of such a group is a spare.
+- **P3, `get_vlan` and `delete_vlan` by *name*.** Both say that the name is looked for in *vrf* only. A family that
+  holds no network without an id raises `KeyError` for every *name*, since it holds none; `set_vlan` of a record
+  without an id stays refused per value there.
+- **P1, `get_group` without *interface*.** "Selecting by id alone" would be false beside *kind* and *family*. The
+  docstring says "selecting by the other parts of the key", and "where two do" became "where groups on two interfaces
+  do". A 0.13.0 call behaves the same where the driver lists one kind.
+- **P1, `RedundancyGroup`.** "The three fields after *interface* are required" is now a sentence that names the four
+  required fields.
+- **P1, `set_group`, `remove_group`, `GlbpSettings`.** The docstrings hold the order of a GLBP write: the address last
+  on a new group, the addresses first at a removal. `GlbpSettings` states what is not reported.
+- **P2, `delete_vlan`.** "Raises `KeyError` where the VLAN is not held in *vrf*" replaces the words that left it to
+  the management plane, which contradicted the class docstring.
+- **P2, `list_vlans`.** It also points to the single LAN of a network without VLANs, which the item names in `GAPS.md`
+  only.
+- **P4, P5, `Bgp.set_bgp_config`.** It carries the sentences on writes that the items give as design text.
+- **P5, `BgpNeighborRange.ipv4_unicast`.** New field, `bool = True`: `False` says that the sessions of the range
+  exchange no IPv4 unicast routes, because the device holds them not activated. A setting on the range's peer group
+  counts, since the neighbours of a range have no entry of their own. *Why:* without the field a range could be
+  written without its activation, and no read showed it. 12 of the 13 families that hold ranges document the setting
+  (P5, "Neutrality evidence"), so the bar of two families for a new field is met; the other reads `True` and refuses
+  `False` per value. *Shared place:* the docstring of `BgpConfig` names the setting beside the AS numbers. Where it
+  stands in a group that also serves others, configured neighbours included, it is written there, the driver's
+  docstring names what changes with it, and a request that states two values for one such place is refused per value.
+- **P4, `AdvertisementRule`, `BgpConfig.advertised_networks`.** A single network accepted without a condition stands
+  in `advertised_networks` only where that acceptance announces it by itself. On a family that announces a network by
+  a statement of its own, an acceptance in an export policy announces nothing alone: there it is a rule. This narrows
+  the answer to condition C7 of round 1 ("in `advertised_networks` only", "never a rule"). *Why:* on such a family the
+  network would read as announced while nothing announces it. No value stands in two places still: on one family the
+  acceptance is always the one or always the other.
+- **P4, a filter on one neighbour.** "A filter on one neighbour is not in the list" is now "a plain filter on one
+  neighbour (a prefix or access list set there without a policy)", since a policy set on one neighbour is in the list.
+- **P4, `Bgp.set_bgp_config`, a redistribution that names its instance.** On 1 family with one BGP process the
+  instance stands on each neighbour and on each redistribution. The section is the neighbours and the redistributions
+  of that instance: held while there is one of either, `None` removes both. An instance with a redistribution only is
+  listed and reads without neighbours; a configuration without a neighbour is refused only while no redistribution of
+  the instance is held. (Also in the Design delta of `2026-12-25-routing-processes.md`, P4, on this branch.)
 
 ## Review response (testprotocols review team, 2026-12-27)
 

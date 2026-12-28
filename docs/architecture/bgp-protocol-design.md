@@ -345,7 +345,10 @@ which makes no statement, or the held value. All 18 families that implement `Bgp
 a redistribution no longer makes the read raise on the 4 where it did. `neighbor_ranges` holds
 the ranges from which the process accepts neighbours that are not configured one by one: 13 of
 the 18 hold them (8 router, 4 switch and 1 appliance family), and the others read `()` and refuse
-one per value. The session of such a neighbour is in no read (`GAPS.md`, 2026-12-27).
+one per value. A range has a switch of its own for IPv4 unicast routes,
+`BgpNeighborRange.ipv4_unicast` (the proposal's "Design delta (2026-12-27)"): 12 of the 13 hold the
+setting, most of them in the peer group of the range, and the other reads `True` and refuses `False`.
+The session of such a neighbour is in no read (`GAPS.md`, 2026-12-27).
 
 `vrf` `None` is the instance the driver works in by default
 (`docs/proposals/2026-12-27-every-rule-shown.md`, P1), in place of "the main table" above; "main
