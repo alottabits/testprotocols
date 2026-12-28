@@ -200,8 +200,16 @@ class TrafficShaping(Protocol):
         """
         ...
 
-    def set_shaping_rules(self, rules: list[ShapingRule]) -> None:
+    def set_shaping_rules(self, rules: list[ShapingRule], *, vrf: str | None = None) -> None:
         """Replace the ordered shaping-rule list with *rules*.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         The write replaces and removes what its read reports, a reported entry the list leaves out
         whole. Where the read raises over an entry, a non-empty list raises the same
@@ -221,6 +229,10 @@ class TrafficShaping(Protocol):
         A family that marks a packet once for both a rule's limit and an uplink's downlink
         limit (one packet mark per packet) refuses per value a rule limit beside a held
         downlink limit, and a downlink limit beside a held rule limit.
+
+        The rules of one ``ShapingRule.limit_group`` are held in one place: a changed limit changes
+        it for every rule of the group, and the object that holds it goes with the last rule that
+        uses it. A rule of a group given with *limit_group* ``None`` gets a limit of its own.
 
         The policy or filter the driver binds to the uplink belongs to the shaping rules and the
         limit together (``set_uplink_bandwidth``): after ``set_shaping_rules([])`` it is removed
@@ -254,21 +266,34 @@ class TrafficShaping(Protocol):
         """
         ...
 
-    def get_shaping_rules(self) -> list[ShapingRule]:
+    def get_shaping_rules(self, *, vrf: str | None = None) -> list[ShapingRule]:
         """Return the shaping rules in evaluation order.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         Each rule is returned with its own state (``ShapingRule.enabled``); a rule held switched off
         is returned in its place. Every rule is reported but those named below; a match condition
         the record has no field for is named in the rule's ``unreported_matches``.
+
+        A family that limits by packet marks and queues returns one rule for each marking rule and
+        each queue that takes its mark, whoever wrote them. A condition without a field is named in
+        ``unreported_matches``: a connection mark, the place where the packet is marked, the
+        interface a queue is bound to. A rule is on where its mark and its queue are.
 
         One condition can be missing there: on a family that holds every ``PortMatch`` for IPv4
         packets only, a rule on a port reads without a word for the address family, and the driver's
         docstring says that the rule takes no IPv6 packet (``ShapingRule``).
 
         On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
-        reports") counts for this member, a rule without the driver's mark, or in a policy container
-        of another name than the driver's, is reported by no function, for now; the driver's
-        docstring says which.
+        reports") counts for this member, a rule in a policy container of another name than the
+        driver's is reported by no function, for now; the driver's docstring says so and names the
+        container.
         """
         ...
 

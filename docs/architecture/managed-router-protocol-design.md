@@ -3593,10 +3593,11 @@ the deferred `ReachabilityProbe` landed as that sea-level capability (P12).
       (`http`) reads back as any port.
     - `StaticRoutes` — routes without a description, other routing instances'
       routes and further next hops are not listed.
-    - `SyslogConfig` — a role is one facility (EVENT_LOG any, SECURITY
-      authorization, FLOWS firewall); unmapped facilities read as EVENT_LOG;
-      URL logs are security log streams, not a syslog facility, and are refused
-      per value.
+    - `SyslogConfig` — EVENT_LOG is the facility `any`. No cited page shows that
+      another facility holds exactly one of the other roles, so `authorization`,
+      `firewall` and the rest read as the device's own words
+      (*other_messages*), and SECURITY, FLOWS and URLS are refused per value
+      (corrected 2026-12-28).
     - `SyslogConfig` — roles read back de-duplicated and sorted.
     - `TrafficShaping` — rule names are normalised to term-name characters; a
       priority is a default forwarding class (the scheduler map is the
@@ -5504,7 +5505,10 @@ after the table).
 | M119 | protocol extension | `testprotocols:Bgp.list_bgp_processes`, with `testprotocols.models:BgpProcess`; `vrf` on the members of `Bgp` and on `BgpWhiteBox.reset_session` | extend | core (8 of 8 router families; 3 of 3 trigger families); a non-`None` `vrf` a documented per-value unsupported case on 1 of 8 | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P2 to P4 |
 | M120 | protocol extension | `testprotocols:Bgp.set_device_router_id`, the write of the router ID configured outside any protocol (M105 gains its write) | extend | documented per-method unsupported case (4 of 8 router families; 1 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted with conditions (C1), 2026-12-26; proposal 2026-12-25 (routing processes) P5 |
 | M121 | contract change (unreleased) | `testprotocols:AccessLists.get_rule_table(binding, direction)`, the rules of the device's one rule table that can match a binding's traffic, in evaluation order, with `testprotocols.models:TableRule`, `RuleSource`, `RuleInterface` and `RuleInterfaceKind`; no write | extend | documented per-method unsupported case (2 of 8 router families, those with one rule table; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | no (never released) | the maintainer's decision, 2026-12-27; proposal 2026-12-25 (filter and NAT rules) P1, "Design delta (2026-12-27)" |
-| M122 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`, `set_syslog_enabled`, syslog's own switch above all destinations | extend | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-27) | yes (driver authors) | accepted with conditions (C1), 2026-12-25; proposal 2026-12-25 (syslog transport) P3 |
+| M122 | protocol extension | `testprotocols:SyslogConfig.get_syslog_enabled`, `set_syslog_enabled`, syslog's own switch above the destinations of *vrf* (keyword-only, `None` the default instance; proposal 2026-12-27 (servers, channels and bindings) P4), which every router family refuses per value | extend | documented per-method unsupported case (3 of 8 router families; 2 of 3 trigger families; `GAPS.md` 2026-12-27) | yes (driver authors) | accepted with conditions (C1), 2026-12-25; proposal 2026-12-25 (syslog transport) P3 |
+| M123 | protocol extension | `testprotocols:StaticRoutes.list_vrfs`, the routing instances the device holds, `None` the driver's default one; no write | extend | core (8 of 8 router families; 3 of 3 trigger families) | yes (driver authors) | accepted, 2026-12-27; proposal 2026-12-27 (every rule shown) P1 |
+| M124 | protocol extension | `testprotocols:SiteToSiteVpn.get_policy_routes`, every entry that sends a flow around the routing table, with `testprotocols.models:PolicyRoute`, `PolicyRouteAction` and `PolicyRouteTraffic`; no write | extend | core (7 of 8 router families; 3 of 3 trigger families); on the 1 whose driver cannot read the entries yet a documented per-method unsupported case (`GAPS.md` 2026-12-26) | yes (driver authors) | accepted, 2026-12-27; proposal 2026-12-27 (every rule shown) P3 |
+| M125 | protocol extension | `testprotocols:FirewallZones.list_interface_groups`, the named interface groups a rule can refer to, with `testprotocols.models:InterfaceGroup`; no write | extend | documented per-method unsupported case (2 of 8 router families; 0 of 3 trigger families; `GAPS.md` 2026-12-13) | yes (driver authors) | accepted, 2026-12-27; proposal 2026-12-27 (every rule shown) P7 |
 
 M45's `PppSession` carries the PPPoE session reset (§6 Placement of the
 charter operations).
@@ -6832,6 +6836,47 @@ stay open, each with the behaviour it states until it is made.
   `AaaServerConfig.acct_port` is the port the device holds for the server,
   also while login accounting is off, where the switch is read by
   `OperatorLogin.get_accounting` (1 of the 8 families read `None` then).
+
+- **2026-12-27 — delta: every rule, route, probe and server of the router.**
+  Four proposals (`docs/proposals/2026-12-27-every-rule-shown.md`, P1 to P3, P6
+  and P7; `docs/proposals/2026-12-27-lan-and-routing-records.md`, P1 and P4 to
+  P6; `docs/proposals/2026-12-27-probes-and-routes-shown.md`, P1, P2, P4 and P5;
+  `docs/proposals/2026-12-27-servers-channels-bindings.md`, P1 to P5; their
+  `feat:` PR) let a read name what it left out, and add rows M123 to M125. The
+  records above and their deltas stand as written, and where they say otherwise
+  this delta replaces them. Counts are of the eight router families, from the
+  proposals.
+
+  *Instances.* `vrf` `None` is the instance the driver works in by default, in
+  place of "the main table", and `StaticRoutes.list_vrfs` lists the others. The
+  rule lists take *vrf*, and every router family refuses all but `None` for now.
+  *Rules.* 1 family holds a forward to the router itself
+  (`PortForwardRule.lan_ip` `None`) and 2 let several shaping rules share one
+  limit (`ShapingRule.limit_group`). `get_policy_routes` (M124) returns the
+  policy routes of every hand; `list_interface_groups` (M125) every named
+  interface list a rule can refer to, zones included.
+
+  *Gateway groups.* A group is identified by *interface*, *group_id*, *kind* and
+  *family*, so "covers the IPv4 groups" of 2026-12-26 ends. All eight hold VRRP
+  groups, and 1 of them HSRP and GLBP groups too. *Routing.*
+  `BgpConfig.advertisement_rules` is read on all eight, and all eight hold
+  `neighbor_ranges`; 6 place interfaces in OSPF by network and name in
+  `OspfConfig.unplaced_interfaces` those the configuration does not place.
+
+  *Probes.* `list_probes` returns the keys of every ICMP-echo probe, whoever
+  made it, and `get_probe` the record; "with the driver's tag" ends. 4 families
+  name a probe by two parts, *owner* and *name*; 3 give it an identifier of the
+  device's own, *probe_id*. 3 hold a source interface. 5 have a number of echoes
+  per run (`echo_count`). *Static routes.* The delta of this date in
+  `static-routes-protocol-design.md` holds the counts.
+
+  *Servers.* Every AAA server is an entry, one without a name included; its
+  *server_id* identifies it, and *held_in* names the entry or the group it
+  exists only in. An NTP server is identified by *host* and *vrf* together; 7
+  families take a *vrf*, and the other refuses one per value. A port channel
+  without a port is listed, its *mode* `None` on the 2 that hold the mode on the
+  ports. A syslog destination that receives other messages than those of a role,
+  or none, is reported; 3 families hold such a selection.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

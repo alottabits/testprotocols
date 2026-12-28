@@ -335,3 +335,25 @@ beside its read; both take `vrf`. 6 of the 18 families hold the setting (5 route
 switch family) and 5 can write it; the other 12 refuse both members. On the 2 whose protocols
 hold no router ID of their own, the configured BGP router ID reads `None` and refuses a value.
 `BgpWhiteBox.reset_session` takes `vrf` and never resets the same address in another instance.
+
+**2026-12-27 — the rules that decide what is advertised, and neighbours accepted from a range.**
+The lan-and-routing-records proposal (`docs/proposals/2026-12-27-lan-and-routing-records.md`, P4
+and P5; its `feat:` PR) adds two fields to `BgpConfig`. `advertisement_rules` holds every rule
+beside the single networks of `advertised_networks` that decides what the process advertises, in
+the device's order, a redistribution included; it is read, not written: a write takes `None`,
+which makes no statement, or the held value. All 18 families that implement `Bgp` report it, and
+a redistribution no longer makes the read raise on the 4 where it did. `neighbor_ranges` holds
+the ranges from which the process accepts neighbours that are not configured one by one: 13 of
+the 18 hold them (8 router, 4 switch and 1 appliance family), and the others read `()` and refuse
+one per value. The session of such a neighbour is in no read (`GAPS.md`, 2026-12-27).
+
+`vrf` `None` is the instance the driver works in by default
+(`docs/proposals/2026-12-27-every-rule-shown.md`, P1), in place of "the main table" above; "main
+table" stays for the process that serves every instance on the 7 families with one process. Two
+appliance families that refused a *vrf* now take the names `list_bgp_processes` gives, so 14 of
+the 18 take one.
+
+On 1 of the 7 families with one process a redistribution names its instance, as a neighbour does.
+There a section is the neighbours and the redistributions of the instance: one with a
+redistribution only is listed and reads without neighbours, its last neighbour can be removed
+while a redistribution stays, and `None` removes both.

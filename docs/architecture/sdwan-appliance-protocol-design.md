@@ -868,6 +868,41 @@ others as held. P2: 1 writes *tls_profile*; on 2 an entry that names a certifica
 the read raise until its role is established. P3: 1 implements the switch pair, for the
 segment (`GAPS.md`, 2026-12-27).
 
+**2026-12-27 — every rule, every instance.** The every-rule-shown proposal
+(`docs/proposals/2026-12-27-every-rule-shown.md`, P1 to P8; its `feat:` PR) changes these
+members; the record above and its deltas stand as first written, and where they say otherwise
+this delta replaces them. Counts are of the 5 appliance families, from the proposal. P1: `vrf`
+names the part of the device with its own routes, a segment or a service VPN included
+(`docs/archetypes/README.md`, "One meaning of `vrf`"). The rule lists of `L3Firewall`,
+`L7Firewall`, `NatRules`, `TrafficShaping`, `SdwanPolicyManager` and `SiteToSiteVpn` take it: 1
+family on every list, 1 on the NAT, VPN, shaping, steering and exclusion lists, 1 on the steering
+rules only; the other 2 refuse every value but `None`. P3: `SiteToSiteVpn.get_policy_routes`
+returns the entries that
+send a flow around the routing table: 1 family implements it, 1 refuses it until its driver can
+read them (`GAPS.md`, 2026-12-26), and 3 hold none beside their exclusions and steering rules. P4
+and P5: `L3Firewall.get_rule_table`
+returns the one rule table of the device in its own order, on 3 families; on 1 it needs a later
+controller release than the one its driver is built for, and 1 holds each list apart. P6:
+`ShapingRule.limit_group` says which rules share one limit, on 1. P8: on 1 family the rule lists
+cover every policy set of the stack.
+
+**2026-12-27 — LAN networks of every instance; one without a VLAN id; what BGP advertises.** The
+lan-and-routing-records proposal (`docs/proposals/2026-12-27-lan-and-routing-records.md`, P2 to
+P5). P2: each of the 5 families can put a LAN network in a routing instance, so a VLAN is
+identified by *vrf* and *vlan_id*, and a lease states its instance or `LeaseVrf.NOT_REPORTED`.
+P3: 1 family holds LAN networks without a VLAN id, identified by *vrf* and *name*; the others
+refuse `vlan_id=None` on a write and hold none of any name. The single LAN of a network without
+VLANs is a named gap on 1 (`GAPS.md`, 2026-12-26). P4: each reports its `advertisement_rules`.
+P5: 1 holds `neighbor_ranges`.
+
+**2026-12-27 — syslog of every segment, and a destination that receives other messages.** The
+servers-channels-bindings proposal (`docs/proposals/2026-12-27-servers-channels-bindings.md`, P4
+and P5) replaces two statements of the syslog delta above. The 1 family that holds its
+destinations per segment reports and writes those of every segment, the segment named by *vrf*,
+and no destination is left out by design; its switch pair takes *vrf* too. So 2 of the 5 write a
+*vrf*, and the others refuse one per value. 2 families hold destinations that receive messages no
+role covers, named in *other_messages*.
+
 **2026-12-27 — one key twice in a request.** One key twice in a request is the caller's error on
 every family: where the contract states the key of a list, a request with two entries of one key
 raises `ValueError`, naming the key, before anything is sent (the maintainer's decision of

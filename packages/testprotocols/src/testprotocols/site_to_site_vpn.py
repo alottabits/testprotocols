@@ -26,6 +26,7 @@ round-trip is intent-preserving even where the stored shape differs.
 
 In scope: overlay participation (role, hubs + default route, subnets),
 overlay exclusions (flow-level membership carve-outs — local breakout),
+the read of every policy route the device holds (``get_policy_routes``, an optional member),
 peer status, and observed overlay path quality at the family's grain
 (``get_vpn_session_metrics``, an optional member — the *tunnel* quantity, distinct from the
 underlay probe metrics on ``Router.get_wan_path_metrics``; see SPLITS.md),
@@ -61,6 +62,7 @@ from collections.abc import Sequence
 from typing import Literal, Protocol, overload, runtime_checkable
 
 from testprotocols._compat import deprecated
+from testprotocols.models.firewall import PolicyRoute
 from testprotocols.models.sdwan_appliance import (
     FlowMatch,
     SiteToSiteVpnConfig,
@@ -243,13 +245,25 @@ class SiteToSiteVpn(Protocol):
         "pass form='current': the default becomes 'current' at the end of the period",
         category=None,
     )
-    def get_vpn_exclusions(self, form: Literal["legacy"] = "legacy") -> list[FlowMatch]: ...
-    @overload
-    def get_vpn_exclusions(self, form: Literal["current"]) -> list[VpnExclusion]: ...
     def get_vpn_exclusions(
-        self, form: Literal["legacy", "current"] = "legacy"
+        self, form: Literal["legacy"] = "legacy", *, vrf: str | None = None
+    ) -> list[FlowMatch]: ...
+    @overload
+    def get_vpn_exclusions(
+        self, form: Literal["current"], *, vrf: str | None = None
+    ) -> list[VpnExclusion]: ...
+    def get_vpn_exclusions(
+        self, form: Literal["legacy", "current"] = "legacy", *, vrf: str | None = None
     ) -> list[FlowMatch] | list[VpnExclusion]:
         """Return the exclusions from the overlay (local breakout), in the form *form* names.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         Flows matching an exclusion bypass the site-to-site overlay and leave by the
         exclusion's exit, even when an overlay route — including an overlay default learned
@@ -270,10 +284,10 @@ class SiteToSiteVpn(Protocol):
         not part of the key, so a request that gives the pair back is paired by the matches and the
         other words. It is no condition either: alone it does not make the legacy form raise.
 
-        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
-        reports") counts for this member, a policy entry that lets traffic past a tunnel without the
-        driver's mark is reported by no function, for now; the driver's docstring says so and names
-        the mark.
+        A policy entry that lets traffic past a tunnel without the driver's mark is reported by
+        ``get_policy_routes``; the driver's docstring says so and names the mark. On a family that
+        ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function reports") counts
+        for this capability, the driver cannot read such an entry yet and refuses that member.
 
         ``form="current"`` returns one ``VpnExclusion`` per held exclusion, its match and its exit
         as the device holds it: an uplink name, an ``UplinkClass`` with the device's own labels
@@ -308,8 +322,18 @@ class SiteToSiteVpn(Protocol):
         """
         ...
 
-    def set_vpn_exclusions(self, rules: Sequence[FlowMatch | VpnExclusion]) -> None:
+    def set_vpn_exclusions(
+        self, rules: Sequence[FlowMatch | VpnExclusion], *, vrf: str | None = None
+    ) -> None:
         """Replace the ordered list of overlay exclusions with *rules*.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         The write replaces and removes the exclusions its read (``get_vpn_exclusions``) reports, a
         reported entry the list leaves out whole. A rule of another function of the same device list
@@ -401,6 +425,28 @@ class SiteToSiteVpn(Protocol):
         Deprecated: ``FlowMatch`` entries in *rules*; pass ``VpnExclusion`` entries. At removal
         *rules* narrows to ``Sequence[VpnExclusion]``. Removal not before the first release 6
         months after the release that deprecates it.
+        """
+        ...
+
+    def get_policy_routes(self) -> list[PolicyRoute]:
+        """Return every entry by which the device forwards a flow otherwise than its routing table
+        or its tunnels would, whoever wrote it.
+
+        ``PolicyRoute.is_exclusion`` marks the ones ``get_vpn_exclusions`` returns. A steering rule
+        that ``SdwanPolicyManager.get_uplink_selection`` returns is not repeated here. The entries
+        of every routing instance are returned; an instance the entry itself names is a condition
+        and stands in ``PolicyRoute.unreported_matches``, and an entry bound to an interface acts in
+        that interface's instance. The entries of one device list are in evaluation order; where the
+        family keeps them in several places,
+        the driver's docstring names the places and which decides first. An entry held off is
+        returned. A list that also filters traffic is returned whole where one of its entries
+        diverts a flow. A policy bound to nothing is not returned; the driver's docstring says so.
+
+        The member has no write, and it is optional. A family refuses it (``NotSupportedError``)
+        where it can hold no such entry beside those ``get_vpn_exclusions`` and
+        ``SdwanPolicyManager.get_uplink_selection`` return, or where the driver cannot read them
+        yet; the message says
+        which, and ``GAPS.md`` names the latter.
         """
         ...
 

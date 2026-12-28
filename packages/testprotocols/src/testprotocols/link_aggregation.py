@@ -20,12 +20,7 @@ class LinkAggregation(Protocol):
     """
 
     def list_groups(self) -> list[LinkAggregationGroup]:
-        """Return every aggregation group but those named below.
-
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a group without a member port is left out of this read, for now; the
-        driver's docstring says so.
-        """
+        """Return every aggregation group, one without a member port included."""
         ...
 
     def set_group(self, group: LinkAggregationGroup) -> None:

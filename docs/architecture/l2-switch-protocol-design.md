@@ -1059,6 +1059,23 @@ per value. P2: 6 write *tls_profile* (4 in the proposal, 2 more by the same delt
 implement the switch pair (2 and 2 more); on the others both members raise until a complete
 reference is read (`GAPS.md`, 2026-12-27).
 
+**2026-12-27 — servers, port channels and address bindings.** The servers-channels-bindings
+proposal (`docs/proposals/2026-12-27-servers-channels-bindings.md`, P1, P2, P3, P5 and P6; its
+`feat:` PR) changes these members; the record above and its deltas stand as first written, and
+where they say otherwise this delta replaces them. Counts are of the switch families of the
+reference corpus, on both switch archetypes, from the proposal. P1: `AaaClient.list_servers`
+returns every server the device holds, one without a name or held only in an entry or a group
+included; *server_id* identifies it, and `None` is the name of a server that has none. 3 families
+hold such servers beyond the ones a driver reported. P2: an NTP server is identified by *host*
+and *vrf* together, in place of *host* alone (the delta of 2026-12-09); 4 families write a *vrf*,
+the others refuse one per value or refuse the member. P3: a port channel without a member port is
+listed; its *mode* is `None` on the 2 families that hold the mode on the ports. P5: a syslog
+destination that receives other messages than those of a role, or none, is reported; 2 families
+select messages in a form that needs `SyslogRole.NONE` and *other_messages*. P6: a binding whose
+source the device does not give reads `BindingSource.UNKNOWN`, on 2 families for every entry. The
+syslog switch pair takes *vrf*, which no switch family has a form for: it is refused per value
+where the family holds the switch, and with the member elsewhere.
+
 **2026-12-27 — one key twice in a request; no MAC limit.** One key twice in a request is the
 caller's error on every family: where the contract states the key of a list, a request with two
 entries of one key raises `ValueError`, naming the key, before anything is sent (the

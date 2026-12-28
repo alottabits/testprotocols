@@ -12,10 +12,10 @@ rule-administration surface on ``firewall.Firewall`` for gateway
 devices) — on a zone-aware device they target a zone instead of a
 chain, which drivers map internally.
 
-In scope: zone creation (``add_zone``; ``create_zone`` is deprecated) and
-deletion, a zone's own switch, interface / network membership, zone defaults, masquerade and
-MSS-clamping toggles, zone-pair forwarding policy with the pair's own switch and its removal,
-and the device-wide zone firewall switch.
+In scope: zone creation (``add_zone``; ``create_zone`` is deprecated) and deletion, the listing of
+the interface groups that rules can name, a zone's own switch, interface / network membership, zone
+defaults, masquerade and MSS-clamping toggles, zone-pair forwarding policy with the pair's own
+switch and its removal, and the device-wide zone firewall switch.
 
 Out of scope: per-flow filtering (see ``packet_filter`` / ``firewall``),
 NAT rules (see ``nat``), and per-zone counters (deferred — not all
@@ -31,7 +31,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from testprotocols._compat import deprecated
-from testprotocols.models.firewall import DefaultAction, Zone, ZonePolicy
+from testprotocols.models.firewall import DefaultAction, InterfaceGroup, Zone, ZonePolicy
 
 
 @runtime_checkable
@@ -123,11 +123,23 @@ class FirewallZones(Protocol):
         ...
 
     def list_zones(self) -> list[Zone]:
-        """Return all zones currently configured on the device but those named below.
+        """Return all zones currently configured on the device.
 
-        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
-        reports") counts for this member, an interface list or a zone without the driver's mark is
-        reported by no function, for now; the driver's docstring says so and names the mark.
+        An interface group that is no zone is reported by ``list_interface_groups``.
+        """
+        ...
+
+    def list_interface_groups(self) -> list[InterfaceGroup]:
+        """Return every named group of interfaces that firewall rules can refer to, whoever made it,
+        the built-in ones included.
+
+        *is_zone* says whether ``list_zones`` returns it. *interfaces* are its members, sorted;
+        ``None``: the device works them out itself (a built-in group, or one that takes in or leaves
+        out other groups), and the driver's docstring says how to see them. Where a group holds a
+        member that is held off, the read raises the no-acknowledgement error, naming the group and
+        the member (``docs/archetypes/README.md``, "Own state"). The member has no write:
+        ``add_zone`` of a held name is sent, and the device answers. A family that holds no such
+        group beside its zones refuses the member (``NotSupportedError``).
         """
         ...
 
@@ -270,9 +282,8 @@ class FirewallZones(Protocol):
     def list_forwarding(self) -> list[ZonePolicy]:
         """Return every configured zone-pair forwarding policy but those named below.
 
-        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
-        reports") counts for this member, a policy of a zone pair without the driver's mark is left
-        out, for now; the driver's docstring says so and names the mark.
+        On a family that tells its pairs from other rules by the driver's mark, a policy of a zone
+        pair without the mark is left out; the driver's docstring says so and names the mark.
         ``AccessLists.get_rule_table`` returns that rule among those that decide the traffic of an
         interface it names.
 

@@ -110,7 +110,7 @@ def test_p1_questions_11_and_12_and_change_at_once() -> None:
 
 
 def test_p3_p4_rules() -> None:
-    reach = _rule("Read and write reach", "Reads back")
+    reach = _rule("Read and write reach", "One meaning of `vrf`")
     for sentence in (
         "A setting of the object that the record has no field for is no obstacle.",
         "in two cases only: a reported field would itself be false",
@@ -125,7 +125,8 @@ def test_p3_p4_rules() -> None:
         " managed whoever wrote it.",
         "An entry that belongs to another function of the same device list is not part of this"
         " list and is left as held.",
-        "because reporting it would be false (a syslog destination no role selects",
+        "because it is not the caller's configuration (an NTP server learnt from DHCP); the"
+        " driver's docstring says so.",
     ):
         assert sentence in reach, sentence
     assert "meaning-changing" not in reach
@@ -390,9 +391,9 @@ def test_p3_server_lists() -> None:
             " sent." in doc
         )
         assert "one learnt from DHCP" in doc
-    # Syslog transport, P1: a syslog destination names its routing instance.
-    ntp = _doc(_member("ntp_config:NtpConfig:set_ntp_servers"))
-    assert "one of another routing instance, which the record cannot name" in ntp
+        # Servers, channels and bindings, P2 and P4: both records name the routing instance.
+        assert "The list is the whole list, in every routing instance" in doc
+        assert "which the record cannot name" not in doc
 
 
 def test_p3_exclusions() -> None:
@@ -462,7 +463,8 @@ def test_p4_the_field_is_last_on_the_rule_records_and_on_no_other() -> None:
         path.read_text(encoding="utf-8").count("\n    unreported_matches: ")
         for path in source.rglob("*.py")
     )
-    assert declared == 14
+    # ``PolicyRoute`` and ``PolicyTableRule`` (every rule shown, P3, P4) are read-only records.
+    assert declared == 16
 
 
 @pytest.mark.parametrize(
@@ -641,7 +643,7 @@ def test_p7_members() -> None:
         " same no-acknowledgement error" in exclusions
     )
     probe = _doc(_member("reachability_probe:ReachabilityProbe:set_probe"))
-    assert "whose schedule the record cannot state (``list_probes``) raises the" in probe
+    assert "whose schedule the record cannot state (``get_probe``) raises the" in probe
 
 
 @pytest.mark.parametrize(
@@ -718,44 +720,21 @@ def test_p7_the_exceptions_to_which_error() -> None:
 @pytest.mark.parametrize(
     "member",
     [
-        "nat_rules:NatRules:get_port_forwarding_rules",
-        "site_to_site_vpn:SiteToSiteVpn:get_vpn_exclusions",
         "traffic_shaping:TrafficShaping:get_shaping_rules",
-        "firewall_zones:FirewallZones:list_zones",
-        "firewall_zones:FirewallZones:list_forwarding",
-        "l3_firewall:L3Firewall:get_outbound_rules",
-        "l7_firewall:L7Firewall:get_rules",
         "sdwan_policy_manager:SdwanPolicyManager:get_uplink_selection",
     ],
 )
 def test_p4_a_read_says_which_rules_no_function_reports(member: str) -> None:
     doc = _doc(_member(member))
     assert "rules without the driver's mark that no function reports" in doc
-    if member.endswith("list_forwarding"):  # the rule is in the table read (2026-12-27)
-        assert "is left out, for now" in doc
-        assert "``AccessLists.get_rule_table`` returns that rule" in doc
-        return
     assert "is reported by no function, for now" in doc
 
 
 @pytest.mark.parametrize(
     "member",
     [
-        "reachability_probe:ReachabilityProbe:list_probes",
-        "gateway_redundancy:GatewayRedundancy:list_groups",
-        "link_aggregation:LinkAggregation:list_groups",
-        "static_routes:StaticRoutes:list_static_routes",
-        "appliance_vlans:ApplianceVlans:list_vlans",
-        "nat_rules:NatRules:get_one_to_one_rules",
-        "nat_rules:NatRules:get_one_to_many_rules",
-        "nat_rules:NatRules:get_port_forwarding_rules",
-        "l3_firewall:L3Firewall:get_outbound_rules",
-        "l7_firewall:L7Firewall:get_rules",
-        "ospf:Ospf:get_ospf_config",
         "ospf:Ospf:list_ospf_processes",
-        "bgp:Bgp:get_bgp_config",
         "bgp:Bgp:list_bgp_processes",
-        "aaa_client:AaaClient:list_servers",
     ],
 )
 def test_p4_a_read_says_which_objects_some_families_leave_out(member: str) -> None:
@@ -770,11 +749,6 @@ def test_p4_none_never_stands_for_a_held_process_the_driver_cannot_read(member: 
     assert "a process of the selection in a form the driver cannot read, the read" in doc
     assert "raises the no-acknowledgement error naming it, never returning ``None``" in doc
     assert "removes it or fails naming it, never returning as if none were held" in doc
-
-
-def test_p4_bgp_says_a_wider_filter_is_left_out() -> None:
-    doc = _doc(_member("bgp:Bgp:get_bgp_config"))
-    assert "the device holds as a filter that covers more than that network" in doc
 
 
 def test_p3_gaps_names_the_policy_rules_that_cannot_stand_side_by_side() -> None:

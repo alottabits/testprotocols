@@ -62,6 +62,7 @@ def test_switch_routing_records() -> None:
         OspfConfig,
         OspfInterfaceSettings,
         RedundancyGroup,
+        RedundancyKind,
         RedundancyRole,
         RoutedInterface,
     )
@@ -88,6 +89,7 @@ def test_switch_routing_records() -> None:
         secondary_virtual_ips=(),
         priority=None,
         preempt=None,
+        kind=RedundancyKind.VRRP,
     )
     assert g.virtual_ip == "192.0.2.254"
 

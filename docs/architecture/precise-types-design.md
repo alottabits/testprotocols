@@ -214,6 +214,24 @@ association time in a build without its optional mesh controller; their drivers 
 time of the read, a constant or a value worked out from another field. All nine are required, so
 a twin field would leave the released one unfillable.
 
+*Added 2026-12-27* (proposals `docs/proposals/2026-12-27-every-rule-shown.md` P2,
+`docs/proposals/2026-12-27-lan-and-routing-records.md` P3 and
+`docs/proposals/2026-12-27-servers-channels-bindings.md` P1 and P3; their `feat!:` PR). Four
+further instances of the no-period exception. `PortForwardRule.lan_ip` (`str` to `str | None`):
+a reviewed router family holds a forward to the device itself, which names no inside host.
+`VlanConfig.vlan_id` (`int` to `int | None`): a reviewed SD-WAN appliance family holds LAN
+networks without a VLAN id. `AaaServerConfig.name` (`str` to `str | None`): reviewed router and
+switch families hold AAA servers without a name. For these three a second field would leave the
+released one required and unfillable. `LinkAggregationGroup.mode` (`AggregationMode` to
+`AggregationMode | None`, the default unchanged): on the families that hold the mode on the
+member ports, a group without a port has none, and a second field would leave the released one
+reporting a false `LACP`.
+
+One further case of the departure of 2026-12-11 on `RedundancyGroup` (item 3 above): the record
+gains a fourth required keyword-only field, `kind`
+(`docs/proposals/2026-12-27-lan-and-routing-records.md` P1). A default would name a protocol the
+caller did not state, and *kind* is part of the key.
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of
@@ -315,7 +333,8 @@ no value and says the driver cannot tell. It comes in two spellings, by what is 
 - **`UNSTATED`**, on an enum that tags a result: the family publishes the figure and does not
   say the property the tag names. Instances: `CpuCoverage.UNSTATED`, `ProbeSpan.UNSTATED`,
   `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` (2026-12-26),
-  `SyslogTransport.UNSTATED` (2026-12-27).
+  `SyslogTransport.UNSTATED`,
+  `EchoCount.UNSTATED` (2026-12-27).
 
 Neither is the `OTHER` member the proportionality question rejects
 (`docs/proposals/README.md`, question 10). That `OTHER` stands for device words the enum does
@@ -445,6 +464,19 @@ the form of it, names no transport and no document states one; it refuses it per
 and keeps a held destination that reads so. The enum has no `UNKNOWN`: a word the driver does not
 recognise makes the read raise, naming the entry. A state the device does print is never
 `UNSTATED` (rule 1).
+
+*Added 2026-12-27* (proposal `docs/proposals/2026-12-27-servers-channels-bindings.md`, P6). A
+further exception to rule 2, by the maintainer's decision of 2026-12-27: `BindingSource` is both
+the request enum of `FirstHopSecurity.set_dai` and the result enum of `FhsBinding.source`, and
+gains `UNKNOWN` for reads only. A second enum would change the released type of
+`FhsBinding.source`. `BindingSource.UNKNOWN` as a request is a caller error (`ValueError`), as
+`StpMode.UNKNOWN` is; the split is recorded in `GAPS.md` (2026-12-27).
+
+`EchoCount` (`UNSTATED`; proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md`, P1)
+serves the read and the write of `ProbeConfig`, as `DiscardNotice` does for `StaticRoute`. In a
+read it says that the probe holds no number of its own and that the family's documentation
+states no default. In a request it is that same state: the driver writes no number and removes a
+held one. It never says that the caller cannot tell.
 
 ## Deprecation shapes
 

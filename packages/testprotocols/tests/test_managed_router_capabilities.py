@@ -224,8 +224,7 @@ def test_update_server_states_the_name_held_in_both_forms_after_a_rejected_chang
     assert (
         "After a rejected *protocol* change, a family that writes the new entry before removing "
         "the held one may hold *name* in both forms until it is removed or rewritten: "
-        "``list_servers`` then lists *name* twice, ``get_server`` returns the first entry "
-        "``list_servers`` lists for it, and ``remove_server`` removes both." in doc
+        "``list_servers`` then lists *name* twice, and each is reached by its *server_id*." in doc
     )
 
 

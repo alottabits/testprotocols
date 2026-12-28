@@ -1173,3 +1173,26 @@ now reads `""` and refuses a value, and `Bgp.set_device_router_id` writes the de
 (`docs/proposals/2026-12-25-syslog-transport.md`, P1 to P3; its `feat:` PR) changes
 `SyslogServer` and adds the switch pair to `SyslogConfig`, as the delta of this date of
 `docs/architecture/l2-switch-protocol-design.md` records.
+
+**2026-12-27 — gateway groups by kind and address family; interfaces OSPF cannot place; what BGP
+advertises.** The lan-and-routing-records proposal
+(`docs/proposals/2026-12-27-lan-and-routing-records.md`, P1 and P4 to P7; its `feat:` PR) changes
+these members; the record above and its deltas stand as first written, and where they say
+otherwise this delta replaces them. Counts are of the 7 routing-switch families; 1 of them
+refuses `GatewayRedundancy` and `Ospf`. P1: a group is identified by *interface*, *group_id*,
+*kind* and *family*. Of the 6 families that hold groups, 1 holds VRRP, HSRP and GLBP, 2 hold VRRP
+and an anycast gateway, 2 hold VRRP only and 1 holds a warm spare. "IPv4 groups" of 2026-12-26
+ends: a driver that covers the IPv6 groups lists them, and any other refuses `IpFamily.V6` and
+says so (`GAPS.md`, 2026-12-26). P6: 3 families place interfaces in OSPF by network, so an
+interface with an address the configuration does not state is named in
+`OspfConfig.unplaced_interfaces`; the other 3 read `()`. On the routed tier 5 families implement
+`Bgp`: every one reports its `advertisement_rules` (P4), and 4 hold `neighbor_ranges` (P5). P7: a
+process that only another device can run is not listed.
+
+**2026-12-27 — routes of every instance, and their next hops.** `StaticRoutes.list_vrfs` lists
+the instances (`docs/proposals/2026-12-27-every-rule-shown.md`, P1), and a `StaticRoute` states a
+learned next hop and one in another instance
+(`docs/proposals/2026-12-27-probes-and-routes-shown.md`, P4 and P5):
+`static-routes-protocol-design.md`, the delta of this date. The servers, port channels and
+bindings are in the delta of this date of `l2-switch-protocol-design.md`. "Scope — default VRF
+only" stays for `RoutedInterfaces` (`GAPS.md`, 2026-06-14).

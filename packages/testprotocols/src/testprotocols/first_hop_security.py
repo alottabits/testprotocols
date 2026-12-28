@@ -48,7 +48,8 @@ class FirstHopSecurity(Protocol):
 
     def get_dhcp_bindings(self) -> list[FhsBinding]:
         """Return the snooping binding table. Optional — unsupported-capability
-        where no binding table is published."""
+        where no binding table is published. An entry whose source the device does not give is
+        reported with ``BindingSource.UNKNOWN``."""
         ...
 
     def set_dai(
@@ -59,7 +60,8 @@ class FirstHopSecurity(Protocol):
         binding_source: BindingSource = BindingSource.DYNAMIC_SNOOPING,
     ) -> None:
         """Enable/disable Dynamic ARP Inspection. Products without DAI raise
-        unsupported-capability.
+        unsupported-capability. ``binding_source=BindingSource.UNKNOWN`` is a ``ValueError``, before
+        anything is sent.
 
         ``FhsScope.PER_VLAN`` with ``vlan=None`` is a caller error, raised before any
         per-value refusal of the call (``docs/archetypes/README.md``, "Caller error"). The

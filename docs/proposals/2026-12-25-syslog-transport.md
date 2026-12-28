@@ -1414,6 +1414,10 @@ marked "Added 2026-12-27"; this section names the families as "Device checks" do
   server learnt from DHCP (`set_syslog_servers`).
 - **P1, a repeated key.** It stays a per-value refusal, `NotSupportedError` ("Out of scope"), as the docstring
   says; the driver-facing rules leave a docstring its own class.
+- **2026-12-27, P1, item 5.** The condition that a part of the network is a *vrf* only once a document establishes it
+  as a routing instance is replaced by the maintainer's decision of 2026-12-27:
+  `docs/proposals/2026-12-27-servers-channels-bindings.md`, P4. The left-out case, and the one of a destination no
+  role selects a message for (P5), end.
 - **2026-12-28, P2, `TLS` without a name on a family that requires one.** The refusal is for a new destination: a held
   one that names no object is kept when it is written back, as the same docstring says further on.
 - **P1, P2, the checks "Before the merge" that are still open: the maintainer's decision of 2026-12-28.** The

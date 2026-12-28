@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Nineteen named rules", section)
+    assert re.match(r"## Driver-facing rules Twenty-two named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -208,9 +208,9 @@ def test_p10_aaa_server_config_secret() -> None:
     from testprotocols.models import AaaServerConfig, RadiusServerConfig, Secret, SecretForm
 
     assert RadiusServerConfig is AaaServerConfig
-    assert _fields(AaaServerConfig)[-3] == ("secret", "Secret", Secret(SecretForm.UNREADABLE))
-    last = dataclasses.fields(AaaServerConfig)[-3]
-    assert last.kw_only is True and last.repr is False
+    assert ("secret", "Secret", Secret(SecretForm.UNREADABLE)) in _fields(AaaServerConfig)
+    secret = AaaServerConfig.__dataclass_fields__["secret"]
+    assert secret.kw_only is True and secret.repr is False
     released = AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
     assert released == AaaServerConfig("rad-1", "192.0.2.10", 1812, 1813)
     assert released.secret == Secret(SecretForm.UNREADABLE)
@@ -280,13 +280,15 @@ def test_p2_record() -> None:
     from testprotocols.models import StaticRoute
 
     # the static-route base fields (proposal 2026-12-17) follow ``distance``
-    assert _fields(StaticRoute)[:7] == [
+    assert _fields(StaticRoute)[:9] == [
         ("destination_cidr", "str", M),
         ("gateway", "str | None", M),
         ("interface", "str | None", M),
         ("vrf", "str | None", None),
         ("name", "str | None", None),
         ("probe", "str | None", None),
+        ("probe_owner", "str | None", None),
+        ("probe_id", "str | None", None),
         ("distance", "int | None", None),
     ]
     assert all(f.kw_only for f in dataclasses.fields(StaticRoute))
@@ -316,7 +318,7 @@ def test_p2_record() -> None:
     doc = _doc(StaticRoute)
     for phrase in (
         "one destination and one next hop",
-        "or both ``None`` with ``discard=False``, is malformed (``ValueError``) in every family",
+        "So are both ``None`` with ``discard=False``, unless",
         "a label, not a key",
         "in the family's own scale",
         "never scaled to a neutral range",
@@ -329,9 +331,10 @@ def test_p2_remove_static_route_signature() -> None:
     from testprotocols.static_routes import StaticRoutes
 
     params = inspect.signature(StaticRoutes.remove_static_route).parameters
-    assert list(params) == ["self", "name", "vrf", "destination_cidr", "gateway", "interface"]
+    key = ["destination_cidr", "gateway", "interface", "gateway_learned", "gateway_vrf"]
+    assert list(params) == ["self", "name", "vrf", *key]
     keyword_only = [p.name for p in params.values() if p.kind is inspect.Parameter.KEYWORD_ONLY]
-    assert keyword_only == ["destination_cidr", "gateway", "interface"]
+    assert keyword_only == key
     defaults = [p.default for name, p in params.items() if name != "self"]
     assert defaults[:3] == [None, None, None]
     assert defaults[3] is Ellipsis and defaults[4] is Ellipsis
@@ -346,7 +349,8 @@ def test_p2_docstrings() -> None:
         "Exactly one of *name* and *destination_cidr*",
         "refused per value (``NotSupportedError``, naming the entries, nothing removed) where two"
         " or more answer",
-        "Deprecated: *name*; pass the key (*destination_cidr*, *gateway*, *interface* and *vrf*)."
+        "Deprecated: *name*; pass the key (*destination_cidr*, *gateway*, *interface*,"
+        " *gateway_learned*, *gateway_vrf* and *vrf*)."
         " At removal *name* goes and the member takes the key alone, keyword-only. Removal not"
         " before the first release 6 months after the release that deprecates it.",
         "It is sent too where ``list_static_routes`` raises over the entry that answers",
@@ -420,7 +424,8 @@ def test_static_route_base_fields_member_docstrings() -> None:
 
     add = _doc(StaticRoutes.add_static_route)
     assert (
-        "updates its non-key fields (``name``, ``probe``, ``distance``, ``tag``, ``enabled``,"
+        "updates its non-key fields (``name``, ``probe`` with ``probe_owner`` and ``probe_id``,"
+        " ``distance``, ``tag``, ``enabled``,"
         " ``discard_notice``) in place" in add
     )
     assert "(a name, a distance, a tag, the administrative state)" in add
@@ -565,6 +570,7 @@ def test_p3_docstrings() -> None:
 
 def test_p4_record() -> None:
     from testprotocols.models import RedundancyGroup, RedundancyRole
+    from testprotocols.models.switch_routing import RedundancyKind
 
     flds = dataclasses.fields(RedundancyGroup)
     assert [f.name for f in flds] == [
@@ -576,6 +582,9 @@ def test_p4_record() -> None:
         "priority",
         "preempt",
         "enabled",  # own state per object, P8
+        "kind",  # LAN and routing records, P1
+        "family",
+        "glbp",
     ]
     assert [str(f.type) for f in flds[4:7]] == ["tuple[str, ...]", "int | None", "bool | None"]
     for f in flds[4:7]:
@@ -592,6 +601,7 @@ def test_p4_record() -> None:
         secondary_virtual_ips=(),
         priority=None,
         preempt=None,
+        kind=RedundancyKind.VRRP,
     )
     assert group.secondary_virtual_ips == ()
 
@@ -601,7 +611,7 @@ def test_p4_members() -> None:
 
     assert "remove_group" in protocol_attrs(GatewayRedundancy)
     sig = inspect.signature(GatewayRedundancy.remove_group)
-    assert list(sig.parameters) == ["self", "group_id", "interface"]
+    assert list(sig.parameters) == ["self", "group_id", "interface", "kind", "family"]
     assert str(sig.parameters["interface"].annotation) == "str | None"
     assert sig.parameters["interface"].default is inspect.Parameter.empty
     assert str(sig.return_annotation) == "None"
@@ -1252,7 +1262,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         "(self, uplink: 'str', down_kbps: 'int', up_kbps: 'int') -> 'None'"
     )
     assert str(inspect.signature(TrafficShaping.set_shaping_rules)) == (
-        "(self, rules: 'list[ShapingRule]') -> 'None'"
+        "(self, rules: 'list[ShapingRule]', *, vrf: 'str | None' = None) -> 'None'"
     )
     assert _fields(SiteToSiteVpnConfig) == [
         ("role", "VpnRole", M),
@@ -1271,6 +1281,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("priority_level", "int | None", None),
         ("enabled", "bool", True),  # own state per object, P13
         ("limit_scope", "LimitScope", LimitScope.CLASS),  # filter and NAT rules, P9
+        ("limit_group", "str | None", None),  # every rule shown, P6
         ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 

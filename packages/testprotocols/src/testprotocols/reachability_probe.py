@@ -1,19 +1,24 @@
 """Reachability probe template — a probe the device holds, scheduled to run or not, and its
 verdict.
 
-In scope: an ICMP-echo probe the device configures and holds until it is removed, with its schedule,
-keyed by name, and the probe's current verdict. A static route follows a probe through
-``StaticRoute.probe``. Out of scope: what starts a probe that waits for a trigger, the general track
-object, by which a feature other than a static route follows a probe, and the time a probe's state
-last changed (some families print a time, some an elapsed duration). A one-shot reachability check
-is ``NetworkProbe``.
+In scope: an ICMP-echo probe the device configures and holds until it is removed, with its schedule
+and the probe's current verdict. A static route follows a probe through ``StaticRoute.probe``. Out
+of scope: what starts a probe that waits for a trigger, the general track object, by which a feature
+other than a static route follows a probe, but for the object a route's binding needs
+(``StaticRoute.probe``), and the time a probe's state last changed (some families print a time, some
+an elapsed duration). A one-shot reachability check is ``NetworkProbe``.
+
+*Which probe ``get_probe``, ``remove_probe`` and ``get_probe_state`` are about.* Exactly one of
+``name`` and ``probe_id`` is given, and ``owner`` only with ``name`` (``ValueError`` otherwise). No
+probe answers: ``KeyError``. Two or more probes hold the name as a label: refused per value, naming
+their identifiers, and nothing is changed.
 """
 
 from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from testprotocols.models.router import ProbeConfig, ProbeState
+from testprotocols.models.router import ProbeConfig, ProbeKey, ProbeState
 
 
 @runtime_checkable
@@ -31,18 +36,36 @@ class ReachabilityProbe(Protocol):
         refused per value, naming the settings; stating the default schedule is the way out. A
         family that cannot hold a probe not scheduled refuses ``enabled=False`` per value. An
         age-out is written also while a static route follows the probe. A write to a held probe
-        whose schedule the record cannot state (``list_probes``) raises the no-acknowledgement
+        whose schedule the record cannot state (``get_probe``) raises the no-acknowledgement
         error, naming the probe, and nothing is sent. A write of exactly what the device holds sends
         nothing, and starts no new run. The write is not refused while a static route follows the
         probe. ``source`` is a source address the device holds, in address form only; a family that
         also needs an egress interface derives it from its route to *target*. A ``source`` or
         ``timeout_ms`` left ``None`` on a write reads back as the value the device holds, which may
-        be the family's default. A family that numbers its probes keeps the name in the probe's free
-        label, and the driver allocates the number. A value the family cannot hold (a per-probe
-        timeout, an instance) is refused per value. The caller errors ``ProbeConfig`` states raise
-        ``ValueError`` before any request; a well-formed value the family cannot hold is refused per
-        value after them. A ``vrf`` that is well-formed but that the device does not hold raises
-        ``KeyError``, from the driver's own read before any write; the member does not create it.
+        be the family's default. A value the family cannot hold (a per-probe timeout, an instance)
+        is refused per value. The caller errors ``ProbeConfig`` states raise ``ValueError`` before
+        any request; a well-formed value the family cannot hold is refused per value after them. A
+        ``vrf`` that is well-formed but that the device does not hold raises ``KeyError``, from the
+        driver's own read before any write; the member does not create it.
+
+        With a ``name``, the probe of that name (and ``owner``) is changed, or created where there
+        is none. A family that numbers its probes keeps the name in the probe's label, and the
+        device or the driver gives the number. A family that can only replace a probe may give it
+        another number: ``probe_id`` is good until the next write of that probe. Where a route or a
+        tracking object names the held probe by its number, the write keeps the number, or is
+        refused per value, naming what refers to the probe: no write leaves a route bound to a
+        number that no probe holds. So ``probe_id`` beside a ``name`` makes no statement, unless two
+        or more probes hold the label. It then says which one; where it is ``None`` or names none of
+        them, the call is refused per value, naming their identifiers.
+
+        With ``name=None``, ``probe_id`` is required (``ValueError``) and names a held probe without
+        a label, which stays without one and keeps its number. No such probe: ``KeyError``. The
+        probe has a label: refused per value. A probe without a label is never created, so a removed
+        one can be written back only with a name.
+
+        No other probe is changed or removed, not even one that looks like the rest of a write that
+        was cut off. Such a rest is listed, and ``remove_probe`` takes it away. Writing back exactly
+        what is held sends nothing, also where no tracking object follows the probe.
 
         A family that replaces a probe by delete-and-re-create, or stops it to change it, records,
         in a ``lossy:`` line with its source, the window in which a route bound to the probe is
@@ -54,41 +77,52 @@ class ReachabilityProbe(Protocol):
         """
         ...
 
-    def get_probe(self, name: str) -> ProbeConfig:
-        """Return the probe *name*. Raises ``KeyError`` for an unknown name."""
-        ...
+    def get_probe(
+        self, name: str | None = None, *, owner: str | None = None, probe_id: str | None = None
+    ) -> ProbeConfig:
+        """Return one probe, selected by *name* and *owner*, or by *probe_id* (the module docstring
+        says how). Raises ``KeyError`` where no probe answers.
 
-    def list_probes(self) -> list[ProbeConfig]:
-        """Return every probe the device holds but those named below; ``[]`` = none.
-
-        Reports ICMP-echo probes only.
-
-        A probe held not scheduled is listed, with ``enabled=False``. A probe that waits for its
-        start time or its trigger is listed with ``enabled=True`` and its schedule. A schedule
+        A probe held not scheduled is read with ``enabled=False``. A probe that waits for its start
+        time or its trigger is read with ``enabled=True`` and its schedule. A schedule
         ``ProbeSchedule`` cannot state makes the read raise the no-acknowledgement error, naming the
-        probe (``get_probe`` likewise): a start after a delay, a start at a random moment, an end
-        given as a time or as a delay, and any other form of start or end the driver does not
-        recognise. It is never read as the nearest value. A delay after the probe or the device
-        starts is not a start time: such a probe is listed, and the delay is not reported.
-
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a probe that another owner holds, or that lacks the driver's tag, is
-        left out of this read, for now; the driver's docstring says so.
+        probe: a start after a delay, a start at a random moment, an end given as a time or as a
+        delay, and any other form of start or end the driver does not recognise. It is never read as
+        the nearest value. A delay after the probe or the device starts is not a start time: such a
+        probe is read, and the delay is not reported.
         """
         ...
 
-    def remove_probe(self, name: str) -> None:
-        """Remove the probe *name*. Raises ``KeyError`` for an unknown name.
+    def list_probes(self) -> list[ProbeKey]:
+        """Return the key of every ICMP-echo probe the device holds, whoever made it, with or
+        without a name, running or not; ``[]`` = none.
+
+        The listing does not raise because a probe holds something ``ProbeConfig`` cannot state:
+        ``get_probe`` of that probe raises, naming it. It raises only where a probe's key cannot be
+        stated, or where the driver cannot tell whether an entry is an ICMP-echo probe.
+        """
+        ...
+
+    def remove_probe(
+        self, name: str | None = None, *, owner: str | None = None, probe_id: str | None = None
+    ) -> None:
+        """Remove one probe, selected as for ``get_probe``. Raises ``KeyError`` where no probe
+        answers.
 
         The removal takes the object whole, settings no read reports included. It is refused only
         where the family cannot remove the object, or where the result would not read back. A static
         route that follows the probe (``StaticRoute.probe``) does not block it: what the device then
-        does is its reaction, and a rejection is reported as one.
+        does is its reaction, and a rejection is reported as one. It also takes away a tracking
+        object the driver created for that probe (``StaticRoutes.add_static_route``), unless a route
+        or another line names it. The driver's docstring states how it recognises one.
         """
         ...
 
-    def get_probe_state(self, name: str) -> ProbeState:
-        """Return the probe *name*'s current result. Raises ``KeyError`` for an unknown name.
+    def get_probe_state(
+        self, name: str | None = None, *, owner: str | None = None, probe_id: str | None = None
+    ) -> ProbeState:
+        """Return the current result of one probe, selected as for ``get_probe``. Raises
+        ``KeyError`` where no probe answers.
 
         ``verdict`` is the plane's own current verdict for the probe
         (``ProbeVerdict.NO_RESULT`` while the device reports no result, where the family's read

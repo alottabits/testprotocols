@@ -17,7 +17,6 @@ from pathlib import Path
 import pytest
 from testprotocols import models
 from testprotocols.models.syslog import SyslogRole, SyslogServer, SyslogTransport
-from testprotocols.ntp_config import NtpConfig
 from testprotocols.syslog_config import SyslogConfig
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -103,30 +102,15 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P1",
         "models.syslog",
         "SyslogServer",
-        "*vrf* is the routing instance the destination is reached in; ``None`` means the device's "
-        "main table. The main table has no name in this contract: a driver refuses the family's "
-        "own name for it per value, the message pointing to ``None``, and a read reports it as "
-        "``None``. A family with no form for a routing instance refuses a *vrf* per value. A *vrf* "
-        "that is well-formed but that the device does not hold raises ``KeyError`` before anything "
-        "is sent.",
+        # The rest of the paragraph: 2026-12-27-servers-channels-bindings.md, P4.
+        "*vrf* is the routing instance the destination is reached in",
     ),
     (
         "P1",
         "syslog_config",
         "SyslogConfig.get_syslog_servers",
         "Every destination the device holds is reported, whatever its transport, one switched off "
-        "with ``enabled=False`` and one in a routing instance with its *vrf*. One case is left out "
-        "by design: where the family holds its destinations per part of its network, and its "
-        "documents do not establish that such a part is a routing instance, the read reports the "
-        "destinations of the one part the driver manages. The driver's docstring names that part "
-        "and says that the others are not reported.",
-    ),
-    (
-        "P1",
-        "syslog_config",
-        "SyslogConfig.set_syslog_servers",
-        "a destination of a part of the network that ``get_syslog_servers`` leaves out by design "
-        "is left as held",
+        "with ``enabled=False`` and one in a routing instance with its *vrf*.",
     ),
     (
         "P1",
@@ -172,8 +156,8 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P3",
         "syslog_config",
         "SyslogConfig.get_syslog_enabled",
-        "Return whether syslog's own switch is on: the one switch above all the destinations "
-        "``get_syslog_servers`` reports.",
+        "Return whether syslog's own switch is on: the one switch above the destinations of *vrf* "
+        "that ``get_syslog_servers`` reports.",
     ),
     (
         "P3",
@@ -190,9 +174,10 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P3",
         "syslog_config",
         "SyslogConfig.set_syslog_enabled",
-        "Write syslog's own switch; the member writes the switch only. Where the switch also "
-        "governs other logging of the device (a local buffer, local files, traps), the write is "
-        "sent all the same, and the driver's docstring states what else it reaches.",
+        "Write syslog's own switch, the one above the destinations of *vrf*; the member writes "
+        "the switch only. Where the switch also governs other logging of the device (a local "
+        "buffer, local files, traps), the write is sent all the same, and the driver's docstring "
+        "states what else it reaches.",
     ),
     (
         "P3",
@@ -275,12 +260,8 @@ def test_the_docstring_no_longer_states(item: str, module: str, qualname: str, t
 
 
 def test_what_stays_in_the_docstrings() -> None:
-    ntp = _doc("ntp_config", "NtpConfig.set_ntp_servers")
-    assert "or one of another routing instance, which the record cannot name" in ntp
-    get = _doc("syslog_config", "SyslogConfig.get_syslog_servers")
-    assert "cannot be stated by the record and is not reported." in get
     put = _doc("syslog_config", "SyslogConfig.set_syslog_servers")
-    assert "a server that is not the caller's configuration (one learnt from DHCP)" in put
+    assert "a server that is not the caller's configuration, one learnt from DHCP (" in put
 
 
 # --- P1, P2: the record ---
@@ -310,6 +291,7 @@ def test_p1_p2_fields() -> None:
         ("transport", "SyslogTransport", True),
         ("vrf", "str | None", True),
         ("tls_profile", "str | None", True),
+        ("other_messages", "tuple[str, ...]", True),
     ]
 
 
@@ -348,14 +330,15 @@ def test_p1_p2_one_host_held_twice_is_two_records() -> None:
 
 def test_p3_signatures() -> None:
     read = inspect.signature(SyslogConfig.get_syslog_enabled)
-    assert list(read.parameters) == ["self"]
+    assert list(read.parameters) == ["self", "vrf"]
     assert read.return_annotation == "bool | None"
     write = inspect.signature(SyslogConfig.set_syslog_enabled)
-    assert [(p.name, p.annotation) for p in write.parameters.values()][1:] == [("enabled", "bool")]
+    assert [(p.name, p.annotation) for p in write.parameters.values()][1:] == [
+        ("enabled", "bool"),
+        ("vrf", "str | None"),
+    ]
     assert write.parameters["enabled"].default is inspect.Parameter.empty
     assert write.return_annotation == "None"
-    assert read == inspect.signature(NtpConfig.get_ntp_enabled)
-    assert write == inspect.signature(NtpConfig.set_ntp_enabled)
 
 
 class _Released:
@@ -366,10 +349,10 @@ class _Released:
 
 
 class _Updated(_Released):
-    def get_syslog_enabled(self) -> bool | None:
+    def get_syslog_enabled(self, *, vrf: str | None = None) -> bool | None:
         return None
 
-    def set_syslog_enabled(self, enabled: bool) -> None: ...
+    def set_syslog_enabled(self, enabled: bool, *, vrf: str | None = None) -> None: ...
 
 
 def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
@@ -387,8 +370,6 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
             "docs/archetypes/README.md",
             (
                 "`SyslogConfig.get_syslog_enabled`), only a complete command reference",
-                "(an NTP server of another routing instance; a syslog destination of a part of"
-                " the network that no document establishes as a routing instance)",
                 "takes the device's own default for every parameter the read does not report (or"
                 " the value its docstring states",
             ),
@@ -421,7 +402,7 @@ def test_p3_a_driver_without_the_pair_is_no_syslog_config() -> None:
             "docs/architecture/precise-types-design.md",
             (
                 "`ProbeSpan.UNSTATED`, `UptimeStart.UNSTATED`, `OspfAddressFamily.UNSTATED` "
-                "(2026-12-26), `SyslogTransport.UNSTATED` (2026-12-27).",
+                "(2026-12-26), `SyslogTransport.UNSTATED`, `EchoCount.UNSTATED` (2026-12-27).",
                 "A third exception to rule 2, by the maintainer's decision of 2026-12-27: "
                 "`SyslogTransport`",
             ),

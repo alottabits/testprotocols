@@ -719,7 +719,6 @@ _LIST = (
     " Where the read raises over an entry, a non-empty list raises the same no-acknowledgement"
     " error, and nothing is sent; the empty list is sent and removes it."
 )
-_HELD = "So is a held destination that no rule of the family selects any message for"
 
 # P7's table, rows 1 to 5, in the item's order: (module, class, write member, fragments).
 REACH: list[tuple[str, str, str, tuple[str, ...]]] = [
@@ -747,7 +746,7 @@ REACH: list[tuple[str, str, str, tuple[str, ...]]] = [
     ("testprotocols.content_filtering", "ContentFiltering", "set_blocked_categories", (_LIST,)),
     ("testprotocols.content_filtering", "ContentFiltering", "set_url_rules", (_LIST,)),
     ("testprotocols.ntp_config", "NtpConfig", "set_ntp_servers", (_LIST,)),
-    ("testprotocols.syslog_config", "SyslogConfig", "set_syslog_servers", (_LIST, _HELD)),
+    ("testprotocols.syslog_config", "SyslogConfig", "set_syslog_servers", (_LIST,)),
 ]
 
 
@@ -785,7 +784,7 @@ GONE: list[tuple[str, str | None, str | None, str, str]] = [
         "GatewayRedundancy",
         "set_group",
         "Create or replace",
-        "the as-found group ``(group.interface, group.group_id)``",  # addendum P7: the full key
+        "the as-found group ``(group.interface, group.group_id, group.kind, group.family)``",
     ),
     (
         "testprotocols.interface_dhcp",
@@ -1611,10 +1610,10 @@ def test_addendum_p4_exclusion_pair_signatures() -> None:
     from testprotocols.site_to_site_vpn import SiteToSiteVpn
 
     write = inspect.signature(SiteToSiteVpn.set_vpn_exclusions)
-    assert list(write.parameters) == ["self", "rules"]
+    assert list(write.parameters) == ["self", "rules", "vrf"]
     assert write.parameters["rules"].annotation == "Sequence[FlowMatch | VpnExclusion]"
     read = inspect.signature(SiteToSiteVpn.get_vpn_exclusions)
-    assert list(read.parameters) == ["self", "form"]
+    assert list(read.parameters) == ["self", "form", "vrf"]
     assert read.parameters["form"].default == "legacy"
     assert read.parameters["form"].annotation == "Literal['legacy', 'current']"
     legacy, current = typing.get_overloads(SiteToSiteVpn.get_vpn_exclusions)
@@ -1966,6 +1965,7 @@ def test_addendum_p12_declared_pair_texts() -> None:
 
 def test_addendum_p7_redundancy_group_rekeyed_by_interface() -> None:
     from testprotocols.gateway_redundancy import GatewayRedundancy
+    from testprotocols.models.networking import IpFamily
 
     sig = inspect.signature(GatewayRedundancy.get_group)
     assert [(p.name, p.kind.name, p.default, p.annotation) for p in sig.parameters.values()][
@@ -1973,18 +1973,22 @@ def test_addendum_p7_redundancy_group_rekeyed_by_interface() -> None:
     ] == [
         ("group_id", "POSITIONAL_OR_KEYWORD", inspect.Parameter.empty, "int"),
         ("interface", "POSITIONAL_OR_KEYWORD", ..., "str | None"),
+        ("kind", "KEYWORD_ONLY", ..., "RedundancyKind"),
+        ("family", "KEYWORD_ONLY", IpFamily.V4, "IpFamily"),
     ]
     assert sig.return_annotation == "RedundancyGroup"
     status = inspect.signature(GatewayRedundancy.get_group_status)
     assert [(p.name, p.default, p.annotation) for p in status.parameters.values()][1:] == [
         ("group_id", inspect.Parameter.empty, "int"),
         ("interface", inspect.Parameter.empty, "str | None"),
+        ("kind", inspect.Parameter.empty, "RedundancyKind"),
+        ("family", inspect.Parameter.empty, "IpFamily"),
     ]
     assert status.return_annotation == "RedundancyGroupStatus"
     doc = _doc(GatewayRedundancy.get_group)
     for fragment in (
-        "A group is identified by ``(interface, group_id)``, the parts ``RedundancyGroup``"
-        " already carries; the same id on another interface is another group.",
+        "A group is identified by ``(interface, group_id, kind, family)``, the parts"
+        " ``RedundancyGroup`` carries; the same id on another interface is another group.",
         '*interface* ``None`` states "the group holds no interface" (a pair of appliances),'
         " the meaning ``RedundancyGroup.interface`` ``None`` takes at the end of that field's"
         ' announced narrowing (``""`` until then, which a driver reads alike); it never means'
@@ -1992,20 +1996,21 @@ def test_addendum_p7_redundancy_group_rekeyed_by_interface() -> None:
         "During the period *interface* may be omitted: the protocol declares a default"
         " (``...``) and holds no sentinel object",
         "each implementer detects the omission with a private sentinel default of its own",
-        "Omitted, ``get_group`` is the released form, selecting by id alone: it returns the group"
-        " *group_id* where one group holds that id, raises ``KeyError`` where none does, and"
-        " refuses per value (``NotSupportedError``, naming the interfaces) where two do; the"
-        " driver warns (``DeprecationWarning``, attributed to the caller's line), and nothing in"
-        " ``testprotocols`` warns.",
-        "Positional callers keep their order: the new parameter comes last, and nothing shifts"
-        " at removal.",
+        "Omitted, ``get_group`` is the released form, selecting by the other parts of the key: it"
+        " returns the group where one group has them, raises ``KeyError`` where none does, and"
+        " refuses per value (``NotSupportedError``, naming the interfaces) where groups on two"
+        " interfaces do; the driver warns (``DeprecationWarning``, attributed to the caller's"
+        " line), and nothing in ``testprotocols`` warns.",
+        "Positional callers keep their order: *interface* stays second, *kind* and *family* are"
+        " keyword-only, and nothing shifts at removal.",
         "Deprecated: *group_id* without *interface*",
     ):
         assert fragment in doc, fragment
     write = _doc(GatewayRedundancy.set_group)
     assert (
-        "writes the group ``(group.interface, group.group_id)`` and leaves a group of that id on"
-        " another interface alone" in write
+        "writes the group ``(group.interface, group.group_id, group.kind, group.family)`` and"
+        " leaves a group of that id on another interface, of another kind or of the other address"
+        " family alone" in write
     )
     status_doc = _doc(GatewayRedundancy.get_group_status)
     assert "takes the full key" in status_doc and "Keyed as ``get_group``" in status_doc
@@ -2021,7 +2026,7 @@ def test_addendum_p7_aggregation_group_keyed_by_the_device_identifier() -> None:
     assert [(f.name, str(f.type), f.default, f.kw_only) for f in fields] == [
         ("name", "str", M, False),
         ("member_ports", "list[str]", M, False),
-        ("mode", "AggregationMode", AggregationMode.LACP, False),
+        ("mode", "AggregationMode | None", AggregationMode.LACP, False),
         ("group_id", "str | None", None, True),
     ]
     released = LinkAggregationGroup("uplinks", ["1", "2"])
@@ -2288,8 +2293,8 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
     )
     vlans = _doc(ApplianceVlans)
     for fragment in (
-        "the id is unique on the device",
-        "Where a device holds the id on two parent interfaces, ``get_vlan`` and"
+        "A VLAN is identified by ``(vrf, vlan_id)``",
+        "Where a device holds the id on two parent interfaces of one instance, ``get_vlan`` and"
         " ``list_vlans`` fail with the no-acknowledgement error, naming the id and the"
         ' interfaces, since the record\'s key cannot be stated ("Ambiguous object");'
         ' ``set_vlan`` of that id raises the same error, and nothing is sent ("Which error");'
@@ -2297,8 +2302,8 @@ def test_addendum_p7_released_selectors_narrowed() -> None:
     ):
         assert fragment in vlans, fragment
     assert (
-        "A device that holds *vlan_id* on two parent interfaces makes the read fail with the"
-        " no-acknowledgement error, naming the id and the interfaces"
+        "A device that holds *vlan_id* on two parent interfaces of one instance makes the read"
+        " fail with the no-acknowledgement error, naming the id and the interfaces"
         in _doc(ApplianceVlans.get_vlan)
     )
 
@@ -2458,7 +2463,7 @@ def test_addendum_p11_records() -> None:
     assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False
     shaping = dataclasses.fields(ShapingRule)
     assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][
-        -4
+        -5
     ] == (  # driver rules, P4; filter and NAT rules, P9
         "priority_level",
         "int | None",
@@ -3035,10 +3040,10 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "testprotocols.models",
             "NtpServer",
             None,
-            "A server is identified by *host* (an address by value, a name without regard to case;"
-            ' ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is'
-            " a caller error (``ValueError``), naming the host, whatever *prefer* says; another"
-            " *prefer* on a held host edits that entry.",
+            "A server is identified by *host* (an address by value, a name without regard to case)"
+            ' and *vrf* together (``docs/archetypes/README.md``, "Matched by key"). The same two'
+            " twice in a request is a caller error (``ValueError``), naming them, whatever *prefer*"
+            " says; another *prefer* on a held server edits that entry.",
         ),
         (
             "testprotocols.models",

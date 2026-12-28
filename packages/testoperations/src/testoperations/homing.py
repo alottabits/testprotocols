@@ -101,13 +101,32 @@ class HomeVerification(ReleasedMapping):
         }
 
 
-def _delete_if_present(lan: ApplianceVlans, vlan_id: int) -> None:
-    """Delete *vlan_id* from *lan* only if it currently exists (idempotent)."""
+def _refuse_other_instance(vlan: VlanConfig) -> None:
+    """Refuse a VLAN of another routing instance than the default one: ``VpnSubnet`` names no
+    instance, so the advertisement of its subnet cannot be selected."""
+    if vlan.vrf is not None:
+        raise NotSupportedError(
+            f"homing covers the default routing instance only: {vlan.subnet} is in {vlan.vrf!r}"
+        )
+
+
+def _get_vlan(lan: ApplianceVlans, vlan: VlanConfig) -> VlanConfig:
+    """Read the VLAN of *vlan*'s key: by its id, or by its name where it has no id."""
+    if vlan.vlan_id is None:
+        return lan.get_vlan(name=vlan.name)
+    return lan.get_vlan(vlan.vlan_id)
+
+
+def _delete_if_present(lan: ApplianceVlans, vlan: VlanConfig) -> None:
+    """Delete the VLAN of *vlan*'s key from *lan* only if it currently exists (idempotent)."""
     try:
-        lan.get_vlan(vlan_id)
+        _get_vlan(lan, vlan)
     except KeyError:
         return
-    lan.delete_vlan(vlan_id)
+    if vlan.vlan_id is None:
+        lan.delete_vlan(name=vlan.name)
+    else:
+        lan.delete_vlan(vlan.vlan_id)
 
 
 def _takes_form(member: object) -> bool:
@@ -282,13 +301,17 @@ def verify_home(
     The overlay is read in the current form of ``get_vpn_config`` (the legacy form where the
     driver refuses it); a device with no participation (``None``) advertises no subnet.
 
+    A *vlan* of another routing instance (``VlanConfig.vrf``) is refused
+    (``NotSupportedError``), as in :func:`home_client`.
+
     Returns a :class:`HomeVerification`. The released dict (keys ``vlan_defined``,
     ``subnet_advertised``, ``peers_reachable``, ``details``) still reads through the record
     with a ``DeprecationWarning``.
     """
+    _refuse_other_instance(vlan)
     defined: VlanConfig | None
     try:
-        defined = target_lan.get_vlan(vlan.vlan_id)
+        defined = _get_vlan(target_lan, vlan)
         vlan_defined = defined.subnet == vlan.subnet and defined.appliance_ip == vlan.appliance_ip
     except KeyError:
         defined = None
@@ -352,11 +375,16 @@ def home_client(
     these operations do not clean it; it is removed on the device. Idempotent —
     re-homing to the same target updates the VLAN in place
     (``ApplianceVlans.set_vlan``) and re-advertises the subnet with no duplication.
+
+    A *vlan* of another routing instance (``VlanConfig.vrf``) is refused
+    (``NotSupportedError``) before the first write: ``VpnSubnet`` names no instance. One
+    without a VLAN id is found by its name.
     """
+    _refuse_other_instance(vlan)
     if previous_vpn is not None:
         _set_advertise(previous_vpn, vlan.subnet, advertise=False)
     if previous_lan is not None:
-        _delete_if_present(previous_lan, vlan.vlan_id)
+        _delete_if_present(previous_lan, vlan)
     target_lan.set_vlan(vlan)
     _set_advertise(target_vpn, vlan.subnet, advertise=True)
 
@@ -382,13 +410,17 @@ def realize(
     with ``advertise=False``. An admitting entry an earlier delete-then-withdraw run
     left behind is for a prefix that is no longer local, so the read does not report
     it and these operations do not clean it; it is removed on the device. Safe to
-    re-run; restore-to-default is this function with the default assignments.
+    re-run; restore-to-default is this function with the default assignments. An
+    assignment of a VLAN of another routing instance is refused (``NotSupportedError``)
+    before the first write, as in :func:`home_client`.
     """
+    for a in assignments:
+        _refuse_other_instance(a.vlan)
     for a in assignments:
         for ap in all_appliances:
             if ap is a.target:
                 continue
             _set_advertise(ap.vpn, a.vlan.subnet, advertise=False)
-            _delete_if_present(ap.lan, a.vlan.vlan_id)
+            _delete_if_present(ap.lan, a.vlan)  # neutrality: allow (an attribute, no host)
         a.target.lan.set_vlan(a.vlan)
         _set_advertise(a.target.vpn, a.vlan.subnet, advertise=True)

@@ -1820,3 +1820,7 @@ point states an acceptance of its own.
   `list_bgp_processes` drops the clause. The entry gains two cases, dated 2026-12-27: a process of a logical system
   on 1 switch family, and the OSPF settings of another instance on 1 other switch family. The maintainer accepted both
   on 2026-12-27, on the terms of the cases accepted on 2026-12-26.
+- P4, `Bgp.set_bgp_config`, a family that holds the instance on each neighbour (found by the review of the reference
+  drivers): on 1 such family a redistribution names its instance too, so the section is the neighbours and the
+  redistributions of that instance. It is held while there is one of either, and `None` removes both. A configuration
+  without a neighbour is refused only while no redistribution of the instance is held.

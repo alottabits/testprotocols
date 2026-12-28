@@ -606,6 +606,16 @@ class ShapingRule:
     does not hold. Without a limit the scope reads ``CLASS``, and ``CLIENT`` in a request is a
     caller error (``ValueError``). A held rule with a limit of each scope makes the read raise.
 
+    *limit_group* names the limit this rule shares with other rules of this list, by the device's
+    own name of the object that holds it (a queue, a shaper). The rules of one group have the limit
+    together. ``None``: the rule shares its limit with no other rule of this list, or has none. The
+    rules of a group state the same *bandwidth_limit_kbps* and *limit_scope*. A request in which
+    they differ, in which one rule alone names a group, or in which a rule names a group and no
+    limit is a caller error (``ValueError``). Where the object that holds the limit also holds the
+    priority, rules of one group with different priorities are refused per value. It is not part of
+    the key. Each driver makes these checks, not the record. A family whose rules cannot share a
+    limit refuses a group per value.
+
     ``dscp_tag`` applies a DSCP marking (``None`` = leave unmarked); ``priority`` and
     ``priority_level`` set relative scheduling. A ``bandwidth_limit_kbps`` the family cannot express
     is refused per value (``docs/archetypes/README.md``, "Per-value refusal"; "Reads back").
@@ -694,6 +704,7 @@ class ShapingRule:
     priority_level: int | None = field(default=None, kw_only=True)  # the device's own value
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
     limit_scope: LimitScope = field(default=LimitScope.CLASS, kw_only=True)
+    limit_group: str | None = field(default=None, kw_only=True)  # the limit shared with other rules
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
@@ -731,6 +742,17 @@ class PortForwardRule:
     (``NatRules.set_port_forwarding_rules``, and ``NatRules.set_one_to_many_rules`` through
     ``OneToManyNatRule.port_forwards``) fills both forms. ``""`` and ``()`` mean no port
     given; a family that forwards one port or one range refuses other values per value.
+
+    *lan_ip* is the inside host the traffic is sent to. ``None`` means the device itself, on the
+    port *local_ports* states, or the port the traffic came for where none is stated. It never means
+    that the device gave no address. With ``None`` the rule takes the matching traffic whatever
+    address it was sent to; a held rule that takes only traffic for the device's own addresses names
+    that in *unreported_matches*. *uplink* is then the interface the traffic arrives on, a LAN
+    interface too, by the device's own interface name, which can differ from the uplink name a
+    forward has there (``testprotocols.wan_uplinks``); ``"any"``, ``None`` after the narrowing, is
+    every interface. *lan_ip* is not part of the key: a held rule and a requested one that differ
+    only in it are one rule, changed in place (``docs/archetypes/README.md``, "Matched by key"). A
+    family that holds no such rule refuses ``None`` per value.
 
     ``"any"`` in *uplink* is every uplink. A read reports ``"any"`` only where the device's own
     entry names no uplink and so applies to every one. It is never derived from the uplinks an entry
@@ -789,7 +811,7 @@ class PortForwardRule:
     name: str
     protocol: RuleProtocol
     public_port: str | None
-    lan_ip: str
+    lan_ip: str | None  # the inside host; None = the device itself
     local_port: str | None
     uplink: str = "any"
     allowed_remote_cidrs: list[str] = field(default_factory=lambda: ["any"])
@@ -874,7 +896,8 @@ class OneToManyNatRule:
     compared as a set (``docs/proposals/README.md``, question 12, *Identity*;
     ``docs/archetypes/README.md``, "Matched by key"). Each of its forwards is identified by the
     parent's key and its own ``(protocol, public ports, unreported_matches)``; the nested forward's
-    own *uplink* takes no part in it (``PortForwardRule``).
+    own *uplink* takes no part in it (``PortForwardRule``). A forward with *lan_ip* ``None`` is a
+    caller error (``ValueError``) here: these forwards lead to inside hosts.
 
     The mapping has no state of its own in this record: each forward states its own
     (``PortForwardRule.enabled``).
@@ -1250,6 +1273,13 @@ class ReservedRange:
 class VlanConfig:
     """A LAN VLAN and its DHCP configuration.
 
+    *vrf* is the routing instance the VLAN is in, ``None`` the default one
+    (``docs/archetypes/README.md``, "One meaning of ``vrf``"). It is part of the key.
+
+    *vlan_id* ``None`` is a LAN network the device holds without a VLAN id: untagged, or not
+    attached to a port. It is identified by ``(vrf, name)``; with an id, *name* is a label. ``None``
+    never means that the id was not read.
+
     ``dhcp_lease_seconds`` normalizes lease time to seconds (vendors express it
     variously). ``dns_servers`` empty means "use the appliance / upstream
     default". ``reserved_ranges`` are :class:`ReservedRange` records excluded
@@ -1280,7 +1310,7 @@ class VlanConfig:
     own state.
     """
 
-    vlan_id: int
+    vlan_id: int | None  # None = a LAN network the device holds without a VLAN id
     name: str
     subnet: str
     appliance_ip: str
@@ -1294,11 +1324,27 @@ class VlanConfig:
     interface: str | None = None
     enabled: bool = field(default=True, kw_only=True)  # the VLAN's own state; False = held off
     dhcp_enabled: bool = field(default=True, kw_only=True)  # the DHCP server's or relay's own state
+    vrf: str | None = field(default=None, kw_only=True)  # the routing instance; None = the default
+
+
+class LeaseVrf(Enum):
+    """What ``DhcpLease.vrf`` says where the device does not tell the instance of a lease.
+
+    A plain ``Enum``, not a ``StrEnum``: it never compares equal to the name of an instance.
+    """
+
+    NOT_REPORTED = "not_reported"  # the device does not say which instance the lease is in
 
 
 @dataclass
 class DhcpLease:
     """An observed DHCP lease (read-only).
+
+    *vrf* is the routing instance of the lease's network, ``None`` the default one. A driver takes
+    it from the lease, or from the network the lease names. Where neither tells, it is
+    ``LeaseVrf.NOT_REPORTED``, which never means the default instance. *network_name* is
+    ``VlanConfig.name`` of a network without a VLAN id, and ``None`` where the lease names no such
+    network. *vlan_id* keeps its meaning: "not reported" says that the lease shows no VLAN id.
 
     Deprecated: ``""`` as "not reported" in *hostname*, and ``0`` as "not reported" in
     *vlan_id*; the fields narrow to ``str | None`` and ``int | None``, with ``None``
@@ -1310,6 +1356,8 @@ class DhcpLease:
     ip: str
     hostname: str = ""
     vlan_id: int = 0
+    vrf: str | LeaseVrf | None = field(default=LeaseVrf.NOT_REPORTED, kw_only=True)
+    network_name: str | None = field(default=None, kw_only=True)  # a network without a VLAN id
 
 
 # --- Site-to-site VPN overlay ---
@@ -1852,6 +1900,17 @@ class DiscardNotice(StrEnum):  # request and result
     UNSTATED = "unstated"
 
 
+class GatewayVrf(Enum):  # request and result
+    """Where the next hop of a static route is looked up, when no instance is named
+    (``StaticRoute.gateway_vrf``).
+
+    A plain ``Enum``, not a ``StrEnum``: it never compares equal to the name of an instance, as
+    ``LocalAccounts`` and ``ExclusionExit``.
+    """
+
+    SAME_AS_ROUTE = "same_as_route"  # the next hop is looked up in the route's own instance
+
+
 @dataclass(kw_only=True)
 class StaticRoute:
     """One static route entry: a destination and one next hop, or none, for a discard route.
@@ -1869,12 +1928,36 @@ class StaticRoute:
     on every entry with a next hop and, for such an entry, refuses ``interface=None`` per value: the
     entry could not read back without one.
 
+    ``gateway_learned=True`` is a configured route whose next hop is the gateway that the address
+    protocol of an interface of this device gives, DHCP or PPP. ``gateway`` is then ``None``: the
+    address in use is no part of the configuration and is read through ``RoutingRead``.
+    ``interface`` is the interface whose protocol gives the gateway, which is also the exit
+    interface, or ``None`` where the entry names none. ``gateway`` or ``discard=True`` beside it is
+    malformed (``ValueError``) in every family. A family whose entry must name the interface refuses
+    ``None`` per value, and one whose entry cannot name it refuses an interface per value. A family
+    without such a route refuses ``True`` per value. The driver's docstring names the protocols its
+    form covers, and on that family ``True`` covers those alone. An entry over an interface with
+    another protocol reads ``True`` too: the field says what the entry holds, not that a gateway was
+    learned. A default route that a DHCP or PPP client installs by itself is no static entry and is
+    not listed.
+
+    ``gateway_vrf`` is the instance the next hop is looked up in, in the vocabulary of ``vrf``: a
+    name, or ``None`` for the instance ``vrf=None`` stands for. ``GatewayVrf.SAME_AS_ROUTE``, the
+    default, is the route's own instance, and a read gives it wherever the device looks there. The
+    value of ``vrf`` itself is malformed here (``ValueError``, the message naming
+    ``SAME_AS_ROUTE``), so one route has one key. The instance must exist when the route is written
+    (``KeyError``). With another instance, ``gateway`` and ``interface`` may both be ``None``: the
+    entry names the instance alone, and the destination is looked up there. Another instance beside
+    ``discard=True`` is malformed (``ValueError``). A family refuses per value every combination
+    that its entry cannot hold.
+
     ``discard=True`` is a route with no next hop: the device drops the traffic. ``gateway`` and
-    ``interface`` are then both ``None``; one given with ``discard=True``, or both ``None`` with
-    ``discard=False``, is malformed (``ValueError``) in every family. A family that writes the route
-    as a next hop through a null interface reads it as ``discard=True`` and refuses that interface's
-    name in ``interface`` per value, naming ``discard``. A family that has no such route refuses
-    ``True`` per value.
+    ``interface`` are then both ``None``; one given with ``discard=True`` is malformed
+    (``ValueError``) in every family. So are both ``None`` with ``discard=False``, unless
+    ``gateway_learned`` is ``True`` or ``gateway_vrf`` names another instance. A family that writes
+    the route as a next hop through a null interface reads it as ``discard=True`` and refuses that
+    interface's name in ``interface`` per value, naming ``discard``. A family that has no such route
+    refuses ``True`` per value.
 
     ``discard_notice`` says whether the sender is told. It is given exactly when ``discard`` is
     ``True``: ``None`` means that the entry is no discard route, and any other combination is
@@ -1887,16 +1970,18 @@ class StaticRoute:
     read can give for such a route and refuses the others per value, so every entry a read returned
     can be written again and reads the same.
 
-    *Identity.* An entry is identified by ``(vrf, destination_cidr, gateway, interface)``
-    (``docs/proposals/README.md``, question 12, *Identity*), addresses and prefixes compared by
-    value (``docs/archetypes/README.md``, "Reads back"). On a family that holds one device entry per
-    next hop it is that entry's key; on a family that holds one route object with a list of next
-    hops it is the next hop's key within the route. Every next hop the device holds is one record.
-    Where the device holds two entries of one key (a family whose own key is a number it assigns),
-    the read raises naming them ("Ambiguous object"), and a removal by the key removes every one
-    ("Where two or more held objects answer to the key itself"). Nothing else of the entry is a key.
-    The discard route of a destination is the entry whose ``gateway`` and ``interface`` are both
-    ``None``; no other entry has that key, so ``discard`` adds no argument to a removal.
+    *Identity.* An entry is identified by ``(vrf, destination_cidr, gateway, interface,
+    gateway_learned, gateway_vrf)`` (``docs/proposals/README.md``, question 12, *Identity*),
+    addresses and prefixes compared by value (``docs/archetypes/README.md``, "Reads back"). On a
+    family that holds one device entry per next hop it is that entry's key; on a family that holds
+    one route object with a list of next hops it is the next hop's key within the route. Every next
+    hop the device holds is one record. Where the device holds two entries of one key (a family
+    whose own key is a number it assigns), the read raises naming them ("Ambiguous object"), and a
+    removal by the key removes every one ("Where two or more held objects answer to the key
+    itself"). Nothing else of the entry is a key. The discard route of a destination is the entry
+    whose ``gateway`` and ``interface`` are both ``None``, whose ``gateway_learned`` is ``False``
+    and whose ``gateway_vrf`` is ``GatewayVrf.SAME_AS_ROUTE``; no other entry has that key, so
+    ``discard`` adds no argument to a removal.
 
     ``name`` is a label, not a key. ``None`` means the entry holds no name: the family's name,
     description or comment field is empty, or the family has none. A family with no such field
@@ -1919,29 +2004,44 @@ class StaticRoute:
     route raises the same error; the write never writes one.
 
     ``vrf`` is the routing instance the route is in, in the vocabulary of ``RouteEntry.vrf``;
-    ``None`` means no instance is named — the device's main table. The main table has no name
-    in this contract: a driver refuses the family's own name or number for it per value
-    (``NotSupportedError``) before any write, the message pointing to ``None``; a read reports
-    the main table as ``None``, never by a name. The instance must exist: this member does not
-    create it.
-    A family that cannot write a route into an instance refuses a non-``None`` ``vrf`` per
-    value. A family that numbers its instances reports instance 0 as ``None``.
+    ``None`` is the instance the driver works in by default, which its docstring names; it has no
+    other name here (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The instance must
+    exist: this member does not create it. A family that cannot write a route into an instance
+    refuses a non-``None`` ``vrf`` per value. A family that numbers its instances reports instance 0
+    as ``None``, unless ``None`` is another instance there; instance 0 then reads ``"0"``, and is
+    written so.
 
-    ``probe`` is the name of a ``ReachabilityProbe`` probe the route follows, the probe this next
-    hop, or this discard route, follows; ``None`` binds none. The route is withdrawn while that
-    probe's verdict is ``ProbeVerdict.UNREACHABLE`` or ``ProbeVerdict.NOT_REACHED``, and installed
-    while it is ``ProbeVerdict.REACHABLE``; the effect is read through ``RoutingRead``. On a write
-    the probe must exist: the field does not create it. The device may delete the probe later
+    ``probe``, ``probe_owner`` and ``probe_id`` are the ``name``, ``owner`` and ``probe_id`` of the
+    ``ProbeConfig`` the route follows, the probe this next hop, or this discard route, follows, and
+    a read fills all that the family has. The route follows no probe where ``probe`` and
+    ``probe_id`` are both ``None``. Where the probe is gone and the configuration still holds its
+    number, the read gives ``probe_id`` with ``probe`` ``None``. ``probe_owner`` without ``probe``
+    is a caller error (``ValueError``). On a write the two identify the probe as in
+    ``ReachabilityProbe.set_probe``. The route is withdrawn while that probe's verdict is
+    ``ProbeVerdict.UNREACHABLE`` or ``ProbeVerdict.NOT_REACHED``, and installed while it is
+    ``ProbeVerdict.REACHABLE``; the effect is read through ``RoutingRead``. On a write the probe
+    must exist: the field does not create it. The device may delete the probe later
     (``ProbeSchedule.age_out_s``), and so may a caller (``ReachabilityProbe.remove_probe``). The
     read then reports the name where the route's configuration still holds it. Where the device
-    still holds the binding and the name can no longer be read, the read raises the
-    no-acknowledgement error, naming the route; it never reports ``None`` for a binding the device
-    holds. Whether the route is then installed is the family's, recorded in the same ``lossy:``
-    line. While the verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or where the
-    family publishes no verdict (``None``), whether the route is installed is the family's; each
-    driver records it in a ``lossy:`` line with its source, and a test waits for a verdict before it
-    asserts on the route. A family that cannot bind a route to a named probe refuses a non-``None``
-    ``probe`` per value.
+    still holds the binding and neither the name nor the identifier can be read any more, the read
+    raises the no-acknowledgement error, naming the route; it never reports ``None`` for a binding
+    the device holds. Whether the route is then installed is the family's, recorded in the same
+    ``lossy:`` line. While the verdict is ``ProbeVerdict.NO_RESULT`` or ``ProbeVerdict.UNKNOWN``, or
+    where the family publishes no verdict (``None``), whether the route is installed is the
+    family's; each driver records it in a ``lossy:`` line with its source, and a test waits for a
+    verdict before it asserts on the route. A family that cannot bind a route to a named probe
+    refuses a non-``None`` ``probe``, ``probe_owner`` or ``probe_id`` per value.
+
+    Where a tracking object stands between the route and the probe, ``probe`` names the probe, never
+    the object. The read follows the object the route names, whoever made it. An object that
+    combines several others, inverts one, or follows the probe by another criterion than its
+    reachability is no such object: a route that names it is one the read cannot state, so the read
+    raises naming the route, and never fills ``probe``. A write that names the probe the route
+    already follows keeps that object. A new binding uses the one object that follows the probe;
+    where there are several it is refused per value, naming them; where there is none the driver
+    creates one (``docs/archetypes/README.md``, "No side effects", 4, the stated exception). A
+    family that would have to change the probe itself for that refuses per value. No write moves a
+    route to another object without the caller naming another probe.
 
     ``tag`` is the numeric route tag configured for this next hop, the value routing policy and
     redistribution match on, ``1`` to ``4294967295``. ``None`` means the entry carries none: none is
@@ -1979,14 +2079,18 @@ class StaticRoute:
     destination_cidr: str
     gateway: str | None  # the next-hop address; None = the entry names none
     interface: str | None  # the exit interface; None = the entry names none
-    vrf: str | None = None  # the routing instance; None = the main table
+    vrf: str | None = None  # the routing instance; None = the driver's default one
     name: str | None = None  # a label; None = the entry holds none
-    probe: str | None = None  # the ReachabilityProbe probe this next hop follows; None = none
+    probe: str | None = None  # the name of the ReachabilityProbe probe this next hop follows
+    probe_owner: str | None = None  # that probe's owner; never without probe
+    probe_id: str | None = None  # that probe's identifier; follows none: probe and probe_id None
     distance: int | None = None  # the device's own scale; None = none configured
     tag: int | None = None  # the numeric route tag, 1 to 4294967295; None = the entry carries none
     enabled: bool = True  # the entry's own administrative state; False = held switched off
     discard: bool = False  # True = no next hop: the device drops the traffic
     discard_notice: DiscardNotice | None = None  # given exactly when discard is True
+    gateway_learned: bool = False  # True = the gateway that DHCP or PPP gives the device
+    gateway_vrf: str | GatewayVrf | None = GatewayVrf.SAME_AS_ROUTE  # where it is looked up
 
 
 # --- BGP ---
@@ -2048,15 +2152,80 @@ class BgpNeighbor:
 @dataclass(frozen=True, kw_only=True)
 class BgpProcess:
     """One BGP process the device holds, or one instance's section of a shared one, identified by
-    ``vrf`` (``None`` the main table).
+    ``vrf``. ``None`` is the instance the driver works in by default, which its docstring names; it
+    has no other name here (``docs/archetypes/README.md``, "One meaning of ``vrf``").
 
     ``device_id`` is the ID or name the device tells its processes apart by, as the device writes
     it: a label for messages and reports, the AS number where the device uses that. A section
     carries the shared process's. ``None`` means that the family gives its processes none.
     """
 
-    vrf: str | None  # the routing instance; None = the main table
+    vrf: str | None  # the routing instance; None = the driver's default one
     device_id: str | None  # a label, never an argument; None = the family gives none
+
+
+@dataclass(frozen=True, kw_only=True)
+class PrefixRange:
+    """Every route inside *prefix* whose prefix length is from *min_length* to *max_length*."""
+
+    prefix: str
+    min_length: int
+    max_length: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AdvertisementRule:
+    """A rule that decides which networks the process advertises, beside the single networks of
+    ``BgpConfig.advertised_networks``.
+
+    With a *match*, the rule accepts every route inside *prefix* whose prefix length is from
+    *min_length* to *max_length*, without a further condition. A rule for ``203.0.113.0/24`` and
+    every longer prefix reads 24 to 32. One network that an acceptance without a condition announces
+    by itself is never a rule: it stands in ``advertised_networks`` only. Where the device announces
+    a network only by a statement of its own, such an acceptance is a rule like any other. Every
+    other rule has ``None``, and *words* alone states
+    it: a rejection, a rule with a further condition, a match that is no range of lengths, a
+    redistribution of another protocol's routes, an aggregate, a policy the driver cannot follow.
+    """
+
+    match: PrefixRange | None  # None: the rule is not one prefix with a range of lengths
+    words: str  # the rule in the device's own words, with the name of its policy
+
+
+@dataclass(frozen=True, kw_only=True)
+class AsRange:
+    """AS numbers from *first* to *last*, both included."""
+
+    first: int
+    last: int  # equal to first for one number
+
+
+@dataclass(frozen=True, kw_only=True)
+class BgpNeighborRange:
+    """An address range the device accepts neighbours from, identified by ``(group, prefix)``.
+
+    *group* is the device's name of its peer group, ``None`` where it has none. The same key twice
+    in a request is a caller error (``ValueError``).
+
+    *accepted_as* holds the AS numbers a neighbour may have, as a set: the numbers that remain where
+    the device also rejects some, and the device's own number where the range is an internal one.
+    ``None``: the device accepts any number. ``()``: it accepts no neighbour from the range until a
+    number is named. Where no page or device check shows what a family does without a number, a read
+    of such a range raises the no-acknowledgement error naming it, and a write of ``()`` is refused
+    per value.
+
+    *enabled* is the range's own switch, as ``BgpNeighbor.enabled`` is the neighbour's.
+    *ipv4_unicast* ``False``: the sessions of the range exchange no IPv4 unicast routes, because the
+    device holds them not activated. A setting on the range's peer group counts here, since these
+    neighbours have no entry of their own. ``True`` otherwise, also on a family without such a
+    setting. A family that cannot write ``False`` refuses it per value.
+    """
+
+    prefix: str
+    accepted_as: tuple[AsRange, ...] | None  # None = any number; () = none until one is named
+    group: str | None = None  # the device's peer group; None = the range has none
+    enabled: bool = True  # the range's own switch; False = held off
+    ipv4_unicast: bool = True  # False = held not activated
 
 
 @dataclass
@@ -2083,12 +2252,40 @@ class BgpConfig:
     and written by ``Bgp.get_device_router_id`` and ``Bgp.set_device_router_id``.
 
     *advertised_networks* is a set, compared by value.
+
+    *advertisement_rules* covers every policy the neighbours of the process export and every such
+    statement of the process, whoever wrote it. So does ``advertised_networks``, for a single
+    network that an acceptance without a condition announces by itself. The statements of the
+    process come first, then the
+    policies in the order the configuration first names them, each once, with its rules in its own
+    order. Where one has no *match*, the others alone do not tell what is sent. A plain filter on
+    one neighbour (a prefix or access list set there without a policy) is not in the list, nor which
+    neighbours a rule serves. A read always gives a tuple.
+    On a write, ``None`` makes no statement, and the value the read gives changes nothing. Any other
+    value is refused per value (``NotSupportedError``): a rule taken away could not be put back
+    through this contract.
+
+    *neighbor_ranges* are the ranges the process accepts neighbours from, as a set; a read always
+    gives a tuple. On a write, ``None`` makes no statement and keeps what is held
+    (``docs/archetypes/README.md``, "``None`` in a request"); a tuple states the whole set, ``()``
+    none. A driver creates no peer group and no filter of AS numbers for a range, except where the
+    range's own command creates or removes its group, which the driver's docstring says. A range is
+    refused per value where it needs a group or a filter that is not held.
+
+    Where the AS numbers, or the setting behind *ipv4_unicast*, stand in a group or a filter that
+    also serves others, they are written there, and the driver's docstring names what changes with
+    them: ``BgpNeighbor.remote_as`` of the group's neighbours, and the other ranges
+    (``docs/archetypes/README.md``, "Shared-object scope"). A request that states two different
+    values for one such place is refused per value.
     """
 
     enabled: bool
     as_number: int
     neighbors: list[BgpNeighbor] = field(default_factory=list[BgpNeighbor])
     advertised_networks: list[str] = field(default_factory=list[str])
+    # None in a request = no statement: what is held stays. A read always gives a tuple.
+    advertisement_rules: tuple[AdvertisementRule, ...] | None = field(default=None, kw_only=True)
+    neighbor_ranges: tuple[BgpNeighborRange, ...] | None = field(default=None, kw_only=True)
 
 
 class UptimeStart(StrEnum):

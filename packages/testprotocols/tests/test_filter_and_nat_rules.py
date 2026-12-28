@@ -563,8 +563,8 @@ def test_p4_read() -> None:
         "The LAN interfaces a write binds an exclusion to are the device's form of it and no"
         " condition.",
         "two held exclusions with different exits and overlapping matches each name the other",
-        # Not ended by P4 (``GAPS.md``, 2026-12-26): a policy entry past another tunnel.
-        "is reported by no function, for now",
+        # A policy entry past another tunnel (every rule shown, P3).
+        "is reported by ``get_policy_routes``",
     )
 
 
@@ -863,9 +863,9 @@ def test_gaps() -> None:
     # Ended by P5 and P1.
     assert "- `NatRules.get_outbound_rules`" not in unmarked
     assert "- `AccessLists.get_acl`" not in unmarked
-    # Not ended: P4 covers the record only.
-    assert "- `SiteToSiteVpn.get_vpn_exclusions`" in unmarked
-    assert "- `NatRules.get_port_forwarding_rules`" in unmarked
+    # Narrowed on 2026-12-27 to the 2 families whose driver cannot read the entries yet.
+    assert "- `SiteToSiteVpn.get_policy_routes`" in unmarked
+    assert "- `NatRules.get_port_forwarding_rules`" not in unmarked
     # Closed on 2026-12-27: the table read returns the rules neither list reports.
     assert (
         "`AccessLists.get_rule_table` returns every rule of the device's rule table that can match"

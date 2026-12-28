@@ -55,7 +55,7 @@ def test_p1_records() -> None:
         ("daily", "bool", False),
         ("age_out_s", "int | None", None),
     ]
-    assert _fields(ProbeConfig)[-2:] == [
+    assert _fields(ProbeConfig)[6:8] == [
         ("enabled", "bool", True),
         ("schedule", "ProbeSchedule", ProbeSchedule()),
     ]
@@ -136,7 +136,6 @@ def test_p1_exports() -> None:
             "A probe not scheduled reads each setting the device still holds, and the default for"
             " every other.",
         ),
-        (ProbeConfig, "Neither field is part of the key."),
         (
             ReachabilityProbe.set_probe,
             "It writes the whole of ``probe.schedule``: a setting left at its default is written as"
@@ -154,7 +153,7 @@ def test_p1_exports() -> None:
         ),
         (
             ReachabilityProbe.set_probe,
-            "A write to a held probe whose schedule the record cannot state (``list_probes``)"
+            "A write to a held probe whose schedule the record cannot state (``get_probe``)"
             " raises the no-acknowledgement error, naming the probe, and nothing is sent. A write"
             " of exactly what the device holds sends nothing, and starts no new run.",
         ),
@@ -169,10 +168,10 @@ def test_p1_exports() -> None:
             " records, in a ``lossy:`` line",
         ),
         (
-            ReachabilityProbe.list_probes,
-            "A probe that waits for its start time or its trigger is listed with ``enabled=True``"
+            ReachabilityProbe.get_probe,
+            "A probe that waits for its start time or its trigger is read with ``enabled=True``"
             " and its schedule. A schedule ``ProbeSchedule`` cannot state makes the read raise the"
-            " no-acknowledgement error, naming the probe (``get_probe`` likewise): a start after a"
+            " no-acknowledgement error, naming the probe: a start after a"
             " delay, a start at a random moment, an end given as a time or as a delay, and any"
             " other form of start or end the driver does not recognise. It is never read as the"
             " nearest value.",
@@ -186,8 +185,8 @@ def test_p1_exports() -> None:
         (StaticRoute, "it never reports ``None`` for a binding the device holds"),
         (
             StaticRoutes.list_static_routes,
-            "a next hop in another routing instance. So does an entry bound to a deleted probe"
-            " whose name can no longer be read (``StaticRoute.probe``).",
+            "So does an entry bound to a deleted probe of which neither the name nor the identifier"
+            " can be read any more (``StaticRoute.probe``)",
         ),
     ],
 )
@@ -197,7 +196,7 @@ def test_p1_docstrings(owner: object, sentence: str) -> None:
 
 def test_p1_the_module_names_the_schedule() -> None:
     module = _doc(importlib.import_module("testprotocols.reachability_probe"))
-    assert "with its schedule, keyed by name, and the probe's current verdict" in module
+    assert "with its schedule and the probe's current verdict" in module
     assert "Out of scope: what starts a probe that waits for a trigger," in module
 
 
