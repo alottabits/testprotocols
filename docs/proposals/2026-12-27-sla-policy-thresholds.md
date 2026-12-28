@@ -151,7 +151,8 @@ Everything else is proposed here.
   > condition: the driver's docstring names such a setting.
   >
   > A figure outside its limits, or one that is not a finite number, is a caller error (``ValueError``). So is an
-  > empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: ``None`` says "none".
+  > empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: a request without such a
+  > limit gives ``None``.
 
   *Docstring of `BestPathFallback`*:
 
@@ -211,7 +212,8 @@ Everything else is proposed here.
 
   > A figure the device stores but does not apply reads ``None``. Where the device applies a threshold and
   > does not publish the figure, ``None`` would be false: the read raises the no-acknowledgement error,
-  > naming the policy and the field. ``None`` is read also where the family has no such threshold or condition.
+  > naming the policy and the field. ``None`` is read also where the family has no such threshold or condition, and
+  > for a further condition held in a form its field cannot state, which has a word in *unreported_conditions*.
   >
   > A family whose classes are fixed, so that both writes are refused whole, refuses this read whole too
   > (``NotSupportedError``): ``[]`` would say that no class steers the traffic.

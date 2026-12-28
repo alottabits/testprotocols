@@ -262,8 +262,8 @@ class SLAPolicy:
     path is no condition: the driver's docstring names such a setting.
 
     A figure outside its limits, or one that is not a finite number, is a caller error
-    (``ValueError``). So is an empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: ``None``
-    says "none".
+    (``ValueError``). So is an empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: a request
+    without such a limit gives ``None``.
     """
 
     name: str

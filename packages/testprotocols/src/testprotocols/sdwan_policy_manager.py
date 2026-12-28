@@ -297,7 +297,8 @@ class SdwanPolicyManager(Protocol):
         A figure the device stores but does not apply reads ``None``. Where the device applies a
         threshold and does not publish the figure, ``None`` would be false: the read raises the
         no-acknowledgement error, naming the policy and the field. ``None`` is read also where the
-        family has no such threshold or condition.
+        family has no such threshold or condition, and for a further condition held in a form its
+        field cannot state, which has a word in *unreported_conditions*.
 
         A family whose classes are fixed, so that both writes are refused whole, refuses this read
         whole too (``NotSupportedError``): ``[]`` would say that no class steers the traffic.

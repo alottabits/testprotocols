@@ -265,8 +265,8 @@ def test_the_models_package_exports_the_types(name: str) -> None:
         ),
         (
             SLAPolicy,
-            "So is an empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: ``None`` says "
-            '"none".',
+            "So is an empty ``ProbeThresholds()`` or ``UtilizationThresholds()``: a "
+            "request without such a limit gives ``None``.",
         ),
         (
             BestPathFallback,
@@ -352,10 +352,11 @@ def test_the_write_says_what_none_and_a_word_do(sentence: str) -> None:
     [
         "the thresholds and conditions the product applies, in the units of ``SLAPolicy``, and "
         "``None`` for one the policy does not state",
+        "for a further condition held in a form its field cannot state",
         "A figure the device stores but does not apply reads ``None``.",
         "Where the device applies a threshold and does not publish the figure, ``None`` would be "
         "false: the read raises the no-acknowledgement error, naming the policy and the field.",
-        "``None`` is read also where the family has no such threshold or condition.",
+        "``None`` is read also where the family has no such threshold or condition, and",
         "A family whose classes are fixed, so that both writes are refused whole, refuses this "
         "read whole too (``NotSupportedError``): ``[]`` would say that no class steers the "
         "traffic.",
