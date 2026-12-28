@@ -3294,9 +3294,13 @@ their tags and PR history.
 - **models** `testprotocols.models:TableRule` and `RuleSource` — what `AccessLists.get_rule_table`
   returns: `TableRule(rule, source, ingress, egress)`, frozen and keyword-only, *ingress* and
   *egress* the interfaces, lists or zones the rule names on each side, each a `RuleInterface`,
-  sorted, empty for every interface; `RuleSource` is `BINDING`, `SHARED`, `OTHER_BINDING`,
+  sorted by name and then by the kind's value, empty for every interface. Several entries on one
+  side are alternatives: the rule can match traffic on any of them. Where a rule requires an
+  interface and an interface list on one side together, the field holds the interface and
+  `rule.unreported_matches` the list. `RuleSource` is `BINDING`, `SHARED`, `OTHER_BINDING`,
   `ZONE_PAIR`, `ZONE_DEFAULT` or `CLOSING`. Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design delta of 2026-12-27); PR #145.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (its Design deltas of 2026-12-27 and
+  2026-12-28); PR #145.
 - **models** `testprotocols.models:RuleInterface` and `RuleInterfaceKind` — what a `TableRule` names
   where it names interfaces: `RuleInterface(name, kind)`, frozen, the device's own name and what
   kind of object it is. `RuleInterfaceKind` is `INTERFACE`, `INTERFACE_LIST`, `ZONE` (a zone object

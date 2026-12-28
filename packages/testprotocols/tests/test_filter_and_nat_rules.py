@@ -158,7 +158,10 @@ def test_p1_the_table_record() -> None:
         _doc(TableRule),
         "The empty tuple means that it names none there: every interface.",
         "A rule of the binding's own list is equal to the one ``get_acl`` returns.",
-        "each with its kind (``RuleInterface``), sorted by name and then by kind.",
+        "each with its kind (``RuleInterface``), sorted by name and then by the kind's value.",
+        "Several entries on one side are alternatives: the rule can match traffic on any of them.",
+        "Where a rule requires an interface and an interface list on one side together, the field"
+        " holds the interface, and the interface list is a word in ``rule.unreported_matches``.",
     )
 
 
@@ -184,6 +187,8 @@ def test_p1_what_a_table_rule_names_has_a_kind() -> None:
         _doc(RuleInterfaceKind),
         "A family that holds its zones as interface lists reads ``INTERFACE_LIST`` for them.",
         "``UNSTATED`` is the cannot-tell member: the rule gives the name only",
+        "the driver looks the name up among the device's interfaces, interface lists and zones; a"
+        " name found as more than one of these, or as none, reads ``UNSTATED``.",
     )
     _has(_doc(RuleInterface), "the name alone does not say which one the rule means.")
 
@@ -884,6 +889,7 @@ def test_gaps() -> None:
     ):
         assert title in gaps, title
     assert "The `ShapingRule` limit stays recorded here." not in gaps
+    assert "stages outside the one rule table" in gaps
 
 
 def test_the_table_read_has_a_manifest_row() -> None:
@@ -911,4 +917,5 @@ def test_the_delta_records_the_decisions_of_2026_12_27() -> None:
         "The maintainer accepted these two points on 2026-12-27:",
         "it is complete for the device's one rule table",
         "as a stated exception to accepted P8",
+        "Several entries on one side are alternatives",
     )

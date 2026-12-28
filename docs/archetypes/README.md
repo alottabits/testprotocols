@@ -677,12 +677,13 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   `get_rules` returns, marked *managed*; `AccessLists.get_rule_table`, which has
   no write either, returns the rules of the device's one rule table that can match
   a binding's traffic, each with the function or list it belongs to (the
-  filter-and-NAT-rules proposal, "Design delta (2026-12-27)");
+  filter-and-NAT-rules proposal, "Design delta (2026-12-27, first review of PR
+  #145)");
   `TrafficShaping.get_shaping_rules`, on a family that holds every `PortMatch`
   for IPv4 packets only, reports a rule on a port without a word for the address
   family, since this is a fact of the family and not of one rule, and the word
-  would make a released request read back differently (the same proposal, P8;
-  `GAPS.md`, 2026-12-27); and `GatewayRedundancy` covers the IPv4
+  would make a released request read back differently (the same section
+  of that proposal; `GAPS.md`, 2026-12-27); and `GatewayRedundancy` covers the IPv4
   groups only, since its key names no address family. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
