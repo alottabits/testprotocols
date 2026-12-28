@@ -521,7 +521,9 @@ class RuleInterfaceKind(StrEnum):
 
     ``ZONE`` is a zone object of the device. A family that holds its zones as interface lists reads
     ``INTERFACE_LIST`` for them. ``UNSTATED`` is the cannot-tell member: the rule gives the name
-    only, and what else the device holds does not settle which kind of object it is.
+    only, and what else the device holds does not settle which kind of object it is. For such a rule
+    the driver looks the name up among the device's interfaces, interface lists and zones; a name
+    found as more than one of these, or as none, reads ``UNSTATED``.
     """
 
     INTERFACE = "interface"
@@ -549,9 +551,12 @@ class TableRule:
     is ``True`` for ``RuleSource.SHARED`` only.
 
     *ingress* and *egress* hold what the rule names on each side, interfaces, interface lists or
-    zones, each with its kind (``RuleInterface``), sorted by name and then by kind. The empty tuple
-    means that it names none there: every interface. A condition on an interface that these fields
-    cannot state, such as a negated one, is a word in ``rule.unreported_matches``.
+    zones, each with its kind (``RuleInterface``), sorted by name and then by the kind's value. The
+    empty tuple means that it names none there: every interface. Several entries on one side are
+    alternatives: the rule can match traffic on any of them. Where a rule requires an interface and
+    an interface list on one side together, the field holds the interface, and the interface list is
+    a word in ``rule.unreported_matches``. So is every condition on an interface that these fields
+    cannot state, such as a negated one.
     """
 
     rule: SwitchAclRule

@@ -281,10 +281,17 @@ The review answers these questions, in this order, for every item:
     access list replaced in place while bound; unbind, change, rebind;
     remove-then-re-add of a route or NAT rule). What the device itself
     does after one atomic change, such as a protocol reconverging, is the
-    member's documented behaviour, not a window. A window a family's
-    documented mechanism avoids (a second generation and a binding swap;
-    one commit of a candidate configuration) is a condition; one the
-    family cannot avoid is a `lossy:` line with its source.
+    member's documented behaviour, not a window.
+    Atomicity is decided at three levels. The shape: the Atomic and
+    Orthogonal checks on the member set, which only a split or a merge
+    changes. The driver: a window a documented mechanism avoids (a second
+    generation and a binding swap; one commit of a candidate
+    configuration) is a condition on the driver. The family: a window no
+    documented mechanism avoids is a `lossy:` line with its source.
+    A window is worked at the driver level first. The review looks for the
+    family's mechanism, and a comparable driver's, before it asks for a
+    split; until that search is exhausted the window is not a defect of
+    the shape.
     **Orthogonal.** No member writes a concern another member of the
     archetypes composing the capability writes. A member whose transition
     includes a concern another member writes is split there, one member per
