@@ -163,8 +163,18 @@ class SdwanPolicyManager(Protocol):
         """
         ...
 
-    def set_uplink_selection(self, rules: list[UplinkSelectionRule]) -> None:
+    def set_uplink_selection(
+        self, rules: list[UplinkSelectionRule], *, vrf: str | None = None
+    ) -> None:
         """Replace the ordered uplink-selection rule list with *rules*.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         The list is the complete steering policy in evaluation order, as the read reports it. The
         write replaces and removes what its read reports, a reported entry the list leaves out
@@ -213,8 +223,16 @@ class SdwanPolicyManager(Protocol):
         """
         ...
 
-    def get_uplink_selection(self) -> list[UplinkSelectionRule]:
+    def get_uplink_selection(self, *, vrf: str | None = None) -> list[UplinkSelectionRule]:
         """Return the uplink-selection rules in evaluation order.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         Every rule is reported but those named below; a match condition the record has no field for
         is named in the rule's ``unreported_matches`` (``UplinkSelectionRule``).

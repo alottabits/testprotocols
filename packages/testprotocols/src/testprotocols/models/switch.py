@@ -261,10 +261,16 @@ class FhsScope(StrEnum):
 
 
 class BindingSource(StrEnum):
-    """How a first-hop-security binding-table entry was learned."""
+    """How a first-hop-security binding-table entry was learned.
+
+    ``UNKNOWN`` is for reads only: the entry is in the table, and the device does not say how it
+    came in, or says it in a word the driver does not recognise. As a request it is a
+    ``ValueError``, before anything is sent.
+    """
 
     DYNAMIC_SNOOPING = "dynamic_snooping"
     STATIC = "static"
+    UNKNOWN = "unknown"  # read only: the device does not say, or in a word the driver does not know
 
 
 @dataclass
@@ -353,11 +359,19 @@ class LinkAggregationGroup:
     selects"; pass a named *group_id*; at removal ``None`` only creates a group where the plane
     assigns identifiers. Removal not before the first release 6 months after the release that
     deprecates it.
+
+    *mode* ``None`` means that the group has no member port and the family holds the mode on the
+    ports. A driver never returns ``None`` because it could not read the mode: that read raises.
+
+    A family that holds the mode on the ports gives *mode* to each listed port. With no port listed
+    there is none to give it to: any *mode* is accepted, the group is written without a port, and it
+    reads back ``None``. ``None`` with a member port is a ``ValueError``. A family that holds the
+    mode on the group refuses ``None`` per value.
     """
 
     name: str  # the period: the released selector; after it: the description
     member_ports: list[str]
-    mode: AggregationMode = AggregationMode.LACP
+    mode: AggregationMode | None = AggregationMode.LACP  # None: no port, the ports hold the mode
     group_id: str | None = field(default=None, kw_only=True)  # the device's identifier
 
 
@@ -713,9 +727,7 @@ class PortQosRule:
 class FhsBinding:
     """A first-hop-security binding-table entry (DHCP snooping / DAI).
 
-    Note: a driver returning static bindings MUST set ``source=BindingSource.STATIC``
-    explicitly — static entries are immune to ageing and differ operationally from
-    snooped ones, so do not rely on the default for static tables.
+    A driver always sets *source* and never relies on the default. Static entries do not expire.
     """
 
     mac: str
@@ -731,10 +743,12 @@ class NtpServer:
     ``prefer=True`` per value (``docs/archetypes/README.md``, "Per-value refusal"); it is
     never dropped.
 
-    A server is identified by *host* (an address by value, a name without regard to case;
-    ``docs/archetypes/README.md``, "Matched by key"). One host twice in a request is a caller error
-    (``ValueError``), naming the host, whatever *prefer* says; another *prefer* on a held host edits
-    that entry.
+    *vrf* is the routing instance the server is reached in, by the rules of ``SyslogServer.vrf``. A
+    server is identified by *host* (an address by value, a name without regard to case) and *vrf*
+    together (``docs/archetypes/README.md``, "Matched by key"). The same two twice in a request is a
+    caller error (``ValueError``), naming them, whatever *prefer* says; another *prefer* on a held
+    server edits that entry. A second instance of one host is refused per value on a family that
+    identifies a server by its host alone.
 
     ``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled`` states
     it for a destination. The NTP client's own switch is ``NtpConfig.get_ntp_enabled``."""
@@ -742,6 +756,7 @@ class NtpServer:
     host: str
     prefer: bool = False
     enabled: bool = field(default=True, kw_only=True)  # the server entry's own state
+    vrf: str | None = field(default=None, kw_only=True)  # the instance; None = the default one
 
 
 class NtpSyncStatus(StrEnum):
@@ -770,7 +785,10 @@ class NtpSyncState:
     ``NtpSyncStatus``. *server* is the server the clock follows, set only when *status* is
     ``SYNCHRONISED``, and ``None`` under ``SYNCHRONISED`` where the family does not publish
     which server it follows; under every other status it is ``None``. *offset_ms* is the
-    clock's offset from that server, ``None`` where the family publishes no such figure."""
+    clock's offset from that server, ``None`` where the family publishes no such figure.
+
+    Where the list holds *server* in several instances, this read does not say which one the clock
+    follows."""
 
     status: NtpSyncStatus
     server: str | None

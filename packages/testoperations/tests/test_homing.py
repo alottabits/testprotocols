@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import warnings
 from collections.abc import Callable, Iterable
 from typing import override
@@ -9,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from testoperations import homing
+from testoperations._refusal import NotSupportedError as OperationRefusal
 from testoperations.homing import (
     HomeAssignment,
     HomeDetails,
@@ -435,6 +437,7 @@ def _appliance(name: str, defined_vlan_ids: Iterable[int] = ()) -> MagicMock:
         present.discard(vid)
 
     def set_vlan(config: VlanConfig) -> None:
+        assert config.vlan_id is not None
         present.add(config.vlan_id)
 
     ap.lan.get_vlan.side_effect = get_vlan
@@ -829,3 +832,65 @@ def test_homing_reads_none_as_no_local_subnet() -> None:
     assert absent.written == []
     verdict = verify_home(_vlan(), MagicMock(), absent)  # type: ignore[arg-type]  # a structural fake
     assert verdict.subnet_advertised is False
+
+
+# --- the key of a VLAN: instance, id or name (2026-12-27-lan-and-routing-records.md, P2, P3) ---
+
+
+def test_a_vlan_of_another_instance_is_refused_before_the_first_write() -> None:
+    guest = dataclasses.replace(_vlan(), vrf="guest")
+    lan, vpn, previous_lan, previous_vpn = MagicMock(), _vpn_mock(), MagicMock(), _vpn_mock()
+    first, second = _appliance("site-a"), _appliance("site-b")
+
+    with pytest.raises(OperationRefusal, match="guest"):
+        home_client(guest, lan, vpn, previous_lan=previous_lan, previous_vpn=previous_vpn)
+    with pytest.raises(OperationRefusal, match="guest"):
+        realize([HomeAssignment(_vlan(), first), HomeAssignment(guest, second)], [first, second])
+    with pytest.raises(OperationRefusal, match="guest"):
+        verify_home(guest, lan, vpn)
+
+    for touched in (lan, previous_lan, first.lan, second.lan):
+        touched.set_vlan.assert_not_called()
+        touched.delete_vlan.assert_not_called()
+    for touched in (vpn, previous_vpn, first.vpn, second.vpn):
+        touched.set_vpn_config.assert_not_called()
+
+
+def test_a_vlan_without_an_id_is_found_by_its_name() -> None:
+    office = dataclasses.replace(_vlan(), vlan_id=None, name="office")
+    target_lan, previous_lan = MagicMock(), MagicMock()
+
+    home_client(office, target_lan, _vpn_mock(), previous_lan=previous_lan)
+
+    previous_lan.get_vlan.assert_called_once_with(name="office")
+    previous_lan.delete_vlan.assert_called_once_with(name="office")
+    target_lan.set_vlan.assert_called_once_with(office)
+
+
+def test_a_family_without_networks_without_an_id_holds_none_of_that_name() -> None:
+    """Such a family raises ``KeyError`` for every name, so the call ends as for an absent VLAN."""
+    office = dataclasses.replace(_vlan(), vlan_id=None, name="office")
+    target_lan, previous_lan = MagicMock(), MagicMock()
+    target_vpn, previous_vpn = _vpn_mock(), _vpn_mock()
+    previous_lan.get_vlan.side_effect = KeyError("office")
+
+    home_client(
+        office, target_lan, target_vpn, previous_lan=previous_lan, previous_vpn=previous_vpn
+    )
+
+    previous_lan.get_vlan.assert_called_once_with(name="office")
+    previous_lan.delete_vlan.assert_not_called()
+    target_lan.set_vlan.assert_called_once_with(office)
+    target_vpn.set_vpn_config.assert_called()
+
+    target_lan.get_vlan.side_effect = KeyError("office")
+    assert not verify_home(office, target_lan, target_vpn).vlan_defined
+
+
+def test_a_vlan_with_an_id_makes_the_released_call() -> None:
+    previous_lan = MagicMock()
+
+    home_client(_vlan(), MagicMock(), _vpn_mock(), previous_lan=previous_lan)
+
+    previous_lan.get_vlan.assert_called_once_with(2639)
+    previous_lan.delete_vlan.assert_called_once_with(2639)

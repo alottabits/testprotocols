@@ -32,6 +32,22 @@ class AaaProtocol(Enum):
         return 1812 if self is AaaProtocol.RADIUS else 49
 
 
+class AaaContainerKind(StrEnum):
+    """The kind of object that holds an AAA server (``AaaContainer``)."""
+
+    ENTRY = "entry"  # a named entry that holds several servers
+    SERVER_GROUP = "server_group"
+
+
+@dataclass(frozen=True)
+class AaaContainer:
+    """The object an AAA server is part of and exists only in, by its kind and the device's own name
+    (``AaaServerConfig.held_in``)."""
+
+    kind: AaaContainerKind
+    name: str
+
+
 @dataclass
 class AaaServerConfig:
     """Configuration of a registered AAA server, as seen from the client side.
@@ -64,9 +80,32 @@ class AaaServerConfig:
 
     ``enabled`` is the registered server's administrative state, as ``SyslogServer.enabled``
     states it for a destination; ``acct_port`` is its accounting part only.
+
+    *server_id* is the device's own identifier of the server, as text, and the server's key; the
+    driver's docstring states its form. It holds every part that makes the server unique, the
+    protocol, the instance and *held_in* included. A read always fills it; it is ``None`` only on a
+    record a caller builds. A caller never writes one, and a test compares it only within one
+    device.
+
+    *name* is ``None`` where the server has no name of its own. A driver does not put the device's
+    identifier there, except where ``add_server`` takes only that as the name.
+
+    *held_in* is the object this server is part of and exists only in: the named entry whose further
+    server it is (``ENTRY``), or the group it is private to (``SERVER_GROUP``). The first server of
+    a named entry carries the entry's *name*, and *held_in* ``None``. A group that only refers to a
+    server is not *held_in*.
+
+    *vrf* is the routing instance of the server itself: the one it names, else the one its named
+    entry names. ``None``: neither names one, or it is the default one, which has no other name here
+    (``docs/archetypes/README.md``, "One meaning of `vrf`"). With *group_vrfs* ``()`` the server is
+    reached there. *group_vrfs* is filled only where the server states no instance and the groups
+    that use it decide: it holds each instance they give, ``None`` for the default one, without
+    repeats, and the server is reached in those. A group whose instance has no effect on the server
+    is not in it. Where a server and its group both state an instance and the family's documents do
+    not say which counts, the read raises the no-acknowledgement error.
     """
 
-    name: str
+    name: str | None  # None: the device holds the server without a name of its own
     address: str
     port: int  # authentication port
     acct_port: int | None  # accounting port the device holds, or None
@@ -74,6 +113,10 @@ class AaaServerConfig:
     secret: Secret = field(default=Secret(SecretForm.UNREADABLE), repr=False, kw_only=True)
     acct_secret: Secret | None = field(default=None, repr=False, kw_only=True)
     enabled: bool = field(default=True, kw_only=True)  # the registered server's own state
+    server_id: str | None = field(default=None, kw_only=True)  # the device's own identifier
+    held_in: AaaContainer | None = field(default=None, kw_only=True)  # the object it is part of
+    vrf: str | None = field(default=None, kw_only=True)  # the server's own instance
+    group_vrfs: tuple[str | None, ...] = field(default=(), kw_only=True)  # where groups decide it
 
 
 RadiusServerConfig = AaaServerConfig

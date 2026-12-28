@@ -23,7 +23,12 @@ STATED: list[tuple[str, str, str, str]] = [
     ("ospf", "Ospf", "set_ospf_config", "derives areas from its interfaces"),
     ("link_aggregation", "LinkAggregation", "set_group", "member ports in no particular order"),
     ("ntp_config", "NtpConfig", "set_ntp_servers", "servers in no particular order"),
-    ("syslog_config", "SyslogConfig", "set_syslog_servers", "holds no per-destination roles"),
+    (
+        "syslog_config",
+        "SyslogConfig",
+        "set_syslog_servers",
+        "a family with no selection per destination accepts any roles",
+    ),
     ("firewall_zones", "FirewallZones", "create_zone", "interfaces in no particular order"),
     ("interface_dhcp", "InterfaceDhcp", "set_interface_dhcp", "empty ``comment``"),
     ("nat_rules", "NatRules", "set_one_to_one_rules", "mappings in no particular order"),

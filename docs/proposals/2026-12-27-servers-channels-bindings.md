@@ -5,7 +5,7 @@
 | Date | 2026-12-27 |
 | Use case | `servers-channels-bindings` — maintainer-originated: a test sees every AAA, NTP and syslog server, every port channel and every address binding the device holds, before 0.14.0 |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -164,8 +164,8 @@ needs the key and finds none then raises the no-acknowledgement error.
   > family that identifies a server by its host alone.
 
   This is `docs/archetypes/README.md`, "Which error", question 1: "the same key twice where the contract defines the
-  key" is a caller error. `SyslogServer` still says "refused per value"; the pull request that applies the rule to every
-  list corrects it.
+  key" is a caller error. `SyslogServer` said "refused per value"; PR #154, which applies the rule to every list,
+  corrects it.
 
   *Docstrings of `get_ntp_servers` and `set_ntp_servers`*: the words on a server of another routing instance are
   **removed**. **Added**: "The list is the whole list, in every routing instance." The rule of
@@ -491,6 +491,53 @@ row says so, raises on a rejection or a missing acknowledgement, and reads no st
 | N3 | P1, the family's row: the read reports what is configured |
 | N4 | P1, the family's row names the sections that state the precedence |
 
+## Outcome
+
+Decided by the maintainer on 2026-12-28, after the last review, which accepted every item with one condition, C1, on the reference drivers.
+Each row names what binds the `feat:` PR. The document was merged on that day without this section; the `feat:` PR adds it.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P2 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P3 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P4 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P5 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P6 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+
+Its note N1 is folded in (P2).
+
+## Design delta (2026-12-27)
+
+What building the contract and the reference drivers changed or added to the items above. Where a line differs from an
+item, the line is the later reading.
+
+- **`ValueError` cases.** No record of the package checks itself (`docs/architecture/precise-types-design.md`, C1).
+  Each `ValueError` is a rule in a docstring, and the driver raises it before anything is sent.
+- **P1, `OperatorLogin`.** Added: an order that holds a server without a name cannot be stated by names; its read
+  raises the no-acknowledgement error, naming the *server_id*. The same holds for an order with a server whose name
+  another held server carries.
+- **P5, `SyslogServer`.** "A family with no selection per destination accepts any roles" now excepts
+  `SyslogRole.NONE`, which such a family refuses.
+- **P1, module `aaa_client`.** It says that each server has the device's identifier and, where it has one, a name, in
+  place of "indexed by a logical *name*". `get_server` and `remove_server` say "*name* or *server_id* selects".
+- **P1, `AaaClient.set_server_order`.** Two sentences added: a server with *held_in* has no place, so *names* does not
+  hold it; and where the read raises over a server without a name or two of one name, the request is refused per
+  value.
+- **P2, `NtpConfig`.** The paragraph on identity is replaced whole. The pointer to "Matched by key" and the sentence
+  on another *prefer* stay, for the key of *host* and *vrf*.
+- **P2, P4, the citation of "Read and write reach".** It stays in the text on a server learnt from DHCP, where the
+  clause around it is gone.
+- **P4, `SyslogConfig.get_syslog_enabled`, `set_syslog_enabled`.** The first sentences say "above the destinations of
+  *vrf*"; the write writes the switch only.
+- **P6, `get_dhcp_bindings`, `set_dai`.** The item names both docstrings without a text. Added: an entry whose source
+  the device does not give is reported with `BindingSource.UNKNOWN`, and that value in a request is a `ValueError`,
+  before anything is sent.
+- **P5, `SyslogConfig.set_syslog_servers`, `SyslogServer.roles`, a role the family cannot map.** "Whatever roles were
+  written" and "accepts any roles but `NONE`" hold only for a family with no selection per destination. A family that
+  can select per destination, in whatever form, refuses such a role per value: the destination receives what the
+  record says and nothing else.
+
 ## Review response (testprotocols review team, 2026-12-27)
 
 | Item | Decision | Proportionate (Q10) | Reason |
@@ -713,3 +760,81 @@ No change beyond C7: the list write no longer touches a second setting. No findi
 - **N2 (P4).** The Catalyst SD-WAN read now raises "the configuration error of the driver that P1 there states" (`:315-316`). The **Order** fallback (`:28-29`) says what the driver states if the sibling text is declined, but not which error the read then raises. One clause would close that: the no-acknowledgement error, as in round 1.
 - **N3 (P1).** The device-check row for an instance other than the management one (`:444`) writes as asked. That is sound: the write is acknowledged, and the read reports the configured instance. The family's row (`:133`) could say that the read reports what is configured, not that the device uses it there.
 - **N4 (P1).** The Comware precedence (`:137`) could not be confirmed here. The `feat:` PR's driver for that family should cite the section of the *Security Command Reference* it follows.
+
+<!-- reviewer: reviewing-change-proposals sha: 91c2039c8727cf8c62b12d1a6b31f5dbaaac0fe0 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve-with-conditions review on ad940c3; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | the delta folds back N3 and N4 in the family rows; no design change; reference drivers deferred (C1 [was C1]) |
+| P2 | accept with conditions | yes | the duplicate-key sentence now cites "Which error", question 1 (N1); reference drivers deferred (C1 [was C1]) |
+| P3 | accept with conditions | yes | not touched by the delta; carried from ad940c3; reference drivers deferred (C1 [was C1]) |
+| P4 | accept with conditions | yes | the **Order** fallback now names the error (N2); reference drivers deferred (C1 [was C1]) |
+| P5 | accept with conditions | yes | not touched by the delta; carried from ad940c3; reference drivers deferred (C1 [was C1]) |
+| P6 | accept with conditions | yes | not touched by the delta; carried from ad940c3; reference drivers deferred (C1 [was C1]) |
+
+Scope: the delta from ad940c3 to 91c2039 on the one file `docs/proposals/2026-12-27-servers-channels-bindings.md`, plus the one condition of the prior review. `KIND=proposal` still matches: one added file under `docs/proposals/`. Contract surface: no change. Reference corpus at commit 20bd530. The delta has five changes:
+
+- one sentence in **Order**;
+- two family-row citations in P1;
+- the P2 paragraph on the duplicate key;
+- the plugin driver shape in *Verification*;
+- a response table.
+
+Each answers a prior note or the deferred condition. None adds a member, a signature, a placement or a recorded decision, so no item escalated.
+
+### 0. Neutrality
+Met for the delta. Vendor names appear only in P1's *Neutrality evidence* table (`pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:134`, `:138`). The new response table (`:484-492`) and the **Order** sentence (`:29-30`) name no vendor. The delta adds no organisation, site, host, person or ticket identifier.
+
+### 1. Recorded decisions
+- **P2.** The sentence now rests on a recorded rule, not on a maintainer decision that "Decisions of the maintainer" does not list (`:166-168`). The rule is "Which error", question 1: "the same key twice where the contract defines the key" is a caller error (`public-main/docs/archetypes/README.md:375-377`). The sentence also records that `SyslogServer` still says "refused per value" (`public-main/packages/testprotocols/src/testprotocols/models/syslog.py:103`), and that another pull request corrects it. This keeps the record accurate and reopens nothing.
+- **P4.** The fallback sentence (`:29-30`) gives the case of a declined sibling text the no-acknowledgement error. That is "Which error", question 4: the device holds several service VPNs, and the record's `None` cannot say which one is meant (`public-main/docs/archetypes/README.md:382-384`). It matches what round 1 gave. It does not reopen a decision.
+
+### 2. Vendor and tool neutrality
+The delta does not change which families are used. The Comware row now cites the sections it follows (`:138`). The Junos row says that the read reports what is configured (`:134`).
+
+### 3. Placement ladder walked
+Not changed by the delta. Carried from ad940c3.
+
+### 4–6. Home and overlap
+Not changed. Carried from ad940c3.
+
+### 7. One consumer, and why now
+Not changed. The substitute is still the neutrality evidence across the reviewed-family lists, at the bar for removing an ambiguity. The delta adds no member, so the corpus impact is as before. *Verification* now names the plugin driver shape (`:456-458`). The obligation remains a condition on the `feat:` PR (C1).
+
+### 8. Every write verifiable
+- **P4.** The fallback applies the no-acknowledgement error to "a read or write that needs the key" (`:29-30`). This agrees with the P4 text: the read raises, and so does a write of a non-empty list (`:317-318`). An empty-list write does not need the key. No finding.
+- **P1.** The Junos row now says the write is sent as asked, and the read reports the configured instance, not that the device uses it there (`:134`, `:446`). Together they give the acknowledgement and the configured state, never a promise about the resulting state. No finding.
+
+### 9. Precise types
+The delta changes no type. Carried from ad940c3.
+
+### 10. Proportionality
+Proportionate. The delta changes no typing and adds no runtime code.
+
+### 11. Method grain
+The delta adds or changes no member. Carried from ad940c3.
+
+### 12. Unambiguous members
+- **P2, Identity.** The key is still *host* and *vrf* (`:161-164`). A duplicate is a caller error on every family. A second instance of one host is refused per value only on a family whose key is the host alone, which is the "Matched by key" class. No finding.
+- **P1, Values carry their meaning.** On Comware, the server's own `vpn-instance` wins over the scheme's. The row now cites where that is stated (`:138`). The contract text holds either way, so the verdict does not depend on this, and it was not checked again here. No finding.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 (was C11) | deferred | `pr-head/docs/proposals/2026-12-27-servers-channels-bindings.md:456-458`, `:442-452`, `:488` |
+
+### Conditions
+- **C1 [was C1] (all items), deferred to the `feat:` PR.** Before the `feat:` PR merges, every reference driver of `AaaClient`, `NtpConfig`, `LinkAggregation`, `SyslogConfig` and `FirstHopSecurity` implements its family's row, and refuses per value where the row says so. Each driver:
+  - keeps the plugin driver shape;
+  - checks the immediate response;
+  - raises on a rejection;
+  - requires a published positive acknowledgement;
+  - reads no state back after a write.
+
+  Where a cell is not yet checked, the driver does what the "Device checks" table says until the check is done. *Verification* (`:456-458`) now states all of this. The condition binds as written here.
+
+### Notes
+- **N1 (P2).** The pull request that corrects `SyslogServer`'s "refused per value" is named only as "the pull request that applies the rule to every list" (`:167-168`). A number or title, once one exists, would let the `feat:` PR's reviewer check that the two land in step.

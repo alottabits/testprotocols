@@ -190,8 +190,10 @@ def test_p1_uplink_translation_signatures() -> None:
     assert sig == {
         "get_uplink_translation": "(self) -> 'list[UplinkTranslation]'",
         "set_uplink_translation": "(self, uplink: 'str', enabled: 'bool') -> 'None'",
-        "set_outbound_rules": "(self, rules: 'list[OutboundNatRule]') -> 'None'",
-        "get_outbound_rules": "(self) -> 'list[OutboundNatRule]'",
+        "set_outbound_rules": (
+            "(self, rules: 'list[OutboundNatRule]', *, vrf: 'str | None' = None) -> 'None'"
+        ),
+        "get_outbound_rules": ("(self, *, vrf: 'str | None' = None) -> 'list[OutboundNatRule]'"),
     }
 
 
@@ -438,10 +440,12 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
     ]
     # reversible writes P2 made the record keyword-only, one entry per next hop; the
     # static-route base fields (proposal 2026-12-17) follow ``distance``
-    assert [(n, d) for n, _, d in _fields(StaticRoute)][3:7] == [
+    assert [(n, d) for n, _, d in _fields(StaticRoute)][3:9] == [
         ("vrf", None),
         ("name", None),
         ("probe", None),
+        ("probe_owner", None),
+        ("probe_id", None),
         ("distance", None),
     ]
     assert StaticRoute(
@@ -461,7 +465,7 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
         "this member does not create it",
         "A family that cannot write a route into an instance refuses a non-``None`` ``vrf``",
         "reports instance 0 as ``None``",
-        "the name of a ``ReachabilityProbe`` probe the route follows",
+        "of the ``ProbeConfig`` the route follows",
         "withdrawn while that probe's verdict is ``ProbeVerdict.UNREACHABLE``",
         "read through ``RoutingRead``",
         "the field does not create it",
@@ -517,8 +521,9 @@ def test_static_route_is_identified_within_its_instance() -> None:
     assert sig.return_annotation == "None"
     add = _doc(StaticRoutes.add_static_route)
     for phrase in (
-        "where the entry of ``route``'s key ``(vrf, destination_cidr, gateway, interface)`` is"
-        " held (``StaticRoute``, *Identity*; ``route.vrf`` ``None`` = the main table).",
+        "where the entry of ``route``'s key ``(vrf, destination_cidr, gateway, interface,"
+        " gateway_learned, gateway_vrf)`` is held (``StaticRoute``, *Identity*; ``route.vrf``"
+        " ``None`` = the instance the driver works in by default).",
         "An entry of another key, in this instance or another, is not touched.",
         "the same destination and next hop in two instances is two entries.",
     ):
@@ -534,8 +539,8 @@ def test_static_route_is_identified_within_its_instance() -> None:
     remove = _doc(StaticRoutes.remove_static_route)
     for phrase in (
         "the entry whose ``name`` is *name* in *vrf*",
-        "``vrf=None`` is the main table",
-        "the family's own name or number for it is refused per value (``NotSupportedError``)",
+        "``vrf=None`` is the instance the driver works in by default",
+        "it has no other name here",
         "A ``vrf`` the device does not hold raises ``KeyError``",
         "Raises ``KeyError`` where no entry answers.",
         "Entries in other instances are not touched.",
@@ -548,7 +553,10 @@ def test_static_route_is_identified_within_its_instance() -> None:
     )
     assert "``(vrf, name)``" not in listing
     record = _doc(StaticRoute)
-    assert "An entry is identified by ``(vrf, destination_cidr, gateway, interface)``" in record
+    assert (
+        "An entry is identified by ``(vrf, destination_cidr, gateway, interface, gateway_learned,"
+        " gateway_vrf)``" in record
+    )
     assert "``(vrf, name)`` identifies the route" not in record
 
 
@@ -558,32 +566,16 @@ def test_vrf_main_table_is_none_only() -> None:
     from testprotocols.models.wan_edge import RouteEntry
     from testprotocols.network_probe import NetworkProbe
 
-    # Maintainer decision 2026-12-05: the main routing table has no name in this contract.
-    named = "``None`` means no instance is named — the device's main table"
-    no_name = "The main table has no name in this contract"
-    read = "a read reports the main table as ``None``, never by a name"
-    writes = {
-        "StaticRoute": (_doc(StaticRoute), "before any write"),
-        "ProbeConfig": (_doc(ProbeConfig), "before any write"),
-        "icmp_can_reach": (_doc(NetworkProbe.icmp_can_reach), "before any request"),
-    }
-    for name, (doc, before) in writes.items():
-        refusal = (
-            "a driver refuses the family's own name or number for it per value"
-            f" (``NotSupportedError``) {before}, the message pointing to ``None``"
-        )
-        for phrase in (named, no_name, refusal):
-            assert phrase in doc, (name, phrase)
-    reads = {
-        "StaticRoute": _doc(StaticRoute),
-        "ProbeConfig": _doc(ProbeConfig),
-        "RouteEntry": _doc(RouteEntry),
-    }
-    for name, doc in reads.items():
-        assert read in doc, name
-    assert named in reads["RouteEntry"] and no_name in reads["RouteEntry"]
-    for name, doc in [*((n, d) for n, (d, _) in writes.items()), *reads.items()]:
-        assert "default table" not in doc and "global table" not in doc, name
+    # Maintainer decision 2026-12-27: ``None`` is the driver's default instance (every-rule-shown,
+    # P1); the refusal of its own name stands in the README, "One meaning of ``vrf``".
+    named = (
+        "``None`` is the instance the driver works in by default, which its docstring names; it"
+        " has no other name here"
+    )
+    for owner in (StaticRoute, ProbeConfig, RouteEntry, NetworkProbe.icmp_can_reach):
+        doc = _doc(owner)
+        assert named in doc, owner
+        assert "default table" not in doc and "global table" not in doc, owner
 
 
 def test_instance_or_probe_the_device_does_not_hold_is_key_error() -> None:
@@ -671,7 +663,7 @@ def test_p8_group_status() -> None:
         "get_group_status",
     }
     sig = inspect.signature(GatewayRedundancy.get_group_status)
-    assert list(sig.parameters) == ["self", "group_id", "interface"]  # addendum P7: full key
+    assert list(sig.parameters) == ["self", "group_id", "interface", "kind", "family"]
     assert sig.return_annotation == "RedundancyGroupStatus"
     doc = _doc(GatewayRedundancy.get_group_status)
     for phrase in (
@@ -889,7 +881,7 @@ def test_p12_reachability_probe() -> None:
     assert exported_config is ProbeConfig and exported_state is ProbeState
     assert testprotocols.ReachabilityProbe is P and "ReachabilityProbe" in testprotocols.__all__
     assert _frozen(ProbeConfig) and _fields(ProbeConfig) == [
-        ("name", "str", M),
+        ("name", "str | None", M),
         ("target", "str", M),
         ("source", "str | None", None),
         ("interval_s", "int | None", 60),
@@ -897,6 +889,10 @@ def test_p12_reachability_probe() -> None:
         ("vrf", "str | None", None),
         ("enabled", "bool", True),
         ("schedule", "ProbeSchedule", ProbeSchedule()),
+        ("owner", "str | None", None),
+        ("probe_id", "str | None", None),
+        ("source_interface", "str | None", None),
+        ("echo_count", "int | EchoCount | None", None),
     ]
     assert _frozen(ProbeState) and _fields(ProbeState) == [
         ("verdict", "ProbeVerdict | None", M),
@@ -928,11 +924,11 @@ def test_p12_reachability_probe() -> None:
         "in address form only",
         "derives it from its route to *target*",
         "reads back as the value the device holds",
-        "keeps the name in the probe's free label, and the driver allocates the number",
+        "keeps the name in the probe's label, and the device or the driver gives the number",
         "is refused per value",
     ):
         assert phrase in write, phrase
-    assert "ICMP-echo probes only" in _doc(P.list_probes)
+    assert "every ICMP-echo probe the device holds" in _doc(P.list_probes)
     state = _doc(P.get_probe_state) + " " + _doc(ProbeState)
     for phrase in (
         "the plane's own current verdict",

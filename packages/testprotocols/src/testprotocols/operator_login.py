@@ -92,7 +92,9 @@ class OperatorLogin(Protocol):
     registered server, the read reports the server's name, and an ``AaaProtocol`` is refused per
     value, the message asking for server names. A family that stores both forms takes both. This
     holds for each order by itself: the login order, command authorization and accounting of one
-    family can differ in form.
+    family can differ in form. An order that holds a server without a name
+    (``AaaServerConfig.name`` ``None``), or one whose name another held server also carries, cannot
+    be stated by names: its read raises the no-acknowledgement error, naming the *server_id*.
     """
 
     def get_login_order(self) -> list[LoginSource] | None:

@@ -51,8 +51,16 @@ class NatRules(Protocol):
     no field for is named in the entry's ``unreported_matches``.
     """
 
-    def set_one_to_one_rules(self, rules: list[OneToOneNatRule]) -> None:
+    def set_one_to_one_rules(self, rules: list[OneToOneNatRule], *, vrf: str | None = None) -> None:
         """Replace the 1:1 NAT mapping list with *rules*.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         The write replaces and removes what its read reports, a reported entry the list leaves out
         whole. Where the read raises over an entry, a non-empty list raises the same
@@ -94,20 +102,34 @@ class NatRules(Protocol):
         """
         ...
 
-    def get_one_to_one_rules(self) -> list[OneToOneNatRule]:
+    def get_one_to_one_rules(self, *, vrf: str | None = None) -> list[OneToOneNatRule]:
         """Return the 1:1 NAT mappings.
 
-        Every rule is reported but those named below; a match condition the record has no field for
-        is named in the rule's ``unreported_matches`` (``OneToOneNatRule``).
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a rule of a network segment other than the one the driver's
-        inventory names is left out of this read, for now; the driver's docstring says so.
+        Every rule is reported; a match condition the record has no field for is named in the rule's
+        ``unreported_matches`` (``OneToOneNatRule``).
         """
         ...
 
-    def set_one_to_many_rules(self, rules: list[OneToManyNatRule]) -> None:
+    def set_one_to_many_rules(
+        self, rules: list[OneToManyNatRule], *, vrf: str | None = None
+    ) -> None:
         """Replace the 1:Many (PAT) mapping list with *rules*.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         The write replaces and removes what its read reports, a reported entry the list leaves out
         whole. Where the read raises over an entry, a non-empty list raises the same
@@ -147,20 +169,34 @@ class NatRules(Protocol):
         """
         ...
 
-    def get_one_to_many_rules(self) -> list[OneToManyNatRule]:
+    def get_one_to_many_rules(self, *, vrf: str | None = None) -> list[OneToManyNatRule]:
         """Return the 1:Many (PAT) mappings.
 
-        Every rule is reported but those named below; a match condition the record has no field for
-        is named in the rule's ``unreported_matches`` (``OneToManyNatRule``).
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a rule of a network segment other than the one the driver's
-        inventory names is left out of this read, for now; the driver's docstring says so.
+        Every rule is reported; a match condition the record has no field for is named in the rule's
+        ``unreported_matches`` (``OneToManyNatRule``).
         """
         ...
 
-    def set_port_forwarding_rules(self, rules: list[PortForwardRule]) -> None:
+    def set_port_forwarding_rules(
+        self, rules: list[PortForwardRule], *, vrf: str | None = None
+    ) -> None:
         """Replace the port-forwarding rule list with *rules*.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         The write replaces and removes what its read reports, a reported entry the list leaves out
         whole. Where the read raises over an entry, a non-empty list raises the same
@@ -179,6 +215,10 @@ class NatRules(Protocol):
         family's device keys the entry by that name (it refuses a second entry of one name), a
         request holding two entries of one name is refused per value (``NotSupportedError``, naming
         the name), nothing sent.
+
+        A new rule with *lan_ip* ``None`` is written for every destination address. A condition
+        without a field, such as a group of interfaces, is kept on a held rule; once removed, such a
+        rule cannot be written back.
 
         Where the device holds two entries of one key, the read reports both. A write whose list
         leaves that key out is sent and removes both, the empty list included. A write whose list
@@ -199,25 +239,35 @@ class NatRules(Protocol):
         """
         ...
 
-    def get_port_forwarding_rules(self) -> list[PortForwardRule]:
+    def get_port_forwarding_rules(self, *, vrf: str | None = None) -> list[PortForwardRule]:
         """Return the port-forwarding rules.
 
-        Every rule is reported but those named below; a match condition the record has no field for
-        is named in the rule's ``unreported_matches`` (``PortForwardRule``).
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
-        On a family that ``GAPS.md`` (2026-12-26, "rules without the driver's mark that no function
-        reports") counts for this member, a rule that sends traffic to the device itself, naming no
-        inside host, without the driver's mark is reported by no function, for now; the driver's
-        docstring says so and names the mark.
+        Every rule is reported; a match condition the record has no field for is named in the rule's
+        ``unreported_matches`` (``PortForwardRule``).
 
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a rule of a network segment other than the one the driver's
-        inventory names is left out of this read, for now; the driver's docstring says so.
+        A rule that sends traffic to the device itself is reported with *lan_ip* ``None``, whoever
+        wrote it.
         """
         ...
 
-    def set_outbound_rules(self, rules: list[OutboundNatRule]) -> None:
+    def set_outbound_rules(self, rules: list[OutboundNatRule], *, vrf: str | None = None) -> None:
         """Replace the outbound source-NAT rule list with *rules*.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         Inside hosts that leave through an uplink share one address, their ports rewritten. A rule
         is identified by ``(uplink, source_cidrs, destination_cidrs, unreported_matches)``, the
@@ -287,8 +337,16 @@ class NatRules(Protocol):
         """
         ...
 
-    def get_outbound_rules(self) -> list[OutboundNatRule]:
+    def get_outbound_rules(self, *, vrf: str | None = None) -> list[OutboundNatRule]:
         """Return the outbound source-NAT rules, in evaluation order.
+
+        *vrf* names the instance whose rules this call reads or replaces
+        (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The rules of other instances are
+        not returned, and a write, the empty list included, leaves them as held. A rule the device
+        holds once for several instances is returned for each of them, and a write through one
+        changes it for all, which the driver's docstring states ("Shared-object scope"). For a list
+        the device holds once for all instances, ``None`` is that list; any other value is refused
+        per value, saying so.
 
         For a device whose outbound source translation is a table of rules. The list is every
         outbound source-NAT rule the device holds, whoever made it, in evaluation order; the first

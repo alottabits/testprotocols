@@ -407,8 +407,10 @@ The review answers these questions, in this order, for every item:
     key"). A key that is unique on some families only, a label used as a
     key, or a selector resolved by picking, is a condition.
     **Omission.** A write that takes a complete list or record never gives
-    a missing entry a meaning of its own: not "leave as is", not "turn
-    off". An entry the paired read reports and the member cannot remove is
+    a missing entry a meaning of its own: not "leave as is", not "turn off". A
+    field whose docstring says that `None` makes no statement is no missing
+    entry (`docs/archetypes/README.md`, "`None` in a request"). An entry the
+    paired read reports and the member cannot remove is
     listed in every request, and a request that omits it is refused per
     value. The subnet list of `SiteToSiteVpnConfig` states advertisement,
     not existence: each local subnet the read reports is listed, with

@@ -123,13 +123,13 @@ class RouteEntry:
     """A single routing-table entry: destination, gateway, interface, metric, origin, VRF.
 
     ``origin`` is default-backed so the WAN-edge ``Router.get_routing_table`` and
-    ``Bgp.get_learned_routes`` producers stay source-compatible; the switch
-    ``RoutingRead`` populates it. ``vrf`` names the routing instance the entry belongs
-    to; ``None`` means no instance is named — the device's main table. The main table
-    has no name in this contract: a read reports the main table as ``None``, never by a
-    name. ``RoutingRead.get_routing_table`` returns every table's entries, each tagged,
-    where the device keeps several; ``Bgp.get_learned_routes`` returns the entries of
-    the instance the caller names. See SPLITS.md and GAPS.md (``Vrf``).
+    ``Bgp.get_learned_routes`` producers stay source-compatible; the switch ``RoutingRead``
+    populates it. ``vrf`` names the routing instance the entry belongs to; ``None`` is the instance
+    the driver works in by default, which its docstring names; it has no other name here
+    (``docs/archetypes/README.md``, "One meaning of ``vrf``"). ``RoutingRead.get_routing_table``
+    returns every table's entries, each tagged, where the device keeps several;
+    ``Bgp.get_learned_routes`` returns the entries of the instance the caller names. See SPLITS.md
+    and GAPS.md (``Vrf``).
 
     Deprecated: ``""`` as "not reported" in *gateway* and *interface*, and ``0`` as "no
     numeric metric" in *metric*; the fields narrow to ``str | None`` and ``int | None``,

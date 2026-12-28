@@ -34,12 +34,12 @@ class Bgp(Protocol):
     """Abstract contract for a WAN edge's BGP configuration and state.
 
     A device can hold a BGP process for each routing instance. This contract names one by *vrf*, in
-    the vocabulary of ``RouteEntry.vrf``; ``None`` is the main table. The family's own name or
-    number for the main table is refused per value (``NotSupportedError``), the message pointing to
-    ``None``. The empty string is malformed (``ValueError``). An instance the device does not hold
-    raises ``KeyError``, from the driver's own read before any write; no member creates one. A
-    family that runs no BGP process per instance refuses every non-``None`` *vrf* per value, and so
-    does a driver that does not reach one yet, which its docstring states.
+    the vocabulary of ``RouteEntry.vrf``; ``None`` is the instance the driver works in by default,
+    which its docstring names; it has no other name here (``docs/archetypes/README.md``, "One
+    meaning of ``vrf``"). The empty string is malformed (``ValueError``). An instance the device
+    does not hold raises ``KeyError``, from the driver's own read before any write; no member
+    creates one. A family that runs no BGP process per instance refuses every non-``None`` *vrf* per
+    value, and so does a driver that does not reach one yet, which its docstring states.
 
     Where the device holds two processes of one instance, ``list_bgp_processes`` lists both, and
     every read of that instance raises the no-acknowledgement error naming both by ``device_id``.
@@ -81,7 +81,9 @@ class Bgp(Protocol):
         values (``docs/archetypes/README.md``, "Read and write reach").
 
         Reading the configuration back (``get_bgp_config``) reports the neighbours and the
-        advertised networks in no particular order.
+        advertised networks in no particular order. A network left out of ``advertised_networks`` is
+        taken out of the policy that holds it, also one another hand wrote; the driver's docstring
+        states what else uses that policy (``docs/archetypes/README.md``, "Shared-object scope").
 
         The removal takes the object whole, settings no read reports included. It is refused only
         where the family cannot remove the object, where the result would not read back, or, for the
@@ -141,9 +143,13 @@ class Bgp(Protocol):
           none reads ``True`` and refuses ``False`` per value. A stop of the whole process is read
           on the main table's record, not on the section's. ``enabled=False`` written there stops
           every section with it.
-        - Where the device holds the instance on each neighbour, the section is the neighbours of
-          that instance: it is held while there is one, and ``None`` removes them. A configuration
-          with no neighbour would read back ``None``, so it is refused per value. A field the
+        - Where the device holds the instance on each neighbour, and on each redistribution where
+          that names one, the section is the neighbours and redistributions of that instance: it is
+          held while there is one of either, and ``None`` removes both. An instance with a
+          redistribution only is listed, and reads without neighbours; each redistribution is in
+          ``BgpConfig.advertisement_rules`` of its own instance's record alone. A configuration with
+          no neighbour is written while a redistribution of the instance is held, which stays;
+          while none is, it would read back ``None``, so it is refused per value. A field the
           section has no setting for reads empty, and a value for it is refused per value.
         - Where such a family's write replaces the whole neighbour list and cannot name an instance,
           a write whose list would have to hold a neighbour of a section is refused per value,
@@ -192,9 +198,10 @@ class Bgp(Protocol):
         ``set_bgp_config(None)`` for that *vrf* removes it or fails naming it, never returning as if
         none were held.
 
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, an advertised network the device holds as a filter that covers more
-        than that network is left out of this read, for now; the driver's docstring says so.
+        What decides the advertised networks beside single networks, such as a filter that covers
+        more than one or a redistribution, is reported in ``BgpConfig.advertisement_rules``. A rule
+        of this kind does not make the read raise; only text the driver cannot take apart into
+        statements does.
         """
         ...
 
@@ -256,9 +263,11 @@ class Bgp(Protocol):
         none is configured.
 
         The ID as configured, never one the device chose. *vrf* is in the vocabulary the class
-        docstring states; ``None`` is the main table, whose setting is the device-wide one. It is
-        refused per value where the family holds one such setting for the whole device, or where no
-        cited page shows one per instance.
+        docstring states; ``None`` is the instance the driver works in by default, which its
+        docstring names; it has no other name here (``docs/archetypes/README.md``, "One meaning of
+        ``vrf``"). For ``None`` the setting is the device-wide one, where the family has one. A name
+        is refused per value where the family holds one such setting for the whole device, or where
+        no cited page shows one per instance.
 
         A protocol that holds no router ID of its own can fall back to this one. Its own members
         then read none (``get_configured_bgp_router_id`` ``None``, ``OspfConfig.router_id`` ``""``
@@ -298,6 +307,9 @@ class Bgp(Protocol):
         *vrf* selects the process, as for ``get_bgp_config``. Every neighbour configured in it is
         listed, whatever its own state or the process's; neighbours of other instances are never in
         the list. An empty list means that no neighbour is configured in that instance.
+
+        A neighbour accepted from a range (``BgpConfig.neighbor_ranges``) is not a configured one
+        and is not listed.
 
         Operational read — products without a published BGP state read
         raise unsupported-capability rather than approximating.

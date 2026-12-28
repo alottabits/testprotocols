@@ -5,7 +5,7 @@
 | Date | 2026-12-27 |
 | Use case | `every-rule-shown` — maintainer-originated: a test that reads a rule list sees every rule that acts on its traffic, whoever wrote it, before 0.14.0 |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -260,9 +260,10 @@ Docstring of `RuleInterface`:
 > *kind*. On some families an interface and an interface list can have the same name, so the name alone does not say
 > which one the rule means.
 
-A field that holds several is sorted by name and then by kind. `AccessLists.get_rule_table` gives the same record in
+A field that holds several is sorted by name and then by the kind's value. `AccessLists.get_rule_table` gives the same record in
 `TableRule.ingress` and `egress`: `2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-27, first review of PR
-#145)". There is one definition, in `testprotocols.models.switch`; whichever `feat:` PR merges first adds it.
+#145)". There is one definition, in `testprotocols.models.switch`, on `main` since PR #145; its docstring
+also says how a driver decides the kind of a rule that gives a name only.
 
 Docstring of `PolicyRoute`:
 > *match* is what the entry matches; ``None`` where it has conditions and no ``FlowMatch`` field states any.
@@ -274,7 +275,7 @@ Docstring of `PolicyRoute`:
 > words for the action, as one element.
 >
 > *traffic* says whose traffic the entry acts on. *interfaces* are those the traffic arrives on, sorted by name and then
-> by kind; ``()`` means every interface. With ``OWN`` it is always ``()``, and says nothing.
+> by the kind's value; ``()`` means every interface. With ``OWN`` it is always ``()``, and says nothing.
 
 In `get_vpn_exclusions` "is reported by no function, for now" becomes "is reported by ``get_policy_routes``".
 
@@ -354,7 +355,7 @@ Docstring of `PolicyTableRule`:
 > *lists* names every list whose read returns the rule, one or several; ``()`` means that none does. *rule* is equal to
 > the one that read returns; where *lists* is empty it is an ``L7Rule`` if the rule matches an application, else an
 > ``L3Rule``. *ingress* and *egress* hold the interfaces, interface lists or zones the rule names on each side, each
-> with its kind (``RuleInterface``, as in ``TableRule``), sorted by name and then by kind; ``()`` means that it names
+> with its kind (``RuleInterface``, as in ``TableRule``), sorted by name and then by the kind's value; ``()`` means that it names
 > none: every one. *enabled* is the rule's own state; where *rule* has that field, the two agree. *unreported_matches*
 > names the conditions that neither *rule* nor another field here states, for a record without such a field
 > (``UrlPattern``); it is ``()`` where *rule* names them itself.
@@ -644,6 +645,66 @@ response, raise on a rejection, require a published positive acknowledgement, an
 | N4 (P9) | Said under the line, which has to name a rung | P9 *Mechanism* |
 | N5 (P3) | `BOTH` is dropped: no reviewed family shows it | P3 |
 | N6 (P3) | *target* is `tuple[str, ...]`, `()` where the action names none | P3 |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-28, after the last review, which approved every item without a condition.
+Each row names what binds the `feat:` PR. The document was merged on that day without this section; the `feat:` PR adds it.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P2 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P3 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P4 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P5 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P6 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P7 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P8 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+| P9 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge (Verification) |
+
+Its notes N1 and N2 are folded in (P3, P4). N3: the sentence of P9 on `EchoCount.UNSTATED` says what the proposal on
+probes and routes says: a probe that holds no number of its own.
+
+## Design delta (2026-12-27)
+
+What building the contract and the reference drivers changed or added to the items above. Where a line differs from an
+item, the line is the later reading.
+
+- **`ValueError` cases.** No record of the package checks itself (`docs/architecture/precise-types-design.md`, C1).
+  Each `ValueError` is a rule in a docstring, and the driver raises it before anything is sent.
+- **P1, `L3Firewall.get_outbound_rules`, `set_outbound_rules`, `L7Firewall.get_rules`, `set_rules`.** The design text
+  on a URL rule stands in the docstrings: in an instance `ContentFiltering` does not reach, a marked rule is a
+  firewall rule too and is reported with its URL in `unreported_matches`; the writes leave the marked rules alone in
+  the instance `ContentFiltering` reaches.
+- **P1, `Bgp.get_device_router_id`.** "The setting of the main table is the device-wide one" is now "For ``None`` the
+  setting is the device-wide one, where the family has one", and the sentence after it names what is refused: a name.
+- **P3, `SiteToSiteVpn.get_policy_routes`.** Added: the entries of every routing instance are returned; an instance
+  the entry itself names is a condition and stands in `PolicyRoute.unreported_matches`; an entry bound to an interface
+  acts in that interface's instance.
+- **P4, `L3Firewall.get_outbound_rules`.** Added to the sentence on a rule between two zones: where the family refuses
+  `get_rule_table`, no function reports it.
+- **P3, P4, P7, where the records stand.** `PolicyRoute`, `PolicyTableRule`, `InterfaceGroup` and their enums are in
+  `testprotocols.models.firewall`; they use `RuleInterface` of `testprotocols.models.switch`.
+- **P6, `ShapingRule.limit_group`.** It stands before `unreported_matches`, which stays the last field. Both are
+  keyword-only.
+- **P2, P6, docstrings of the writes.** `NatRules.set_port_forwarding_rules` and `TrafficShaping.set_shaping_rules`
+  carry the sentences on writes that the items give as design text.
+- **P3, P4, the reads that point to the new ones.** `SiteToSiteVpn.get_vpn_exclusions` points to `get_policy_routes`,
+  and `L3Firewall.get_outbound_rules` and `L7Firewall.get_rules` to `get_rule_table`. Each keeps the `GAPS.md`
+  condition for the families that refuse the new member.
+- **P6, `ShapingRule.limit_group`, the priority.** The rules of a group state the same limit and the same scope. "And
+  priority" goes, from the rule and from the `ValueError`: on a family whose rules take their priority from another
+  object than the shared limit, two rules of one group can hold different priorities, and the read had to raise. Where
+  one object holds both, different priorities in one group are refused per value.
+  *Accepted by the maintainer on 2026-12-28.*
+- **P3, `SiteToSiteVpn.get_policy_routes`, who refuses it.** "Where it can hold no such entry" now ends with "beside
+  those `get_vpn_exclusions` and `SdwanPolicyManager.get_uplink_selection` return". The 3 families that refuse it hold
+  such entries, and each has a member of its own.
+- **P7, `FirewallZones.list_interface_groups`, the count.** 3 of the 13 drivers implement it, not 2, and 10 refuse it:
+  one more router family has a kind of group beside its zones that a policy can name. So 2 of the 8 router families.
+- **P7, `FirewallZones.list_interface_groups`, who refuses it.** "A family whose only such groups are its zones" is
+  now "a family that holds no such group beside its zones", so that a family without any named group is covered too.
 
 ## Review response (testprotocols review team, 2026-12-27)
 
@@ -968,3 +1029,104 @@ No finding.
 - **N4 (P9):** Its Mechanism, `extend`, is a rung of the placement ladder for protocols. A rule of the driver-facing document has no rung. "No contract change; a driver-facing rule" would describe it better.
 - **N5 (P3):** No family in the evidence produces `PolicyRouteTraffic.BOTH`. Name the form that gives it (RouterOS or FortiOS once the device check runs), or say that it is kept for an entry documented to act on both.
 - **N6 (P3):** *target* joins several actions with `", "`. A device word that holds a comma makes that ambiguous. A `tuple[str, ...]` would avoid the separator.
+
+<!-- reviewer: reviewing-change-proposals sha: 16cd80d6d27b77b0cee19f445b02c7830db16b96 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve-with-conditions review on 25e1e9d; not a round. The delta (one file, 25e1e9d to 16cd80d) answers C1 with the first way the review offered. It also takes N1 to N6 in the forms that review suggested: *target* becomes a tuple, `BOTH` is dropped, and the P9 and P2 sentences are added. It adds no member, signature or placement beyond that, and this review raises no new condition.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | The delta adds only the "Stated deviations" sentence for the Catalyst SD-WAN configuration error (N1 of 25e1e9d). Notes only |
+| P2 | accept | yes | Docstring wording only: `None` after the narrowing; the device's interface name can differ from the uplink name (N2 of 25e1e9d) |
+| P3 | accept | yes | C1 of 25e1e9d met: `RuleInterface` and `RuleInterfaceKind` are defined, and match the record on `main`. *target* is `tuple[str, ...]`; `BOTH` is dropped. Notes only |
+| P4 | accept | yes | C1 of 25e1e9d met: `ingress` and `egress` use the record defined in P3, which is the one `TableRule` has on `main`. Notes only |
+| P5 | accept | yes | Not touched by the delta; carried from 25e1e9d |
+| P6 | accept | yes | Not touched by the delta; carried from 25e1e9d |
+| P7 | accept | yes | Not touched by the delta; carried from 25e1e9d |
+| P8 | accept | yes | Not touched by the delta; carried from 25e1e9d |
+| P9 | accept | yes | The delta adds a "none held" value for no-statement fields (N3 of 25e1e9d) and the Mechanism wording (N4). Notes only |
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `docs/proposals/2026-12-27-every-rule-shown.md:207-215`: the record (`name: str`, `kind: RuleInterfaceKind`) and the enum (`INTERFACE`, `INTERFACE_LIST`, `ZONE`, `UNSTATED`). `:251-261`: their docstrings. `:263`: the sort order. `:31-32`: "comes with its `feat:` PR #145" removed. `:263-265`: names the delta that gives `TableRule` the record. That delta is on `main` (`public-main/docs/proposals/2026-12-25-filter-and-nat-rules.md:1255-1259`), and so is the record itself (`public-main/packages/testprotocols/src/testprotocols/models/switch.py:519-565`) |
+
+### 0. Neutrality
+
+The delta adds no organisation, site, host, person or ticket identifier, and no vendor name outside Neutrality evidence. The PR still adds one file under `docs/proposals/`. **Passes.**
+
+### 1. Recorded decisions
+
+- **P3, P4**: `RuleInterface` is now the record that accepted `2026-12-25-filter-and-nat-rules.md` defines in its Design delta of 2026-12-27. `main` implements it. Reusing it reopens nothing.
+- **P9**: the added sentence (`:551-552`) answers "Undo" by keeping a way back for no-statement fields. It replaces no rule.
+
+### 2. Vendor and tool neutrality
+
+- **P3**: the removal of `BOTH` is argued from the evidence (`:307-308`): no reviewed family documents an entry that acts on both. The device checks for FortiOS and RouterOS can add the member later.
+- No other change to the family evidence.
+
+### 3. Placement ladder walked
+
+- The delta changes no rung.
+- **P9**: the Mechanism line now says "No contract change: a driver-facing rule" (`:567`) under the `extend` label that the line format needs. This meets the point of N4.
+
+### 4. Correct home
+
+Unchanged. Both new records are contract models; no logic enters `testprotocols`.
+
+### 5. Overlap with capability protocols
+
+`RuleInterface` is one shared definition in `testprotocols.models.switch`, not a sibling (`:265`). No overlap.
+
+### 6. Overlap with operations
+
+No `testoperations` operation reads `PolicyRoute`, `PolicyTableRule` or `TableRule.ingress`. No finding.
+
+### 7. One consumer, and why now
+
+Substitute unchanged from 25e1e9d. Corpus impact is unchanged: retyping *target* and dropping `BOTH` change no count. P3 is still optional, and P4 still has 3 implementers and 2 refusals.
+
+### 8. Every write verifiable
+
+The delta adds no write. P2's write is unchanged in substance. P9's added sentence keeps `set(get())` round-tripping, and it now gives a no-statement field its "none held" value. No finding.
+
+### 9. Precise types
+
+- **`RuleInterfaceKind`**: a closed set the contract defines, with a cannot-tell member. **Precise.**
+- **`RuleInterface`**: a frozen dataclass with `str` for the device's open name. **Precise.**
+- **`PolicyRoute.target: tuple[str, ...]`**: open device words, one element per target. The `", "` grammar is gone. **Precise.**
+
+### 10. Proportionality
+
+- `RuleInterfaceKind` is closed with no `OTHER`, and `UNSTATED` is the cannot-tell member: **yes**.
+- Dropping `BOTH` removes a member that no family produced: **yes**.
+- The tuple for *target* removes a small grammar from a `str` (C3 territory): **yes**.
+- No runtime code is added to `testprotocols`.
+
+### 11. Method grain
+
+The delta adds or changes no member with a write. No finding.
+
+### 12. Unambiguous members
+
+- **(a) Nothing values**:
+  - `PolicyRoute.target == ()`: the action names nothing (`:271`). One meaning.
+  - With `UNKNOWN`, *target* has one element, the device's words (`:273-274`).
+  - `interfaces == ()`: every interface with `RECEIVED` or `UNSTATED`. With `OWN` it says nothing, and *traffic* tells the two apart. One meaning.
+- **(b) Driver-filled enums**: `RuleInterfaceKind.UNSTATED` and `PolicyRouteTraffic.UNSTATED` are cannot-tell members, each stated. **Met.**
+- **(d) Keys**: `RuleInterface` pairs the name with the kind because one name can stand for two objects on some families (`:259-261`). This is the full key. **Met.**
+- **(e) One meaning**: with `BOTH` gone, *traffic* has no member that no family produces. No reviewed family produces an entry on both, so no tag is asked for.
+
+No finding.
+
+### Conditions
+
+None.
+
+### Notes
+
+- **N1 (P3):** "whichever `feat:` PR merges first adds it" (`:265`) is out of date. The record is on `main` (`public-main/packages/testprotocols/src/testprotocols/models/switch.py:519-542`), so P3's `feat:` PR imports it. Also, the `RuleInterfaceKind` docstring quoted here (`:251-256`) leaves out the sentence on `main` that says how a driver decides the kind of a name-only rule (`switch.py:524-526`). There is one definition, so quote it whole or say that it is `main`'s.
+- **N2 (P3, P4):** The proposal says "sorted by name and then by kind" (`:263`, `:276-277`, `:357`). `TableRule` says "by the kind's value" (`switch.py:554`). Declaration order puts `ZONE` before `UNSTATED`, and value order puts it after. Write "the kind's value" in all three places, so that a P3 or P4 driver sorts the same way as `TableRule`.
+- **N3 (P9):** "'None held' is … `EchoCount.UNSTATED` for `echo_count`" (`:558`) is a request value whose name reads as a cannot-tell member. That design belongs to `2026-12-27-probes-and-routes-shown.md` and is judged in that proposal's review. Here, check that the sentence says what that proposal says.

@@ -45,7 +45,7 @@ def _rules_section() -> str:
 def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     section = _rules_section()
-    assert re.match(r"## Driver-facing rules Nineteen named rules", section)
+    assert re.match(r"## Driver-facing rules Twenty-two named rules", section)
     assert "Eighteen named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -169,6 +169,7 @@ def test_p1_questions_8_and_12() -> None:
 
 def test_p2_p3_layouts_unchanged() -> None:
     from testprotocols.models import InterfaceService, RoutedInterface, StaticRoute
+    from testprotocols.models.sdwan_appliance import GatewayVrf
     from testprotocols.routed_interfaces import RoutedInterfaces
     from testprotocols.static_routes import StaticRoutes
 
@@ -179,11 +180,15 @@ def test_p2_p3_layouts_unchanged() -> None:
         ("vrf", "str | None", None),
         ("name", "str | None", None),
         ("probe", "str | None", None),
+        ("probe_owner", "str | None", None),
+        ("probe_id", "str | None", None),
         ("distance", "int | None", None),
         ("tag", "int | None", None),
         ("enabled", "bool", True),
         ("discard", "bool", False),
         ("discard_notice", "DiscardNotice | None", None),
+        ("gateway_learned", "bool", False),
+        ("gateway_vrf", "str | GatewayVrf | None", GatewayVrf.SAME_AS_ROUTE),
     ]
     assert _fields(RoutedInterface) == [
         ("name", "str", M),
@@ -531,10 +536,11 @@ def test_p5_p14_fields() -> None:
     from testprotocols.models.sdwan_appliance import DhcpMode, VlanConfig
     from testprotocols.models.switch_routing import InterfaceDhcpConfig
 
-    assert _fields(VlanConfig)[-3:] == [
+    assert _fields(VlanConfig)[-4:] == [
         ("interface", "str | None", None),
         ("enabled", "bool", True),
         ("dhcp_enabled", "bool", True),
+        ("vrf", "str | None", None),  # LAN and routing records, P2
     ]
     assert _fields(InterfaceDhcpConfig)[-1] == ("enabled", "bool", True)
     for cls, names in (
@@ -664,14 +670,15 @@ def test_p6_p7_fields() -> None:
         "areas",
         "interfaces",
         "disabled_areas",
+        "unplaced_interfaces",
     ]
-    assert config[-1][1] == "list[str]"
+    assert config[-2][1] == "list[str]"
     # Rule (g), round 2 (N4): every new state field is keyword-only; the released fields stay
     # positional.
     new_fields = {
         BgpNeighbor: {"enabled", "ipv4_unicast"},
         OspfInterfaceSettings: {"enabled"},
-        OspfConfig: {"disabled_areas"},
+        OspfConfig: {"disabled_areas", "unplaced_interfaces"},
     }
     for cls, new in new_fields.items():
         for f in dataclasses.fields(cls):
@@ -706,16 +713,24 @@ def test_p6_sentences() -> None:
         "A configured BGP neighbor (minimal — timers/auth/multihop grow on evidence)."
     )
     assert (
-        "``enabled`` is the neighbour's own session switch as configured: ``False`` means the"
-        " device holds the neighbour with its session stopped by its own setting; ``True``"
-        " otherwise, also on a family whose neighbour has no such setting. ``ipv4_unicast`` is"
-        " whether the device holds the neighbour activated for the IPv4 unicast address family:"
-        " ``False`` means it holds it not activated, by its own statement or because the family"
-        " does not activate a neighbour that holds none; ``True`` otherwise. The two are"
-        " independent settings. Neither is the session's state (``Bgp.get_bgp_neighbors``), and"
-        " a stop or activation held on a peer group or on the process is not the neighbour's. A"
-        " family without a switch refuses its ``False`` per value. Neither is part of what"
-        " identifies the neighbour." in neighbour
+        "``enabled`` and ``ipv4_unicast`` are settings, and each states the one that applies to the"
+        " neighbour: its own where it holds one, else that of its peer group or template, else the"
+        " device's default." in neighbour
+    )
+    assert (
+        "``True`` means that it is held switched on, also where there is no route to exchange or"
+        " the session is down." in neighbour
+    )
+    assert "is not the neighbour's. A" not in neighbour
+    assert (
+        "a value that applies already writes nothing. Another value is written as the neighbour's"
+        " own setting, never on its group" in neighbour
+    )
+    assert (
+        '"Applies already" is judged against what the whole request leaves: a neighbour stated at'
+        " the old value, in a request that changes its group through a range"
+        " (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused."
+        in neighbour
     )
     assert (
         "Every neighbour the process holds is listed, whatever its own state"
@@ -783,9 +798,9 @@ def test_p8_field() -> None:
     from testprotocols.models.switch_routing import RedundancyGroup
 
     fields = _fields(RedundancyGroup)
-    assert [name for name, _, _ in fields][-1] == "enabled"
-    assert fields[-1][1] == "bool"
-    assert fields[-1][2] is True
+    assert fields[7][0] == "enabled"
+    assert fields[7][1] == "bool"
+    assert fields[7][2] is True
     assert [default for _, _, default in fields[:7]] == [M] * 7
     assert RedundancyGroup.__dataclass_fields__["enabled"].kw_only is True
     for name in ("secondary_virtual_ips", "priority", "preempt"):
@@ -805,9 +820,9 @@ def test_p8_sentences() -> None:
         " ``False`` per value. It is not part of the key." in record
     )
     assert record.index("*enabled* is the group's own switch") < record.index(
-        "The three fields after *interface*"
+        "*secondary_virtual_ips*, *priority*, *preempt* and *kind* are required"
     )
-    assert "The three fields after *interface* are required and keyword-only" in record
+    assert "*preempt* and *kind* are required and keyword-only" in record
     state = _doc(RedundancyState)
     assert (
         "``INIT``: the device reports this member neither active nor standby, starting or not"
@@ -850,9 +865,13 @@ def test_p9_fields() -> None:
         "vrf",
         "enabled",
         "schedule",
+        "owner",
+        "probe_id",
+        "source_interface",
+        "echo_count",
     ]
-    assert probe[-2][1] == "bool"
-    assert probe[-2][2] is True
+    assert probe[6][1] == "bool"
+    assert probe[6][2] is True
     assert _frozen(ProbeConfig)
     export = _fields(FlowExportConfig)
     assert [name for name, _, _ in export] == [
@@ -916,8 +935,8 @@ def test_p9_sentences() -> None:
     )
     assert "leaves it running" not in set_probe
     # The stopgap of round 3 (C1) ended with ``ProbeConfig.schedule`` (test_probe_schedule.py).
-    assert "A probe held not scheduled is listed, with ``enabled=False``." in _doc(
-        ReachabilityProbe.list_probes
+    assert "A probe held not scheduled is read with ``enabled=False``." in _doc(
+        ReachabilityProbe.get_probe
     )
     for text in (_doc(ReachabilityProbe.list_probes), _doc(ProbeConfig), set_probe):
         assert "pending" not in text.lower()
@@ -988,6 +1007,7 @@ _LATER_FIELDS = {
     "destination_cidrs",
     "leaves_untranslated",
     "limit_scope",
+    "limit_group",
 }
 
 
@@ -1430,7 +1450,7 @@ def test_p13_sentences() -> None:
     assert paragraph("an uplink") in _doc(ShapingRule)
     assert paragraph("a port") in _doc(QosRule)
     assert (
-        "Return the shaping rules in evaluation order. Each rule is returned with its own state"
+        "Each rule is returned with its own state"
         " (``ShapingRule.enabled``); a rule held switched off is returned in its place."
         in _doc(TrafficShaping.get_shaping_rules)
     )
@@ -1459,16 +1479,17 @@ def test_p13_sentences() -> None:
 def test_p15_fields() -> None:
     from testprotocols.models import AaaServerConfig, NtpServer, SnmpCommunity, SyslogServer
 
-    # Syslog transport, P1 and P2: three fields follow *enabled* on ``SyslogServer``.
+    # Syslog transport, P1 and P2, and servers, channels and bindings, P1, P2 and P5: fields follow
+    # *enabled*.
     assert [name for name, _, _ in _fields(SyslogServer)][3:] == [
         "enabled",
         "transport",
         "vrf",
         "tls_profile",
+        "other_messages",
     ]
     for cls in (SyslogServer, NtpServer, AaaServerConfig, SnmpCommunity):
-        name, annotation, default = _fields(cls)[3 if cls is SyslogServer else -1]
-        assert (name, annotation, default) == ("enabled", "bool", True), cls
+        assert ("enabled", "bool", True) in _fields(cls), cls
         assert cls.__dataclass_fields__["enabled"].kw_only, cls
     assert [name for name, _, _ in _fields(AaaServerConfig)] == [
         "name",
@@ -1479,6 +1500,10 @@ def test_p15_fields() -> None:
         "secret",
         "acct_secret",
         "enabled",
+        "server_id",
+        "held_in",
+        "vrf",
+        "group_vrfs",
     ]
     assert _frozen(SnmpCommunity)
     assert not _frozen(SyslogServer)
@@ -1500,12 +1525,13 @@ def test_p15_aaa_client_parameters() -> None:
         "protocol",
         "acct_secret",
         "enabled",
+        "vrf",
     ]
     assert add["enabled"].kind is inspect.Parameter.KEYWORD_ONLY
     assert add["enabled"].default is True
     assert str(add["enabled"].annotation) == "bool"
     update = inspect.signature(AaaClient.update_server).parameters
-    assert list(update)[-1] == "enabled"
+    assert list(update)[-2:] == ["enabled", "server_id"]
     assert update["enabled"].kind is inspect.Parameter.KEYWORD_ONLY
     assert update["enabled"].default is None
     assert str(update["enabled"].annotation) == "bool | None"
@@ -1566,19 +1592,11 @@ def test_p15_sentences() -> None:
         in _doc(SyslogServer)
     )
     get = _doc(SyslogConfig.get_syslog_servers)
-    assert (
-        "An empty *roles* list means every message of the roles the family can map, never none:"
-        " a destination the device holds that no rule of the family selects any message for, or"
-        " only messages no ``SyslogRole`` names, cannot be stated by the record and is not"
-        " reported." in get
-    )
+    # Servers, channels and bindings, P5: every destination is reported, with ``SyslogRole.NONE``.
+    assert "*roles* is never empty in a read." in get
     assert "receives no messages is not reported" not in get
     put = _doc(SyslogConfig.set_syslog_servers)
-    assert (
-        "So is a held destination that no rule of the family selects any message for, or only"
-        " messages no ``SyslogRole`` names, which"
-        " the read does not report."
-    ) in put
+    assert "which the read does not report" not in put
     assert "receives no messages" not in put
     assert (
         "``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled``"

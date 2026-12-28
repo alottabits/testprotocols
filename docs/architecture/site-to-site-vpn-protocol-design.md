@@ -329,6 +329,17 @@ match does not state, and the key is the match with those words. The write there
 the exclusions 0.13.0 left alone as kinds outside the contract. An empty hub list is accepted under
 every role that then reads back, and refused per value otherwise.
 
+**2026-12-27 — every policy route; exclusions per instance.** The every-rule-shown proposal
+(`docs/proposals/2026-12-27-every-rule-shown.md`, P1 and P3; its `feat:` PR) adds
+`get_policy_routes`, a read without a write: every entry by which the device forwards a flow
+otherwise than its routing table or its tunnels would, whoever wrote it. *is_exclusion* marks the
+entries `get_vpn_exclusions` returns, so a policy of another hand no longer stays hidden behind
+an empty list of exclusions. Of the 13 families that implement the capability 8 implement the
+member, 2 refuse it until their driver can read the entries (`GAPS.md`, 2026-12-26), and 3 refuse it because each such entry they hold is one that `get_vpn_exclusions` or
+`SdwanPolicyManager.get_uplink_selection` returns. The exclusion pair takes *vrf*, in the
+vocabulary of `RouteEntry.vrf`; `VpnSubnet` names no
+instance (`GAPS.md`, 2026-12-27).
+
 **2026-12-27 — one exclusion twice in a request; the advertisement keeps two functions.** One
 key twice in a request is the caller's error on every family: where the contract states the key
 of a list, a request with two entries of one key raises `ValueError`, naming the key, before

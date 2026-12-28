@@ -1080,3 +1080,15 @@ Linux twin and closed gateways — and not by API-managed appliances.
 **Decision:** extend — `Bgp.set_device_router_id(router_id, *, vrf=None)`, beside its read `get_device_router_id`, is the one writer. The protocol members state the protocol's own ID on every family: where there is none they read none and refuse a value, naming the new member.
 **Rationale:** one device setting has one writer, and one field one meaning. The setting belongs to neither protocol's record.
 **Migration impact:** a test that set the shared ID through `OspfConfig.router_id` on such a family writes it with `set_device_router_id`; `OspfConfig.router_id` reads `""` there. The BGP members were unreleased. `L3Switch` composes `Ospf` without `Bgp` and so has no route to the setting (`GAPS.md`, 2026-12-26).
+
+---
+
+## 2026-12-27 — the instance on the rule lists and the LAN networks, and the wider keys of gateway groups, probes and static routes
+
+**Signal:** proposals `docs/proposals/2026-12-27-every-rule-shown.md` P1, `docs/proposals/2026-12-27-lan-and-routing-records.md` P1 to P3, `docs/proposals/2026-12-27-probes-and-routes-shown.md` P1, P4 and P5 and `docs/proposals/2026-12-27-servers-channels-bindings.md` P1, P2 and P4; `GAPS.md` 2026-12-26 (objects that a read leaves out on some families). A read left an object out, or two objects read alike, because the key had no part for what tells them apart.
+**Decision:** extend — the missing part joins the key of the member that owns the object: a keyword `vrf` on the rule lists, on `ApplianceVlans` and on the syslog switch pair, and *vrf* on `VlanConfig`, `NtpServer`, `SyslogServer`, `AaaServerConfig` and `DhcpLease`; `kind` and `family` on `GatewayRedundancy`; `owner` and `probe_id` on `ReachabilityProbe`; `gateway_learned` and `gateway_vrf` on `StaticRoutes`; `server_id` on `AaaClient`. `StaticRoutes.list_vrfs` lists the instances.
+**Rationale:**
+- An argument and not a field on each rule: with a field, a released `set_outbound_rules([])` would clear the rules of every instance.
+- The list of instances sits on `StaticRoutes`, since an instance is the part of the device with its own routes, and every archetype with one of these lists composes it.
+- No new capability: each concern keeps its owner.
+**Migration impact:** the arguments on released members are keyword-only with a default, and `get_vlan` and `delete_vlan` keep their first position. `RedundancyGroup.kind` is required, so a construction without it raises `TypeError`; `get_group` without `kind` is deprecated (`DEPRECATIONS.md`). Some released calls now reach the default instance only, or reach more: the CHANGELOG lists them under *Consumer action*.

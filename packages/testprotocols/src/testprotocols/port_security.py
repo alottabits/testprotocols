@@ -31,8 +31,8 @@ class PortSecurity(Protocol):
         802.1X, MAC authentication, the allow list and address learning. *max_macs* is a field of
         its own and is written as given.
 
-        So ``None``, the default of *max_macs*, removes a held limit: a caller who wants to keep the
-        limit states it.
+        So ``None``, the default of *max_macs*, removes a held limit, or is refused per value where
+        the family documents no form to remove it: a caller who wants to keep the limit states it.
 
         An allow list, a *max_macs* or a *sticky* the family cannot hold beside the type (an allow
         list beside ``DOT1X``, say) is refused per value, with nothing sent; it is never left out

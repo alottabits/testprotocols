@@ -1439,7 +1439,7 @@ recorded in §8 and in the drivers' `lossy:` lines.
 | `AdminCredential.set_password` (lever) | a new management session authenticating with the credential, opened by the test; `list_accounts` finds the account | no |
 | `NtpConfig.set_ntp_servers` (existing) | `get_ntp_servers`; `get_sync_state` for the effect | as today |
 | `SyslogConfig.set_syslog_servers` (delta of 2026-12-27) | `get_syslog_servers` | yes on columns 1, 3 and 5 (column 1: one step per server deleted, added or changed; column 3: one set per parameter; column 5: one request per action or rule): raises naming the step, the steps before it stand; one commit on column 2; column 4 refuses it |
-| `SyslogConfig.set_syslog_enabled` (delta of 2026-12-27) | `get_syslog_enabled` | no: one set on column 1; the other columns refuse it |
+| `SyslogConfig.set_syslog_enabled` (delta of 2026-12-27) | `get_syslog_enabled` | no: one set on column 1, which refuses a *vrf* per value; the other columns refuse the member |
 | `DeviceLifecycle.upgrade_firmware` (lever) | `wait_for_boot`, then `info.software_version` | yes on column 5 (upload, then reboot): raises naming the step |
 | `DeviceLifecycle.import_configuration` (lever) | `wait_for_boot` where the family reboots; the test re-reads a setting it changed after the export (`wifi_bss.get_bss_config`) | no (one archive) |
 | `Tr069Client.set_acs` | `get_acs` (passwords `None`); `is_tr069_connected` after the next inform confirms the credentials | yes on columns 1, 3 and 4 (one set or one action per parameter group): raises naming the step |
@@ -3393,6 +3393,23 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   log files; the others raise until a complete reference is read (`GAPS.md`,
   2026-12-27). The table of writes gains a row for each of the two writes. No
   manifest Outcome or placement changes.
+- **2026-12-27 — delta: servers of every instance, other syslog messages, the
+  interface groups (M30).** The servers-channels-bindings proposal
+  (`docs/proposals/2026-12-27-servers-channels-bindings.md`, P2, P4 and P5; its
+  `feat:` PR) and the every-rule-shown proposal
+  (`docs/proposals/2026-12-27-every-rule-shown.md`, P7) change `NtpConfig`,
+  `SyslogConfig` and `FirewallZones`, which this archetype composes; the records
+  above stand as written, and where they say otherwise this delta replaces them.
+  P2: an NTP server is identified by *host* and *vrf* together; column 5 takes a
+  *vrf*, the others refuse one per value. P4: the syslog switch pair takes
+  *vrf*, which column 1 refuses per value. P5: on column 5 a destination is held
+  by the rules that name it, so one that receives other messages than those of a
+  role, or none, is reported with *other_messages* and `SyslogRole.NONE`; the
+  others refuse both. P7: `FirewallZones.list_interface_groups` returns the
+  named interface groups a rule can refer to; column 5 implements it, and the
+  others refuse it, since they hold no such group beside the zones. No manifest
+  Outcome
+  or placement changes.
 - **2026-12-27 — delta: one key twice in a request.** One key twice in a
   request is the caller's error on every family: where the contract states the
   key of a list, a request with two entries of one key raises `ValueError`,

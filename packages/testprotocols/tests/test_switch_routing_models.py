@@ -52,6 +52,7 @@ def test_switch_routing_enums() -> None:
     assert_str_value(InterfaceMode.SVI, "svi")
     assert_str_value(OspfVersion.V2, "v2")
     assert_str_value(RedundancyRole.PRIMARY, "primary")
+    assert_str_value(RedundancyRole.ACTIVE_ACTIVE, "active_active")
     assert_str_value(RouteOrigin.BGP, "bgp")
 
 
@@ -62,6 +63,7 @@ def test_switch_routing_records() -> None:
         OspfConfig,
         OspfInterfaceSettings,
         RedundancyGroup,
+        RedundancyKind,
         RedundancyRole,
         RoutedInterface,
     )
@@ -88,6 +90,7 @@ def test_switch_routing_records() -> None:
         secondary_virtual_ips=(),
         priority=None,
         preempt=None,
+        kind=RedundancyKind.VRRP,
     )
     assert g.virtual_ip == "192.0.2.254"
 

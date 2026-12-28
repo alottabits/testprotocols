@@ -30,12 +30,10 @@ class SyslogConfig(Protocol):
         whole. Where the read raises over an entry, a non-empty list raises the same
         no-acknowledgement error, and nothing is sent; the empty list is sent and removes it. An
         entry the driver's docstring leaves out by design is left as held: a server that is not the
-        caller's configuration (one learnt from DHCP). Likewise, a destination of a part of the
-        network that ``get_syslog_servers`` leaves out by design is left as held
-        (``docs/archetypes/README.md``, "Read and write reach"). So is a held destination that no
-        rule of the family selects any message for, or only messages no ``SyslogRole`` names, which
-        the read does not report. Two held entries of one key make the read raise, naming them, and
-        the empty list is sent.
+        caller's configuration, one learnt from DHCP (``docs/archetypes/README.md``, "Read and write
+        reach"). The list is the whole list, in every routing instance or segment. One that the list
+        does not name ends without a destination. Two held entries of one key make the read raise,
+        naming them, and the empty list is sent.
 
         A destination the write keeps, keeps the settings the record has no field for: its facility,
         severity, source and message format. A new destination takes the family's default for each;
@@ -49,8 +47,11 @@ class SyslogConfig(Protocol):
         is sent. Writing the list without both, and then with the one to keep, is the way out.
 
         Reading the list back (``get_syslog_servers``) reports the destinations in no particular
-        order, each with the roles the device holds for it: a device that holds no per-destination
-        roles reports the roles it sends to every destination, whatever roles were written.
+        order, each with the roles the device holds for it. Only a family with no selection per
+        destination accepts any roles but ``SyslogRole.NONE``, and reports the roles it sends to
+        every destination, whatever roles were written. A family that can select per destination, in
+        whatever form, refuses, per value, a role it cannot map: the destination receives what the
+        record says and nothing else.
 
         A family with a stated maximum number of destinations refuses a longer list per
         value (``docs/archetypes/README.md``, "Per-value refusal"); an empty role list, a
@@ -67,20 +68,18 @@ class SyslogConfig(Protocol):
         """Return the configured syslog destinations.
 
         Every destination the device holds is reported, whatever its transport, one switched off
-        with ``enabled=False`` and one in a routing instance with its *vrf*. One case is left out by
-        design: where the family holds its destinations per part of its network, and its documents
-        do not establish that such a part is a routing instance, the read reports the destinations
-        of the one part the driver manages. The driver's docstring names that part and says that the
-        others are not reported. An empty *roles* list means every message of the roles the family
-        can map, never none: a destination the device holds that no rule of the family selects any
-        message for, or only messages no ``SyslogRole`` names, cannot be stated by the record and is
-        not reported.
+        with ``enabled=False`` and one in a routing instance with its *vrf*. A destination of a
+        segment is reported with the segment's name as *vrf*. *roles* is never empty in a read.
         """
         ...
 
-    def get_syslog_enabled(self) -> bool | None:
-        """Return whether syslog's own switch is on: the one switch above all the destinations
-        ``get_syslog_servers`` reports.
+    def get_syslog_enabled(self, *, vrf: str | None = None) -> bool | None:
+        """Return whether syslog's own switch is on: the one switch above the destinations of *vrf*
+        that ``get_syslog_servers`` reports.
+
+        Where the family holds one switch per routing instance or segment, *vrf* names the one read
+        or written (``docs/archetypes/README.md``, "One meaning of `vrf`"). A family with one switch
+        for the device refuses a *vrf* per value.
 
         ``True``, ``False``, or ``None`` where the family has no such switch. Three cases: where the
         family holds the switch, the read returns its state; where the family's cited pages
@@ -91,10 +90,15 @@ class SyslogConfig(Protocol):
         """
         ...
 
-    def set_syslog_enabled(self, enabled: bool) -> None:
-        """Write syslog's own switch; the member writes the switch only. Where the switch also
-        governs other logging of the device (a local buffer, local files, traps), the write is sent
-        all the same, and the driver's docstring states what else it reaches.
+    def set_syslog_enabled(self, enabled: bool, *, vrf: str | None = None) -> None:
+        """Write syslog's own switch, the one above the destinations of *vrf*; the member writes the
+        switch only. Where the switch also governs other logging of the device (a local buffer,
+        local files, traps), the write is sent all the same, and the driver's docstring states what
+        else it reaches.
+
+        Where the family holds one switch per routing instance or segment, *vrf* names the one read
+        or written (``docs/archetypes/README.md``, "One meaning of `vrf`"). A family with one switch
+        for the device refuses a *vrf* per value.
 
         Raises ``NotSupportedError`` where the family has no such switch, and where the cited pages
         neither show the switch nor establish its absence (``get_syslog_enabled``).

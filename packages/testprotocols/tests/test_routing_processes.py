@@ -191,9 +191,9 @@ def test_p1_one_driver_signature_satisfies_both_overload_pairs() -> None:
         "This contract names one by ``(vrf, version)``: the routing instance it serves and its"
         " OSPF version. The device's own process ID or name is a label"
         " (``OspfProcess.device_id``), never an argument.",
-        "``None`` is the main table. The family's own name or number for the main table is"
-        " refused per value (``NotSupportedError``), the message pointing to ``None``. The empty"
-        " string is malformed (``ValueError``). An instance the device does not hold raises"
+        "``None`` is the instance the driver works in by default, which its docstring names; it"
+        ' has no other name here (``docs/archetypes/README.md``, "One meaning of ``vrf``"). The'
+        " empty string is malformed (``ValueError``). An instance the device does not hold raises"
         " ``KeyError``, from the driver's own read before any write; no member creates one.",
         "and so does a driver that does not reach one yet, which its docstring states.",
         "``get_ospf_config`` alone still takes a call without it, for a deprecation period. A"
@@ -334,7 +334,8 @@ def test_p2_record_and_signatures() -> None:
         (
             Bgp,
             "A device can hold a BGP process for each routing instance. This contract names one by"
-            " *vrf*, in the vocabulary of ``RouteEntry.vrf``; ``None`` is the main table.",
+            " *vrf*, in the vocabulary of ``RouteEntry.vrf``; ``None`` is the instance the driver"
+            " works in by default, which its docstring names;",
         ),
         (
             Bgp,
@@ -496,7 +497,10 @@ def test_p3_no_neighbour_is_left_out_for_its_version() -> None:
         "A write with another number is refused per value, naming ``set_bgp_config`` without"
         " *vrf*.",
         "A family whose section has none reads ``True`` and refuses ``False`` per value.",
-        "A configuration with no neighbour would read back ``None``, so it is refused per value.",
+        "A configuration with no neighbour is written while a redistribution of the instance is"
+        " held, which stays; while none is, it would read back ``None``, so it is refused per"
+        " value.",
+        "An instance with a redistribution only is listed, and reads without neighbours;",
         "a write whose list would have to hold a neighbour of a section is refused per value,"
         " naming the instances.",
         "On a family with a process of its own for each instance, none of this applies: each is"
@@ -586,8 +590,8 @@ def test_p5_signatures() -> None:
         ),
         (
             Bgp.get_device_router_id,
-            "It is refused per value where the family holds one such setting for the whole device,"
-            " or where no cited page shows one per instance.",
+            "A name is refused per value where the family holds one such setting for the whole"
+            " device, or where no cited page shows one per instance.",
         ),
         (Bgp.get_device_router_id, "so this member is where the fallback is read"),
         (
@@ -784,8 +788,8 @@ def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
         # accepted text no test held
         (
             Bgp,
-            "The family's own name or number for the main table is refused per value"
-            " (``NotSupportedError``), the message pointing to ``None``. The empty string is"
+            'it has no other name here (``docs/archetypes/README.md``, "One meaning of ``vrf``").'
+            " The empty string is"
             " malformed (``ValueError``). An instance the device does not hold raises"
             " ``KeyError``, from the driver's own read before any write; no member creates one.",
         ),
@@ -805,8 +809,8 @@ def test_changelog_names_the_calls_that_now_raise_or_refuse() -> None:
         ),
         (
             Bgp.set_bgp_config,
-            "the section is the neighbours of that instance: it is held while there is one, and"
-            " ``None`` removes them.",
+            "the section is the neighbours and redistributions of that instance: it is held while"
+            " there is one of either, and ``None`` removes both.",
         ),
         (
             Ospf.set_ospf_config,

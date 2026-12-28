@@ -231,7 +231,8 @@ class AccessLists(Protocol):
         A family that binds a list to each interface refuses the member (``NotSupportedError``): it
         judges its filters in separate stages, so there is no one order to return. ``get_acl``,
         ``get_bound_list`` and ``FirewallZones`` show them. The member has no write: ``set_acl`` and
-        ``FirewallZones`` write the rules.
+        ``FirewallZones`` write the rules. ``L3Firewall.get_rule_table`` is the member for an
+        appliance, whose table holds the rules of several rule lists.
         """
         ...
 

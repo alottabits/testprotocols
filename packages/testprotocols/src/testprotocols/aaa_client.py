@@ -4,7 +4,8 @@ Defines the abstract contract for a device that authenticates upstream to one
 or more RADIUS or TACACS+ servers (e.g. a WiFi AP doing 802.1X, a wired switch
 doing port-based authentication, a router authenticating its operators).
 
-The device maintains a registry of known servers indexed by a logical *name*.
+The device maintains a registry of known servers, each with the device's own
+identifier and, where it has one, a logical *name* (``AaaServerConfig``).
 Consumers (e.g. ``WifiBss``, ``OperatorLogin``) reference servers by name
 only — the underlying address/port/secret resolution is the driver's
 responsibility. A device keeps one registry: where one device object backs
@@ -35,6 +36,7 @@ class AaaClient(Protocol):
         *,
         acct_secret: str | Secret | None = None,
         enabled: bool = True,
+        vrf: str | None = None,
     ) -> None:
         """Register an AAA server under *name*.
 
@@ -56,9 +58,11 @@ class AaaClient(Protocol):
         entry always has an accounting port, a server added with None reads the device's default
         port (see ``AaaServerConfig``). An *acct_port* given with ``AaaProtocol.TACACS_PLUS`` raises
         ValueError before any I/O. A protocol the device does not support raises
-        unsupported-capability. Raises ValueError if *name* is already registered. Any other name is
-        accepted (``operator_login.LocalAccounts`` never equals a server name); a device that
-        reserves a name, such as ``local``, refuses it as a value it cannot carry.
+        unsupported-capability. Raises ValueError if *name* is already
+        registered. *name* is already registered where any held server carries it, in either
+        protocol and in any instance. Any other name is accepted
+        (``operator_login.LocalAccounts`` never equals a server name); a device that reserves a
+        name, such as ``local``, refuses it as a value it cannot carry.
 
         *address* is an IP address or a host name (``docs/archetypes/README.md``, "Reads
         back"); malformed text is a ``ValueError``. A family whose device form takes only an
@@ -66,6 +70,10 @@ class AaaClient(Protocol):
 
         *enabled* ``False`` registers the server switched off; a family that cannot switch a
         server off refuses it per value.
+
+        *vrf* is the instance the server is reached in; ``None`` names none
+        (``docs/archetypes/README.md``, "One meaning of `vrf`"). A family whose server entry has no
+        form for it, or none for this protocol or address family, refuses it per value.
 
         On a family whose login accounting is one switch of the login service for every server, the
         entry is sent whatever that switch's state, with or without an accounting port, and
@@ -80,7 +88,7 @@ class AaaClient(Protocol):
 
     def update_server(
         self,
-        name: str,
+        name: str | None = None,
         *,
         address: str | None = None,
         secret: str | Secret | None = None,
@@ -89,8 +97,20 @@ class AaaClient(Protocol):
         protocol: AaaProtocol | None = None,
         acct_secret: str | Secret | None = None,
         enabled: bool | None = None,
+        server_id: str | None = None,
     ) -> None:
         """Update one or more fields of an already-registered server.
+
+        Exactly one of *name* and *server_id* is given (``ValueError`` otherwise). *server_id* is
+        taken from ``list_servers``; one the device does not hold raises ``KeyError``. *name*
+        selects by the name alone, whatever the protocol and the instance. One that two held servers
+        carry is refused per value, naming their *server_id*, and nothing is picked or removed.
+
+        A server with *held_in* is changed or removed by its *server_id* where the family documents
+        that write, else refused per value. ``remove_server`` of a named entry also removes its
+        further servers; ``update_server`` keeps them, and the instance: to change that, remove the
+        server and add it again. A changed part of the identifier, such as an address, gives a new
+        *server_id*.
 
         Only fields passed (non-None) are changed, except the ports on a protocol change.
         *secret* is as in ``add_server``.
@@ -121,13 +141,24 @@ class AaaClient(Protocol):
         is then the as-found server *name* where the family commits atomically, otherwise the steps
         applied before the rejection. After a rejected *protocol* change, a family that writes the
         new entry before removing the held one may hold *name* in both forms until it is removed or
-        rewritten: ``list_servers`` then lists *name* twice, ``get_server`` returns the first
-        entry ``list_servers`` lists for it, and ``remove_server`` removes both.
+        rewritten: ``list_servers`` then lists *name* twice, and each is reached by its
+        *server_id*.
         """
         ...
 
-    def remove_server(self, name: str) -> None:
-        """Unregister the server identified by *name*. Raises KeyError if absent.
+    def remove_server(self, name: str | None = None, *, server_id: str | None = None) -> None:
+        """Unregister the server *name* or *server_id* selects. Raises KeyError if absent.
+
+        Exactly one of *name* and *server_id* is given (``ValueError`` otherwise). *server_id* is
+        taken from ``list_servers``; one the device does not hold raises ``KeyError``. *name*
+        selects by the name alone, whatever the protocol and the instance. One that two held servers
+        carry is refused per value, naming their *server_id*, and nothing is picked or removed.
+
+        A server with *held_in* is changed or removed by its *server_id* where the family documents
+        that write, else refused per value. ``remove_server`` of a named entry also removes its
+        further servers; ``update_server`` keeps them, and the instance: to change that, remove the
+        server and add it again. A changed part of the identifier, such as an address, gives a new
+        *server_id*.
 
         On a family where this also removes the accounting destination held at the server's
         address, which ``OperatorLogin.get_accounting`` reports, the driver states it; the
@@ -138,17 +169,24 @@ class AaaClient(Protocol):
     def list_servers(self) -> list[AaaServerConfig]:
         """Return all registered servers, each with its ``secret`` as the family gives it.
 
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, a server the device holds without a name the driver can report is
-        left out of this read, for now; the driver's docstring says so.
+        Every server the device holds is reported, each as an entry of its own: one without a name,
+        a further server of a named entry, and one private to a server group included
+        (``AaaServerConfig.held_in``).
         """
         ...
 
-    def get_server(self, name: str) -> AaaServerConfig:
-        """Return the registered server identified by *name*, with its ``secret`` as the
+    def get_server(
+        self, name: str | None = None, *, server_id: str | None = None
+    ) -> AaaServerConfig:
+        """Return the registered server *name* or *server_id* selects, with its ``secret`` as the
         family gives it.
 
         Raises KeyError if *name* is not registered.
+
+        Exactly one of *name* and *server_id* is given (``ValueError`` otherwise). *server_id* is
+        taken from ``list_servers``; one the device does not hold raises ``KeyError``. *name*
+        selects by the name alone, whatever the protocol and the instance. One that two held servers
+        carry is refused per value, naming their *server_id*, and nothing is picked or removed.
         """
         ...
 
@@ -168,6 +206,10 @@ class AaaClient(Protocol):
         state makes that protocol's read raise, naming it; the other protocol's read and write
         are unaffected. Where ``OperatorLogin.get_login_order`` reports its servers of this protocol
         in this order, the two read one device list.
+
+        A server with *held_in* has no place of its own in this order. Any other server of
+        *protocol* without a name, and two that carry one name, make the read raise the
+        no-acknowledgement error, naming their *server_id*.
         """
         ...
 
@@ -188,18 +230,29 @@ class AaaClient(Protocol):
         order too, and the driver's docstring states the shared place
         (``docs/archetypes/README.md``, "Shared-object scope").
 
+        A server with *held_in* has no place of its own in this order, so *names* does not hold it.
+        Where ``get_server_order`` raises over a server without a name, or over two that carry one
+        name, the request is refused per value, naming their *server_id*.
+
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server order of *protocol* where the family commits atomically,
         otherwise the steps applied before the rejection.
         """
         ...
 
-    def test_server_reachable(self, name: str, timeout: float = 5.0) -> bool:
+    def test_server_reachable(
+        self, name: str | None = None, timeout: float = 5.0, *, server_id: str | None = None
+    ) -> bool:
         """Probe the registered server: return True if it answers an authentication
         request within *timeout* seconds.
 
         Drivers typically send a request for a sentinel user; any protocol reply
         (accept, reject, or any other response) counts as reachable. No reply
         within timeout returns False.
+
+        Exactly one of *name* and *server_id* is given (``ValueError`` otherwise). *server_id* is
+        taken from ``list_servers``; one the device does not hold raises ``KeyError``. *name*
+        selects by the name alone, whatever the protocol and the instance. One that two held servers
+        carry is refused per value, naming their *server_id*, and nothing is picked or removed.
         """
         ...

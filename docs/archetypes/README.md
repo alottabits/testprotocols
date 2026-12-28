@@ -296,7 +296,7 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Nineteen named rules every driver of a capability follows, beside the properties above ("Write
+Twenty-two named rules every driver of a capability follows, beside the properties above ("Write
 outcome", "Acknowledged calls"): "Per-value refusal", "Caller error", "Shared-object scope" and
 "Asynchronous read", the harmonisation proposal's rules i to iv; "Read and write reach",
 "Unrecognised word" and "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
@@ -310,8 +310,10 @@ write reach", "Ambiguous object" and "Undo"); and "Refusal grounds" (the driver-
 write reach", "Matched by key", "Ambiguous object", "Undo" and "No side effects", takes over the
 error of "Which error" in "Own state", and adds "Terms", "Stated deviations" and "Which error"
 below); and "One rule table" (the filter-and-NAT-rules proposal,
-`docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)" and "Design
-delta (2026-12-27)"). The maintainer's consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
+`docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)" and "Design delta
+(2026-12-27)"); and "One meaning of `vrf`", "Which lists cover every instance" and "`None` in a request" (the
+every-rule-shown proposal, `docs/proposals/2026-12-27-every-rule-shown.md`, P1 and P9). The maintainer's
+consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
 write of a state with nothing held, an object stored as several items, the default of a missing
 statement), to "Kinds of state" (the operator switch) and to "Acknowledged calls" (a read before the
 first write). They rest on one principle: a write does what was asked on the named object, and is
@@ -686,8 +688,15 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   for IPv4 packets only, reports a rule on a port without a word for the address
   family, since this is a fact of the family and not of one rule, and the word
   would make a released request read back differently (the same section
-  of that proposal; `GAPS.md`, 2026-12-27); and `GatewayRedundancy` covers the IPv4
-  groups only, since its key names no address family. A member's docstring that
+  of that proposal; `GAPS.md`, 2026-12-27); and a driver of `GatewayRedundancy` that does not
+  cover the IPv6 groups leaves them out and says so. Three more, each without a
+  write (`docs/proposals/2026-12-27-every-rule-shown.md`, P3, P4 and P7):
+  `L3Firewall.get_rule_table` returns the rules of the device's rule table that
+  the rule lists also return, each with its lists;
+  `SiteToSiteVpn.get_policy_routes` returns every entry that sends a flow around
+  the routing table, those of `get_vpn_exclusions` included; and
+  `FirewallZones.list_interface_groups` returns every interface group, the zones
+  `list_zones` returns included. A member's docstring that
   defines a mark keeps it. The driver states per member, in a `lossy:` line, which settings of the
   object it knows its read does not report.
 
@@ -697,12 +706,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   list is sent and removes it. An entry that belongs to another function of the
   same device list is not part of this list and is left as held. So is an entry the
   member's docstring leaves out by design, because it is not the caller's
-  configuration (an NTP server learnt from DHCP), because the record cannot name
-  where it applies (an NTP server of another routing instance; a syslog
-  destination of a part of the network that no document establishes as a routing
-  instance), or because reporting it
-  would be false (a syslog destination no role selects a message for, since an
-  empty role list means every message); the driver's docstring says so. A reported
+  configuration (an NTP server learnt from DHCP); the driver's docstring says
+  so. A reported
   entry that holds an unreported part goes whole when the list leaves it out.
 
   **Whom the rule binds.** It binds the members the release that adds it adds
@@ -722,14 +727,44 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   of `docs/proposals/2026-12-11-reversible-writes.md` stated for the removals
   that proposal adds or changes, is withdrawn for every removal ("Undo", on
   removals; `docs/proposals/2026-12-24-driver-rules.md`, P2).
+- **One meaning of `vrf`.** `vrf` names the part of the device that has its own
+  routes, whatever the family calls it: a routing instance, a segment, a service
+  VPN. `None`, also when *vrf* is omitted and the member's docstring says
+  nothing else, is the instance the driver works in by default, which its
+  docstring names: the main table where the family has one. It has no other name
+  here: a driver refuses the family's own name or number for it per value,
+  pointing to `None`, and a read reports `None`. Only a record whose docstring
+  says that `None` means "the entry names none" differs.
+
+  The name is the device's own; where the family prints none, it is the
+  instance's identifier. The empty string is malformed (`ValueError`). An
+  instance the device does not hold raises `KeyError` before anything is sent.
+  Where the interface does not list every instance, a name the driver cannot
+  find is not called missing: it is sent and the device answers, or, where the
+  write takes only an identifier the driver cannot find, it is refused per
+  value. Where two instances have one name, a read that would report it and a
+  call that names it raise the no-acknowledgement error.
+- **Which lists cover every instance.** A list member without a *vrf* argument
+  whose record has a `vrf` field covers every instance, in the read and in a
+  whole-list write. One that takes *vrf* covers the instance named, and no
+  other, unless its docstring says that an omitted *vrf* means all.
+- **`None` in a request.** It states what the field's docstring says `None` is.
+  For a setting that can be absent that is "none held", and a held value is
+  removed. Where the docstring says that `None` makes no statement, the held
+  value stays, and a read does not give `None` there while the device holds a
+  value the field can state. Such a field has another value for "none held", the
+  empty tuple for a list, unless a write cannot change it at all.
 - **Reads back.** A write never accepts a value it cannot make read back:
   such a value is refused per value ("Per-value refusal"), never dropped,
   rounded or substituted. Nor does it set anything its paired read does
   not report: an existing value is carried, and a new object takes the
   device's own default there (or the value its docstring states, where the
   family's form requires one or its default message format is not a syslog
-  format: `SyslogConfig.set_syslog_servers`) ("Read and write reach").
-  An address or a prefix has one standard spelling, the one Python's
+  format: `SyslogConfig.set_syslog_servers`) ("Read and write reach"). One
+  exception: `LinkAggregationGroup.mode` of a group without a port, on a family
+  that holds the mode on the ports. No port takes the mode, so any mode is
+  accepted and `None` reads back. An address or a prefix has one standard
+  spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
   (RFC 5952), and a prefix as an address and its length. A read reports
@@ -1017,7 +1052,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
      holds it or rejects it. Not ruled out are the pieces of the write's own object; what one
      documented form brings into being (stated where that is an object another function
      controls); the family's write mechanics (a mode, a commit, a session); and reads made
-     before the write.
+     before the write. One stated exception: a route bound to a probe that no tracking
+     object follows (`StaticRoutes.add_static_route`). The driver creates the object: no
+     function of the contract does, and a refusal would leave the probe unusable. The
+     exception covers rules 2 and 3 too: the object has no read and no removal of its own, and
+     `ReachabilityProbe.remove_probe` is its way back.
   5. A family may need several steps to reach what other families reach in one. The function
      then sends those steps: together they are its one operation, and none of them is a restore
      of earlier state. One stated exception: switching a remote-login line to the password it

@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from testprotocols.models.networking import IpFamily
 from testprotocols.models.sdwan_appliance import (
     DhcpMode,
     DhcpOption,
@@ -24,8 +25,11 @@ from testprotocols.models.wan_edge import RouteOrigin  # re-export
 
 __all__ = [
     "DhcpMode",
+    "GlbpBalancing",
+    "GlbpSettings",
     "InterfaceDhcpConfig",
     "InterfaceMode",
+    "IpFamily",
     "OspfAddressFamily",
     "OspfConfig",
     "OspfInterfaceSettings",
@@ -35,6 +39,7 @@ __all__ = [
     "OspfVersion",
     "RedundancyGroup",
     "RedundancyGroupStatus",
+    "RedundancyKind",
     "RedundancyRole",
     "RedundancyState",
     "ReservedRange",
@@ -82,24 +87,32 @@ class OspfProcess:
     family.
 
     The members of ``Ospf`` select by ``(vrf, version)``. ``vrf`` is the routing instance it serves,
-    ``None`` the main table. ``address_family`` says whose routes it carries: always
-    ``IPV4_UNICAST`` for OSPFv2. It is reported and is no argument (``Ospf``, class docstring).
-    ``device_id`` is the ID or name the device gives the process, as the device writes it: a label
-    for messages and reports. ``None`` means that the family gives its processes none.
+    where ``None`` is the instance the driver works in by default, which its docstring names; it has
+    no other name here (``docs/archetypes/README.md``, "One meaning of ``vrf``"). ``address_family``
+    says whose routes it carries: always ``IPV4_UNICAST`` for OSPFv2. It is reported and is no
+    argument (``Ospf``, class docstring). ``device_id`` is the ID or name the device gives the
+    process, as the device writes it: a label for messages and reports. ``None`` means that the
+    family gives its processes none.
     """
 
-    vrf: str | None  # the routing instance; None = the main table
+    vrf: str | None  # the routing instance; None = the driver's default
     version: OspfVersion
     address_family: OspfAddressFamily
     device_id: str | None  # a label, never an argument; None = the family gives none
 
 
 class RedundancyRole(StrEnum):
-    """First-hop-redundancy role. ``ACTIVE_ACTIVE`` is a recorded candidate
-    (all-active gateways) — added on a driving test, not seeded."""
+    """The role of this member in a first-hop-redundancy group.
+
+    ``PRIMARY`` and ``SPARE`` are the two sides of an election: one member answers for the
+    address, the others take over. ``ACTIVE_ACTIVE`` is the role in a group without an election,
+    where every member forwards for the address: it is the one role of an
+    ``RedundancyKind.ANYCAST_GATEWAY`` group, and of no other kind.
+    """
 
     PRIMARY = "primary"
     SPARE = "spare"
+    ACTIVE_ACTIVE = "active_active"  # every member forwards; no election
 
 
 @dataclass
@@ -302,6 +315,16 @@ class OspfConfig:
     such setting, or that derives its areas from its interfaces, refuses a non-empty list per
     value.
 
+    *unplaced_interfaces* names the interfaces of the routing instance for which the configuration
+    does not tell whether the process runs on them: the process places interfaces by network, and
+    the interface has an address the configuration does not state (from DHCP, for example). An
+    interface with an area of its own is in *interfaces*, and so is one that a statement for every
+    address covers. ``()``: there is none, also where the process holds no network statement. It is
+    a finding, not a setting. A read always gives a tuple. On a write, ``None`` makes no statement,
+    and the value the read gives changes nothing. Any other value is refused per value
+    (``NotSupportedError``). An address may change between the read and the write; a caller that
+    restores a record later passes ``None``.
+
     Deprecated: ``""`` as "no router ID" in *router_id*; the field becomes ``str | None``,
     with ``None`` meaning none configured. Until then ``""`` means that. Removal not before
     the first release 6 months after the release that deprecates it.
@@ -314,6 +337,9 @@ class OspfConfig:
     interfaces: list[OspfInterfaceSettings] = field(default_factory=list[OspfInterfaceSettings])
     disabled_areas: list[str] = field(  # the areas held switched off, compared as a set
         default_factory=list[str], kw_only=True
+    )
+    unplaced_interfaces: tuple[str, ...] | None = field(  # a finding; None = no statement
+        default=None, kw_only=True
     )
 
 
@@ -360,11 +386,64 @@ class OspfNeighborStatus:
     uptime_start: UptimeStart | None = None
 
 
+class RedundancyKind(StrEnum):
+    """The kind of a first-hop-redundancy group, a part of its key.
+
+    ``GLBP``: one member, the active gateway, answers for the virtual address. It assigns a virtual
+    MAC address to each member that forwards and gives hosts different ones, so several members
+    carry traffic at once. *role*, *priority* and *preempt* are this member's settings for the
+    election of the active gateway, not its settings as a forwarder. ``RedundancyState.ACTIVE`` and
+    *active_address* are about the active gateway too: ``STANDBY`` or ``INIT`` never says that this
+    member forwards nothing.
+
+    ``ANYCAST_GATEWAY``: *role* is ``RedundancyRole.ACTIVE_ACTIVE`` on every member, since each
+    forwards for the address. Another role in a request for an anycast group is a caller error
+    (``ValueError``), and so is ``ACTIVE_ACTIVE`` for a group of another kind.
+    """
+
+    VRRP = "vrrp"
+    HSRP = "hsrp"
+    GLBP = "glbp"  # one member answers for the address, several forward
+    WARM_SPARE = "warm_spare"  # the device calls the pair so, whatever runs between the two
+    ANYCAST_GATEWAY = "anycast_gateway"  # every node answers for the address; no election
+
+
+class GlbpBalancing(StrEnum):
+    """How the active gateway of a GLBP group divides the hosts among the forwarders."""
+
+    ROUND_ROBIN = "round_robin"
+    HOST_DEPENDENT = "host_dependent"  # a host always gets the same forwarder
+    WEIGHTED = "weighted"  # in proportion to the weighting of the members
+    OFF = "off"  # held switched off: the active gateway does not divide the hosts
+
+
+@dataclass(frozen=True, kw_only=True)
+class GlbpSettings:
+    """The settings only a GLBP group has, as configured on this member.
+
+    ``None`` means not configured: the device's default applies. On a write, ``None`` over a
+    configured value removes it where a cited page shows that form, and is refused per value
+    elsewhere, as for ``RedundancyGroup.preempt``. For *balancing*, ``None`` (nothing configured,
+    the default method) and ``GlbpBalancing.OFF`` are two states.
+
+    The forwarders with their MAC addresses and states, their own preemption, tracked objects,
+    timers and authentication are not reported; the driver's docstring names them, and a write
+    keeps them as held. A group that learns its virtual address from another member holds none.
+    """
+
+    balancing: GlbpBalancing | None  # None = no method configured
+    weighting: int | None  # None = none configured
+    weighting_lower: int | None  # below it this member stops forwarding
+    weighting_upper: int | None  # above it this member forwards again
+
+
 @dataclass
 class RedundancyGroup:
     """A first-hop-redundancy group — virtual IP + role on an interface.
 
     Behaviour is asserted via virtual-IP + role, not raw VRRP/HSRP internals.
+
+    The key is ``(interface, group_id, kind, family)``.
 
     ``""`` in *virtual_ip* or *interface* is "none": on a read, a group that prints no
     virtual address (or no interface), or a pair whose standby member holds none; on a write
@@ -383,8 +462,13 @@ class RedundancyGroup:
     refuses a non-empty set per value. ``()`` means the group holds no further address, never
     "not read" (a family whose cited pages do not show the form: below).
 
-    An IPv6 address in *virtual_ip* or *secondary_virtual_ips* is malformed (``ValueError``) in
-    every family.
+    An address of the other family in *virtual_ip* or *secondary_virtual_ips* is malformed
+    (``ValueError``). So are a GLBP group without *glbp*, a group of another kind with it, and a
+    threshold without *weighting*. An anycast gateway has no number of its own: *group_id* is the
+    VLAN id of its interface, on every family. A write with another number is a caller error
+    (``ValueError``), raised before any request. On an interface without a VLAN id a write is
+    refused per value, and a read that finds one raises the no-acknowledgement error naming the
+    interface, since a number would be made up.
 
     *priority* is the group's configured priority number in the family's own scale, as the
     driver's docstring states it with its source. On a read, ``None`` means no priority is
@@ -396,7 +480,8 @@ class RedundancyGroup:
       family's default for ``PRIMARY``, at or below it for ``SPARE``), or is refused per value
       (``NotSupportedError``, naming the number and the role): the role is read from the number
       on every family, so a disagreeing pair could not read back. A family with no priority
-      setting refuses a number per value;
+      setting refuses a number per value, and so does every family for an anycast gateway: it
+      holds no election, so its *priority* is ``None`` and no number stands behind its role;
     - ``None`` asks for no number of the caller's. Where the family's default agrees with
       *role*, the group then holds no number (a held one is removed), so a found group with
       none reads back with none. Where it does not (``PRIMARY`` over a default that reads
@@ -434,9 +519,9 @@ class RedundancyGroup:
     naming the group and the field. Its write refuses a value per value until the page shows
     the form.
 
-    The three fields after *interface* are required and keyword-only, with no default: a
-    construction that does not name them raises ``TypeError``. A test changes a group by reading
-    it and writing it back with the changed field.
+    *secondary_virtual_ips*, *priority*, *preempt* and *kind* are required and keyword-only, with
+    no default: a construction that does not name them raises ``TypeError``. A test changes a group
+    by reading it and writing it back with the changed field.
     """
 
     group_id: int
@@ -447,6 +532,9 @@ class RedundancyGroup:
     priority: int | None = field(kw_only=True)  # configured number, family's scale; None = none
     preempt: bool | None = field(kw_only=True)  # configured preemption; None = none configured
     enabled: bool = field(default=True, kw_only=True)  # the group's own switch; False = held off
+    kind: RedundancyKind = field(kw_only=True)  # part of the key
+    family: IpFamily = field(default=IpFamily.V4, kw_only=True)  # part of the key
+    glbp: GlbpSettings | None = field(default=None, kw_only=True)  # held exactly where kind is GLBP
 
 
 class RedundancyState(StrEnum):

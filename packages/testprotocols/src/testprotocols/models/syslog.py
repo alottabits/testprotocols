@@ -19,6 +19,7 @@ class SyslogRole(StrEnum):
     FLOWS = "flows"
     SECURITY = "security"
     URLS = "urls"
+    NONE = "none"  # no role in full; stands alone (``SyslogServer``)
 
 
 class SyslogTransport(StrEnum):
@@ -44,10 +45,27 @@ class SyslogServer:
     whose mappable roles do not cover every message it sends states the loss in its driver. A
     family that selects messages per role writes every role it can map for an empty list,
     reads those roles back, and refuses, per value, a role it cannot map
-    (``docs/archetypes/README.md``, "Per-value refusal"). A family with no selection per
-    destination accepts any roles and sends each destination what the device sends; on a
-    read it reports the roles whose messages it sends, at least ``SyslogRole.EVENT_LOG``,
+    (``docs/archetypes/README.md``, "Per-value refusal"). A family that can select per destination
+    in another form refuses such a role too. Only a family with no selection per destination accepts
+    any roles but ``SyslogRole.NONE`` and sends each destination what the device sends; on a read it
+    reports the roles whose messages it sends, at least ``SyslogRole.EVENT_LOG``,
     never an empty list.
+
+    A role is listed only where the destination receives all of its messages. A lowest severity does
+    not count against it: the role is listed, and the driver's docstring names the limit.
+    *other_messages* names, sorted and in the device's own words, the messages the destination
+    receives beside those roles, a part of a role among them; the driver's docstring says which role
+    such a word belongs to. ``()`` means that there are none. ``SyslogRole.NONE`` means that the
+    destination receives no role in full: with *other_messages* it receives those alone, with ``()``
+    nothing. It stands alone, and never means "switched off" (*enabled*).
+
+    On a write the destination receives what the record says and nothing else: a held one asked for
+    with the same words keeps them, and one asked for without them loses them. A word is written
+    where the family's form can state it, so that a removed destination can be put back; any other
+    word that the held destination does not carry is refused per value. ``NONE`` beside another role
+    is a ``ValueError``. A family with no selection per destination refuses ``NONE`` and any word
+    per value, and a family that cannot hold a destination without a selection refuses a request
+    for one.
 
     A family whose plane holds no port setting refuses a *port* other than the one it sends to per
     value (``docs/archetypes/README.md``, "Per-value refusal").
@@ -76,11 +94,10 @@ class SyslogServer:
     device may fill one in: the read then reports that transport, which is another key, and the
     driver's docstring states what is known of its family.
 
-    *vrf* is the routing instance the destination is reached in; ``None`` means the device's main
-    table. The main table has no name in this contract: a driver refuses the family's own name for
-    it per value, the message pointing to ``None``, and a read reports it as ``None``. A family with
-    no form for a routing instance refuses a *vrf* per value. A *vrf* that is well-formed but that
-    the device does not hold raises ``KeyError`` before anything is sent.
+    *vrf* is the routing instance the destination is reached in, by the rules of
+    ``docs/archetypes/README.md``, "One meaning of `vrf`". ``None`` is the same instance as for
+    routes and BGP. A family with no form for one refuses a *vrf* per value; where one list holds
+    for every instance of the device, the message says so.
 
     *tls_profile* is the device's own name of the object that decides how the server of a ``TLS``
     destination is verified (a TLS profile, an SSL policy, a trustpoint, a CA certificate); ``None``
@@ -117,5 +134,6 @@ class SyslogServer:
     roles: list[SyslogRole] = field(default_factory=list[SyslogRole])
     enabled: bool = field(default=True, kw_only=True)  # the destination's own state
     transport: SyslogTransport = field(default=SyslogTransport.UDP, kw_only=True)
-    vrf: str | None = field(default=None, kw_only=True)  # the routing instance; None = main table
+    vrf: str | None = field(default=None, kw_only=True)  # the instance; None = the default one
     tls_profile: str | None = field(default=None, kw_only=True)  # the device's TLS object; TLS only
+    other_messages: tuple[str, ...] = field(default=(), kw_only=True)  # in the device's words

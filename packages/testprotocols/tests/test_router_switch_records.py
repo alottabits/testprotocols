@@ -338,11 +338,13 @@ GAINED: list[tuple[str, str, str, str]] = [
         "models.sdwan_appliance",
         "StaticRoute",
         "``discard=True`` is a route with no next hop: the device drops the traffic. "
-        "``gateway`` and ``interface`` are then both ``None``; one given with ``discard=True``, "
-        "or both ``None`` with ``discard=False``, is malformed (``ValueError``) in every "
-        "family. A family that writes the route as a next hop through a null interface reads it "
-        "as ``discard=True`` and refuses that interface's name in ``interface`` per value, "
-        "naming ``discard``. A family that has no such route refuses ``True`` per value.",
+        "``gateway`` and ``interface`` are then both ``None``; one given with ``discard=True`` "
+        "is malformed (``ValueError``) in every family. So are both ``None`` with "
+        "``discard=False``, unless ``gateway_learned`` is ``True`` or ``gateway_vrf`` names "
+        "another instance. A family that writes the route as a next hop through a null "
+        "interface reads it as ``discard=True`` and refuses that interface's name in ``interface`` "
+        "per value, naming ``discard``. A family that has no such route refuses ``True`` per "
+        "value.",
     ),
     (
         "P8",
@@ -370,15 +372,17 @@ GAINED: list[tuple[str, str, str, str]] = [
         "models.sdwan_appliance",
         "StaticRoute",
         "The discard route of a destination is the entry whose ``gateway`` and ``interface`` "
-        "are both ``None``; no other entry has that key, so ``discard`` adds no argument to a "
-        "removal.",
+        "are both ``None``, whose ``gateway_learned`` is ``False`` and whose ``gateway_vrf`` is "
+        "``GatewayVrf.SAME_AS_ROUTE``; no other entry has that key, so ``discard`` adds no "
+        "argument to a removal.",
     ),
     (
         "P8",
         "static_routes",
         "StaticRoutes.add_static_route",
         "An entry whose ``gateway`` and ``interface`` are both ``None`` is malformed "
-        "(``ValueError``) unless ``discard`` is ``True``.",
+        "(``ValueError``) unless ``discard`` or ``gateway_learned`` is ``True``, or "
+        "``gateway_vrf`` names another instance.",
     ),
     (
         "P8",
@@ -406,8 +410,13 @@ GAINED: list[tuple[str, str, str, str]] = [
         "static_routes",
         "StaticRoutes.remove_static_route",
         "``gateway=None`` with ``interface=None`` names the discard route of the destination, "
-        "whatever its ``discard_notice``. A setting that decides the notice for every discard "
-        "route stays as held.",
+        "whatever its ``discard_notice``, and with ``gateway_learned=True``",
+    ),
+    (
+        "P8",
+        "static_routes",
+        "StaticRoutes.remove_static_route",
+        "A setting that decides the notice for every discard route stays as held.",
     ),
     (
         "P9",
@@ -623,22 +632,21 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P14",
         "gateway_redundancy",
         "GatewayRedundancy",
-        "The capability covers the IPv4 groups. An IPv6 group is not listed, no member selects "
-        "it, and every write leaves it as held: the key names no address family, and an IPv6 "
-        "group may carry the number of an IPv4 group on the same interface.",
+        "A driver that does not cover the IPv6 groups refuses ``IpFamily.V6`` per value, leaves "
+        "those groups out of ``list_groups``, keeps them as held on every write, and says so.",
     ),
     (
         "P14",
         "gateway_redundancy",
         "GatewayRedundancy.list_groups",
-        "Return every IPv4 redundancy group",
+        "Return every redundancy group, of every kind and address family",
     ),
     (
         "P14",
         "models.switch_routing",
         "RedundancyGroup",
-        "An IPv6 address in *virtual_ip* or *secondary_virtual_ips* is malformed "
-        "(``ValueError``) in every family.",
+        "An address of the other family in *virtual_ip* or *secondary_virtual_ips* is malformed "
+        "(``ValueError``).",
     ),
     (
         "P15",
@@ -1115,7 +1123,7 @@ def test_p11_a_line_with_an_order_of_its_own() -> None:
 
 def test_p12_a_separate_accounting_secret() -> None:
     names = [f.name for f in dataclasses.fields(AaaServerConfig)]
-    assert names[-3:] == ["secret", "acct_secret", "enabled"]
+    assert names[5:8] == ["secret", "acct_secret", "enabled"]
     field = _field(AaaServerConfig, "acct_secret")
     assert (field.type, field.default, field.kw_only, field.repr) == (
         "Secret | None",
@@ -1125,7 +1133,7 @@ def test_p12_a_separate_accounting_secret() -> None:
     )
     for member in (AaaClient.add_server, AaaClient.update_server):
         parameters = inspect.signature(member).parameters
-        assert list(parameters)[-2:] == ["acct_secret", "enabled"]
+        assert list(parameters)[-3:-1] == ["acct_secret", "enabled"]
         assert parameters["acct_secret"].annotation == "str | Secret | None"
         assert parameters["acct_secret"].default is None
         assert parameters["acct_secret"].kind is inspect.Parameter.KEYWORD_ONLY
@@ -1162,7 +1170,7 @@ def test_new_names_are_exported(package: object, name: str) -> None:
             "docs/architecture/precise-types-design.md",
             (
                 "A second exception to rule 2, beside `SecretForm`: `DiscardNotice`",
-                "The exception holds for this enum only.",
+                "The exception was for this enum only; those",
             ),
         ),
         (
@@ -1214,7 +1222,8 @@ def test_new_names_are_exported(package: object, name: str) -> None:
             "docs/archetypes/README.md",
             (
                 "`SwitchQos.get_port_rules`, which has no write, also returns the rules",
-                "`GatewayRedundancy` covers the IPv4 groups only",
+                "a driver of `GatewayRedundancy` that does not cover the IPv6 groups leaves them "
+                "out and says so",
                 "`docs/proposals/2026-12-25-router-and-switch-records.md`, P4 and P14",
                 "Fourth, a port that holds a QoS rule list other than the one "
                 "`SwitchQos.set_rules` manages, where the managed list could take effect there "

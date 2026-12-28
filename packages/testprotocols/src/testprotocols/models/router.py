@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import time
-from enum import StrEnum
+from enum import Enum, StrEnum
 
 from testprotocols.models.networking import Secret
 from testprotocols.models.sdwan_appliance import RuleProtocol
@@ -240,43 +240,100 @@ class ProbeSchedule:
     age_out_s: int | None = None  # None = the device never deletes the probe by itself
 
 
+class EchoCount(Enum):  # request and result
+    """The echoes per run of a probe that holds no number of its own (``ProbeConfig.echo_count``).
+
+    ``UNSTATED``: the probe holds no number, and the family's documentation states no default. In a
+    request it is that same state, no number of its own: the driver writes none and removes a held
+    one. It never says that the caller cannot tell. A plain ``Enum``, not a ``StrEnum``, as
+    ``LocalAccounts`` is.
+    """
+
+    UNSTATED = "unstated"  # the probe holds none and the documentation states no default
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProbeKey:
+    """The key of one probe, in the fields of ``ProbeConfig``.
+
+    ``probe_id`` is ``None``, never a copy of the name, where the name is the key: select by
+    ``probe_id`` where it is given, else by ``name`` and ``owner``.
+    """
+
+    name: str | None  # None = the device holds no name for the probe
+    owner: str | None  # None = no owner other than the driver's is part of the key
+    probe_id: str | None  # None = the name is the key
+
+
 @dataclass(frozen=True)
 class ProbeConfig:
     """A probe the device holds, as ``ReachabilityProbe`` writes and reads it.
 
-    *name* is the key. *target* is an IP address the probe sends ICMP echoes to. *source* is a
-    source address the device holds, in address form only. *interval_s* is the time between probe
-    runs; ``None`` means that the probe runs once each time it is started. *timeout_ms* is how long
-    a run waits for a reply, ``None`` the family's default. On a write these are caller errors
-    (``ValueError``, before any request): a *name* that is empty, blank or contains a line break; a
-    *target* or *source* that is not an address; a *source* of another address family than the
-    *target*; a *source* of ``0.0.0.0`` or ``::``; a *vrf* given as the empty string; an
-    *interval_s* below 1; a negative *timeout_ms*. A well-formed value a family cannot hold is
-    refused per value (``NotSupportedError``) after these checks; a *timeout_ms* of 0 is a value,
-    refused per value where the family cannot set it. *vrf* is the routing instance the probe runs
-    in, in the vocabulary of ``RouteEntry.vrf``; ``None`` means no instance is named — the device's
-    main table. The main table has no name in this contract: a driver refuses the family's own name
-    or number for it per value (``NotSupportedError``) before any write, the message pointing to
-    ``None``; a read reports the main table as ``None``, never by a name. *enabled* is the caller's
-    choice, read from the configuration: ``True`` means the device holds the probe scheduled, also
-    while it waits for its start time or its trigger and after its lifetime has passed; ``False``
-    means it holds the probe not scheduled (no schedule, or its own switch off). *schedule* is the
-    schedule the device holds for the probe. A probe not scheduled reads each setting the device
-    still holds, and the default for every other. A delay after the probe or the device starts is
-    not a start time: it is not reported, and a write keeps it as held. A delay the schedule holds
-    as its start, in place of "now", is a start this record cannot state
-    (``ReachabilityProbe.list_probes``). Whether the device is running the probe now, and what it
-    found, are read through ``ReachabilityProbe.get_probe_state``. Neither field is part of the key.
+    On a family that names its probes the key is ``(owner, name)``. On a family that numbers them
+    the key is ``probe_id``, and ``name`` is a label. ``name`` is ``None`` where the device holds no
+    name for the probe.
+
+    ``owner`` is the first part of a two-part name. ``None``: no owner other than the driver's is
+    part of the key. It does not say who made the probe. The driver's docstring names its own owner;
+    that name as a value is refused per value, the message pointing to ``None``. A family without
+    such a part refuses every other value than ``None``. A free text that the device calls "owner"
+    is not this field, and the driver's docstring says that it is not reported.
+
+    ``probe_id`` is the identifier the device keeps the probe under, where that is not its name;
+    ``None`` where the name is the key. A family without one refuses any other value.
+
+    ``source_interface`` is the interface whose address the probe sends from. ``None``: the probe
+    names none, on a read and on a write. It is not the egress interface that ``set_probe`` derives
+    from the route to the target; that one is not read here. A family whose probe holds either
+    ``source`` or ``source_interface``, but not both at once, refuses both together. A
+    *source_interface* takes the place of a held *source* there.
+
+    ``echo_count`` is the number of echoes in one run. A read gives the number held, or the default
+    the family's documentation states; ``EchoCount.UNSTATED`` where the probe holds none and the
+    documentation states no default; ``None`` only where the family, or the probe's type, has no
+    such setting. ``None`` on a write makes no statement: a held probe keeps its number, and a new
+    one gets the number the driver's docstring names. ``UNSTATED`` on a write leaves the probe
+    without a number of its own, a held one included; a family whose read never gives it refuses it
+    per value. A family without the setting refuses both.
+
+    An *owner*, *probe_id* or *source_interface* that is empty, blank or contains a line break, an
+    *owner* without a *name*, and an *echo_count* below 1 are caller errors (``ValueError``).
+
+    *target* is an IP address the probe sends ICMP echoes to. *source* is a source address the
+    device holds, in address form only. *interval_s* is the time between probe runs; ``None`` means
+    that the probe runs once each time it is started. *timeout_ms* is how long a run waits for a
+    reply, ``None`` the family's default. On a write these are caller errors (``ValueError``, before
+    any request): a *name* that is empty, blank or contains a line break; a *target* or *source*
+    that is not an address; a *source* of another address family than the *target*; a *source* of
+    ``0.0.0.0`` or ``::``; a *vrf* given as the empty string; an *interval_s* below 1; a negative
+    *timeout_ms*. A well-formed value a family cannot hold is refused per value
+    (``NotSupportedError``) after these checks; a *timeout_ms* of 0 is a value, refused per value
+    where the family cannot set it. *vrf* is the routing instance the probe runs in, in the
+    vocabulary of ``RouteEntry.vrf``; ``None`` is the instance the driver works in by default, which
+    its docstring names; it has no other name here (``docs/archetypes/README.md``, "One meaning of
+    ``vrf``"). *enabled* is the caller's choice, read from the configuration: ``True`` means the
+    device holds the probe scheduled, also while it waits for its start time or its trigger and
+    after its lifetime has passed; ``False`` means it holds the probe not scheduled (no schedule, or
+    its own switch off). *schedule* is the schedule the device holds for the probe. A probe not
+    scheduled reads each setting the device still holds, and the default for every other. A delay
+    after the probe or the device starts is not a start time: it is not reported, and a write keeps
+    it as held. A delay the schedule holds as its start, in place of "now", is a start this record
+    cannot state (``ReachabilityProbe.get_probe``). Whether the device is running the probe now, and
+    what it found, are read through ``ReachabilityProbe.get_probe_state``.
     """
 
-    name: str  # the key
+    name: str | None  # the key, or a label where probe_id is the key; None = the probe has none
     target: str  # an IP address; ICMP echo only
     source: str | None = None  # a source address the device holds
     interval_s: int | None = 60  # None = one run each time it is started
     timeout_ms: int | None = None
-    vrf: str | None = None  # the routing instance; None = the main table
+    vrf: str | None = None  # the routing instance; None = the driver's default
     enabled: bool = field(default=True, kw_only=True)  # True = held scheduled
     schedule: ProbeSchedule = field(default=ProbeSchedule(), kw_only=True)
+    owner: str | None = field(default=None, kw_only=True)  # first part of a two-part name
+    probe_id: str | None = field(default=None, kw_only=True)  # None = the name is the key
+    source_interface: str | None = field(default=None, kw_only=True)  # None = names none
+    echo_count: int | EchoCount | None = field(default=None, kw_only=True)  # per run, 1 or more
 
 
 class ProbeVerdict(StrEnum):

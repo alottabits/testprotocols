@@ -1,7 +1,8 @@
 """Firewall-domain data models.
 
 Shared across the ``packet_filter``, ``firewall``, ``nat``,
-``conntrack``, ``firewall_zones``, and ``sdwan_policy_manager`` templates.
+``conntrack``, ``firewall_zones``, and ``sdwan_policy_manager`` templates, with the records of the
+policy routes (``site_to_site_vpn``) and of an appliance's rule table (``l3_firewall``).
 Transport-agnostic: drivers translate these structures into iptables /
 nftables / pf / TR-069 / vendor CLI as appropriate.
 """
@@ -12,7 +13,14 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from testprotocols.models.ports import PortRange
-from testprotocols.models.sdwan_appliance import RuleProtocol
+from testprotocols.models.sdwan_appliance import (
+    FlowMatch,
+    L3Rule,
+    L7Rule,
+    RuleProtocol,
+    UrlPattern,
+)
+from testprotocols.models.switch import RuleInterface
 
 
 class DefaultAction(StrEnum):
@@ -383,3 +391,120 @@ class ZonePolicy:
     dst_zone: str
     action: DefaultAction | str
     enabled: bool = field(default=True, kw_only=True)
+
+
+@dataclass(frozen=True, kw_only=True)
+class InterfaceGroup:
+    """A named group of interfaces that firewall rules can refer to
+    (``FirewallZones.list_interface_groups``, read-only).
+
+    *is_zone* says whether ``FirewallZones.list_zones`` returns it. *interfaces* are its members,
+    sorted; ``None``: the device works them out itself (a built-in group, or one that takes in or
+    leaves out other groups), and the driver's docstring says how to see them.
+    """
+
+    name: str
+    interfaces: tuple[str, ...] | None  # sorted; None = the device works them out itself
+    is_zone: bool  # list_zones returns it
+
+
+# --- Policy routes ---
+
+
+class PolicyRouteAction(StrEnum):
+    """What a policy route does with a flow (``PolicyRoute.action``)."""
+
+    NEXT_HOP = "next_hop"
+    INTERFACE = "interface"  # a tunnel interface included
+    TUNNEL = "tunnel"  # a tunnel or label-switched path that is no interface
+    TABLE = "table"  # looked up in another routing table or instance
+    DROP = "drop"
+    EXEMPT = "exempt"  # not policy routed: the ordinary routing decides
+    UNKNOWN = "unknown"  # the driver does not recognise the action
+
+
+class PolicyRouteTraffic(StrEnum):
+    """Whose traffic a policy route acts on (``PolicyRoute.traffic``)."""
+
+    RECEIVED = "received"  # traffic that arrives on an interface
+    OWN = "own"  # traffic the device itself sends
+    UNSTATED = "unstated"  # the family does not say which
+
+
+@dataclass(frozen=True, kw_only=True)
+class PolicyRoute:
+    """One entry by which the device forwards a flow otherwise than its routing table or its tunnels
+    would (``SiteToSiteVpn.get_policy_routes``, read-only).
+
+    *match* is what the entry matches; ``None`` where it has conditions and no ``FlowMatch`` field
+    states any. *unreported_matches* names each condition no field states, also one on the routing
+    table (an action taken only where no route is found). *action* is the kind of what the entry
+    does with the flow, *target* the rest in the device's own words: the address, the interface, the
+    table; ``()`` where the action names none. Where an entry holds several actions, *action* is the
+    first the device tries and *target* names what they lead to in that order, one element each. An
+    entry that matches and has no forwarding action is ``EXEMPT``. With ``UNKNOWN``, *target* holds
+    the device's words for the action, as one element.
+
+    *traffic* says whose traffic the entry acts on. *interfaces* are those the traffic arrives on,
+    sorted by name and then by the kind's value; ``()`` means every interface. With ``OWN`` it is
+    always ``()``, and says nothing.
+
+    *enabled* is the entry's own administrative state. *is_exclusion* marks an entry that
+    ``SiteToSiteVpn.get_vpn_exclusions`` returns.
+    """
+
+    match: FlowMatch | None  # None = conditions are held and no field of the match states any
+    action: PolicyRouteAction
+    target: tuple[str, ...]  # the device's own words; () = the action names none
+    traffic: PolicyRouteTraffic
+    interfaces: tuple[RuleInterface, ...]  # () = every interface; with OWN always ()
+    enabled: bool  # the entry's own state; False = held off
+    is_exclusion: bool  # get_vpn_exclusions returns it
+    unreported_matches: tuple[str, ...]  # () = none
+
+
+# --- The rule table of an appliance ---
+
+
+class PolicyListName(StrEnum):
+    """A rule list of this contract, by the read that returns it (``PolicyTableRule.lists``)."""
+
+    OUTBOUND = "outbound"  # L3Firewall.get_outbound_rules
+    INBOUND = "inbound"  # L3Firewall.get_inbound_rules
+    VPN = "vpn"  # L3Firewall.get_vpn_rules
+    APPLICATION = "application"  # L7Firewall.get_rules
+    URL = "url"  # ContentFiltering.get_url_patterns
+
+
+@dataclass(frozen=True, kw_only=True)
+class PolicyTableRule:
+    """One rule of an appliance's rule table (``L3Firewall.get_rule_table``, read-only).
+
+    *lists* names every list whose read returns the rule, one or several; ``()`` means that none
+    does. *rule* is equal to the one that read returns; where *lists* is empty it is an ``L7Rule``
+    if the rule matches an application, else an ``L3Rule``. *ingress* and *egress* hold the
+    interfaces, interface lists or zones the rule names on each side, each with its kind
+    (``RuleInterface``, as in ``TableRule``), sorted by name and then by the kind's value; ``()``
+    means that it names none: every one. *enabled* is the rule's own state; where *rule* has that
+    field, the two agree. *unreported_matches* names the conditions that neither *rule* nor another
+    field here states, for a record without such a field (``UrlPattern``); it is ``()`` where *rule*
+    names them itself.
+
+    *is_default* marks what the device holds as the answer for traffic no other rule matched: a rule
+    of a default set, or a policy's default action. It stands behind every rule it is the answer
+    for: behind the whole table, behind the other policy sets of a stack (the rules of the default
+    set in their own order), or behind the rules of its own pair of zones. What the device does
+    without any setting is stated in the driver's docstring.
+
+    *policy* is the device's name of the policy or policy set that holds the rule; ``None`` where
+    the family has neither.
+    """
+
+    rule: L3Rule | L7Rule | UrlPattern
+    lists: tuple[PolicyListName, ...]  # () = no list read returns the rule
+    ingress: tuple[RuleInterface, ...]  # () = the rule names none: every one
+    egress: tuple[RuleInterface, ...]  # () = the rule names none: every one
+    enabled: bool  # the rule's own state; False = held off
+    is_default: bool  # the answer for traffic no other rule matched
+    unreported_matches: tuple[str, ...]  # what neither rule nor another field states; () = none
+    policy: str | None  # the policy or policy set that holds the rule; None = the family has none

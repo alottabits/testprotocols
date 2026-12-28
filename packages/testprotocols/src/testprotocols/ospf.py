@@ -24,10 +24,10 @@ class Ospf(Protocol):
     routing instance it serves and its OSPF version. The device's own process ID or name is a label
     (``OspfProcess.device_id``), never an argument.
 
-    *vrf* is in the vocabulary of ``RouteEntry.vrf``; ``None`` is the main table. The family's own
-    name or number for the main table is refused per value (``NotSupportedError``), the message
-    pointing to ``None``. The empty string is malformed (``ValueError``). An instance the device
-    does not hold raises ``KeyError``, from the driver's own read before any write; no member
+    *vrf* is in the vocabulary of ``RouteEntry.vrf``; ``None`` is the instance the driver works in
+    by default, which its docstring names; it has no other name here (``docs/archetypes/README.md``,
+    "One meaning of ``vrf``"). The empty string is malformed (``ValueError``). An instance the
+    device does not hold raises ``KeyError``, from the driver's own read before any write; no member
     creates one. A family that runs no OSPF process per instance refuses every non-``None`` *vrf*
     per value, and so does a driver that does not reach one yet, which its docstring states.
 
@@ -58,6 +58,10 @@ class Ospf(Protocol):
         family whose OSPFv3 process holds a block for each address family, a process with no block
         is one entry, with ``NONE``. The listing does not raise because a process holds something
         ``OspfConfig`` cannot state. An empty list means the device holds no OSPF process.
+
+        Where one management interface serves several devices, the list holds the processes of the
+        device the driver manages. A process that only another device can run is that device's and
+        is not listed.
 
         On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
         counts for this member, a process of another virtual device or logical system, which no
@@ -133,6 +137,10 @@ class Ospf(Protocol):
         The reported fields are written; an object in the record is created or updated in place,
         one absent is removed only if the read reports it; unreported parameters keep their
         values (``docs/archetypes/README.md``, "Read and write reach").
+
+        A write that adds or removes a network statement is sent, also while an interface is
+        unplaced: that interface may join or leave OSPF with it. ``OspfConfig.unplaced_interfaces``
+        names it before and after the write.
 
         Reading the configuration back (``get_ospf_config``) reports areas and interfaces in no
         particular order; area IDs read in the dotted form; and a device that derives areas from its
@@ -221,9 +229,8 @@ class Ospf(Protocol):
         ``set_ospf_config(None, version=...)`` removes it or fails naming it, never returning as if
         none were held.
 
-        On a family that ``GAPS.md`` (2026-12-26, "objects that a read leaves out on some families")
-        counts for this member, an interface whose subnet the configuration does not state is left
-        out of this read, for now; the driver's docstring says so.
+        An interface for which the configuration does not tell whether the process runs on it is
+        named in ``OspfConfig.unplaced_interfaces``; the read does not raise for such an interface.
 
         Deprecated: the call without *version*; pass *version*. At removal *version* becomes
         required. Removal not before the first release 6 months after the release that deprecates

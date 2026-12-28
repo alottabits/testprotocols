@@ -312,3 +312,23 @@ capability whole), and 2 of 5 appliance families. 7 establish the notice (1 of t
 only) and 8 read and take `UNSTATED` only until a page or a device settles it; the other 4 refuse
 `discard=True` per value. A next hop learned from DHCP and a next hop in
 another routing instance keep raising.
+
+**2026-12-27 — the routes of every instance; the followed probe by its whole key; a learned next
+hop and one in another instance.** The probes-and-routes-shown proposal
+(`docs/proposals/2026-12-27-probes-and-routes-shown.md`, P2 to P5; its `feat:` PR) and the
+every-rule-shown proposal (`docs/proposals/2026-12-27-every-rule-shown.md`, P1) replace these
+statements above, which stand as first written: that `None` is the main table (it is the instance
+the driver works in by default, which its docstring names), that the key has four parts, and that
+a next hop learned from DHCP and a next hop in another instance keep raising. The key is *vrf*,
+*destination_cidr*, *gateway*, *interface*, *gateway_learned* and *gateway_vrf*. Counts are of
+the 20 reference drivers that implement the capability, from the proposals.
+
+`list_vrfs` lists the instances the device holds. `list_static_routes` reports the routes of
+every instance; this is new on 3 of the 5 appliance families, and on 2 of them the list can raise
+where it did not. `gateway_learned`: 9 of the 20 hold a next hop learned by DHCP or PPP (5
+router, 2 switch and 2 appliance families), and the others refuse `True`. `gateway_vrf`: 8 hold a
+next hop in another instance (5 router, 2 switch and 1 appliance), and the others refuse every
+value but `GatewayVrf.SAME_AS_ROUTE`. *probe_owner* is filled on 3 router families and *probe_id*
+on 2; neither is part of the route's key. On 3 router families a tracking object stands between
+the route and the probe: the driver uses the one that follows the probe and creates one where
+there is none (`docs/archetypes/README.md`, "No side effects", 4, the stated exception).

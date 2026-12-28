@@ -282,8 +282,8 @@ lists it) and 3 of the 5 appliance families (2 report it, 1 that left it out lis
 resending it on every write); the other 2 appliance families read `True` and refuse `False` per
 value (1 has no form, 1 until its form is established). `ipv4_unicast` is held on 5 of the 8
 router families, which read and write it; the others read `True` and refuse `False`. A stop or
-activation held on a peer group, a template or the process is another object's setting and plays
-no part. `BgpPeerStatus.admin_stopped` stays the operational report of the session and is never
+activation held on a peer group or a template counted as another object's setting; this changed on
+2026-12-28 (below). `BgpPeerStatus.admin_stopped` stays the operational report of the session and is never
 filled from the configured setting, which is `BgpNeighbor.enabled`; the field `admin_stopped_basis`
 and the enum `AdminStopBasis` of the delta of 2026-12-07 are not shipped, since the two kinds of
 state no longer share a field and the basis has nothing left to name. A neighbour held stopped keeps its
@@ -335,3 +335,39 @@ beside its read; both take `vrf`. 6 of the 18 families hold the setting (5 route
 switch family) and 5 can write it; the other 12 refuse both members. On the 2 whose protocols
 hold no router ID of their own, the configured BGP router ID reads `None` and refuses a value.
 `BgpWhiteBox.reset_session` takes `vrf` and never resets the same address in another instance.
+
+**2026-12-27 — the rules that decide what is advertised, and neighbours accepted from a range.**
+The lan-and-routing-records proposal (`docs/proposals/2026-12-27-lan-and-routing-records.md`, P4
+and P5; its `feat:` PR) adds two fields to `BgpConfig`. `advertisement_rules` holds every rule
+beside the single networks of `advertised_networks` that decides what the process advertises, in
+the device's order, a redistribution included; it is read, not written: a write takes `None`,
+which makes no statement, or the held value. A single network that a rule accepts without a condition
+stands in `advertised_networks` only where the acceptance announces it by itself; on a family that
+announces by a statement of its own it is a rule (the proposal's "Design delta"). All 18 families that implement `Bgp` report it, and
+a redistribution no longer makes the read raise on the 4 where it did. `neighbor_ranges` holds
+the ranges from which the process accepts neighbours that are not configured one by one: 13 of
+the 18 hold them (8 router, 4 switch and 1 appliance family), and the others read `()` and refuse
+one per value. A range has a switch of its own for IPv4 unicast routes,
+`BgpNeighborRange.ipv4_unicast` (the proposal's "Design delta (2026-12-27)"): 12 of the 13 hold the
+setting, most of them in the peer group of the range, and the other reads `True` and refuses `False`.
+The session of such a neighbour is in no read (`GAPS.md`, 2026-12-27).
+
+**2026-12-28 — `enabled` and `ipv4_unicast` state the setting that applies.** On `BgpNeighbor` and
+`BgpNeighborRange` alike each states the entry's own setting, else that of its peer group or
+template, else the device's default (the own-state proposal's "Design delta (2026-12-28)"). Both are
+settings: `ipv4_unicast` `True` says that the exchange is switched on, also with no route to
+exchange or the session down. A write that changes a value writes the neighbour's own setting and
+never its group. A neighbour the request states ends with the values stated for it, also where the
+same request changes its group through a range. The group itself, and which group a neighbour is in, are in no read yet
+(`GAPS.md`, 2026-12-28).
+
+`vrf` `None` is the instance the driver works in by default
+(`docs/proposals/2026-12-27-every-rule-shown.md`, P1), in place of "the main table" above; "main
+table" stays for the process that serves every instance on the 7 families with one process. Two
+appliance families that refused a *vrf* now take the names `list_bgp_processes` gives, so 14 of
+the 18 take one.
+
+On 1 of the 7 families with one process a redistribution names its instance, as a neighbour does.
+There a section is the neighbours and the redistributions of the instance: one with a
+redistribution only is listed and reads without neighbours, its last neighbour can be removed
+while a redistribution stays, and `None` removes both.
