@@ -446,8 +446,8 @@ class PolicyRoute:
     the device's words for the action, as one element.
 
     *traffic* says whose traffic the entry acts on. *interfaces* are those the traffic arrives on,
-    sorted by name and then by kind; ``()`` means every interface. With ``OWN`` it is always ``()``,
-    and says nothing.
+    sorted by name and then by the kind's value; ``()`` means every interface. With ``OWN`` it is
+    always ``()``, and says nothing.
 
     *enabled* is the entry's own administrative state. *is_exclusion* marks an entry that
     ``SiteToSiteVpn.get_vpn_exclusions`` returns.
@@ -484,11 +484,11 @@ class PolicyTableRule:
     does. *rule* is equal to the one that read returns; where *lists* is empty it is an ``L7Rule``
     if the rule matches an application, else an ``L3Rule``. *ingress* and *egress* hold the
     interfaces, interface lists or zones the rule names on each side, each with its kind
-    (``RuleInterface``, as in ``TableRule``), sorted by name and then by kind; ``()`` means that it
-    names none: every one. *enabled* is the rule's own state; where *rule* has that field, the two
-    agree. *unreported_matches* names the conditions that neither *rule* nor another field here
-    states, for a record without such a field (``UrlPattern``); it is ``()`` where *rule* names them
-    itself.
+    (``RuleInterface``, as in ``TableRule``), sorted by name and then by the kind's value; ``()``
+    means that it names none: every one. *enabled* is the rule's own state; where *rule* has that
+    field, the two agree. *unreported_matches* names the conditions that neither *rule* nor another
+    field here states, for a record without such a field (``UrlPattern``); it is ``()`` where *rule*
+    names them itself.
 
     *is_default* marks what the device holds as the answer for traffic no other rule matched: a rule
     of a default set, or a policy's default action. It stands behind every rule it is the answer

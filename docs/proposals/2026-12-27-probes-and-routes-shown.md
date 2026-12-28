@@ -5,7 +5,7 @@
 | Date | 2026-12-27 |
 | Use case | `probes-and-routes-shown` — maintainer-originated: a test sees every ICMP-echo probe and every static route the device holds, whoever made it and whichever network it is in, before 0.14.0 |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -228,7 +228,7 @@ unless ``None`` is another instance there; instance 0 then reads ``"0"``, and is
   - `docs/archetypes/README.md`, "No side effects", **added** to 4:
     > One stated exception: a route bound to a probe that no tracking object follows (`StaticRoutes.add_static_route`).
     > The driver creates the object: no function of the contract does, and a refusal would leave the probe unusable.
-    > The exception covers rule 2 too: the object has no read and no removal of its own, and
+    > The exception covers rules 2 and 3 too: the object has no read and no removal of its own, and
     > `ReachabilityProbe.remove_probe` is its way back.
   - `add_static_route` and `remove_static_route`, **added**:
     > A tracking object the driver created for a route stays when the route goes, since something else may have come to
@@ -346,9 +346,9 @@ unless ``None`` is another instance there; instance 0 then reads ``"0"``, and is
   > gateway, which is also the exit interface, or ``None`` where the entry names none. ``gateway`` or ``discard=True``
   > beside it is malformed (``ValueError``) in every family. A family whose entry must name the interface refuses
   > ``None`` per value, and one whose entry cannot name it refuses an interface per value. A family without such a
-  > route refuses ``True`` per value. The driver's docstring names the protocols its form covers, and on that family
-  > ``True`` covers those alone. An entry over an interface with another protocol reads ``True`` too: the field says
-  > what the entry holds, not that a gateway was learned. A default route that a DHCP or PPP client installs by itself
+  > route refuses ``True`` per value. ``True`` says that the entry holds the family's form, whose protocols the
+  > driver's docstring names. It reads so over an interface with another protocol too, where the entry gives no
+  > gateway. A default route that a DHCP or PPP client installs by itself
   > is no static entry and is not listed.
 
   `gateway` and `interface` both `None` is then no longer malformed, here and in `add_static_route`. The field joins the
@@ -503,9 +503,9 @@ change the key of a route.
 
 Notes: N1 and N2 are in the Mechanism lines of P1 and P3, N3 in P5 with the key, N4 in `ProbeConfig`, N5 in P4.
 
-## After round 2 — response to conditions
+## After round 2 — response to notes
 
-The second review approves. Its one condition, C1 on the reference drivers, is bound to the `feat:` PR (Verification).
+The second review approves with conditions. Its one condition, C1 on the reference drivers, is bound to the `feat:` PR (Verification).
 
 | Note | Resolution | Where |
 | --- | --- | --- |
@@ -514,6 +514,21 @@ The second review approves. Its one condition, C1 on the reference drivers, is b
 | N3 (P4) | `True` stands for the protocols of the family's form alone | P4, `StaticRoute` |
 | N4 (P4) | PPP is named, as the answer to C6 of the first review | Decisions of the maintainer |
 | N5 (P3, P5) | The document that replaces the sentence is named | Summary, **Order** |
+
+## Outcome
+
+Decided by the maintainer on 2026-12-28, after the last review, which accepted every item with one condition, C1, on the reference drivers.
+Each row names what binds the `feat:` PR. The document was merged on that day without this section; the `feat:` PR adds it.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P2 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P3 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P4 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P5 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+
+Its notes are folded in: N1 in `docs/architecture/precise-types-design.md`, N2 in P2, N3 in P4, N4 in the heading above.
 
 ## Review response (testprotocols review team, 2026-12-27)
 
@@ -774,3 +789,88 @@ Not touched by the delta; carried from 54f727d.
 - N3 (P4): on the seven families whose form names DHCP alone, an entry written over a PPP interface is sent (`:363-364`), and it reads `gateway_learned=True` although that family takes no gateway from PPP. The field text already points to the driver's docstring for the protocols. It could also say that `True` covers only those protocols on that family.
 - N4 (P4): "Decisions of the maintainer" (`:477`) still says "A next hop learned by DHCP (P4)". Add PPP, or say that the widening answers C6 of the first review.
 - N5 (P3, P5): in **Order** (`:38`), "It replaces" can refer to this proposal, the `feat:` PR or `every-rule-shown` P1. Name the document whose text replaces the `StaticRoute.vrf` sentence.
+
+<!-- reviewer: reviewing-change-proposals sha: dc6ec048132ad29dfed931e1cae1ae8dae80253d kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve-with-conditions review on 806776a; not a round.
+
+The delta answers the five notes of that review (N1 to N5) and adds a table that lists the answers. It does not touch the one condition, which is deferred to the `feat:` PR. No item escalates. The delta adds no member, no signature, no field, no placement and no recorded decision. It only changes docstring text, a comment on `EchoCount` and two sentences of the record. It raises no new condition.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | `EchoCount` is marked request and result, and its docstring says what `UNSTATED` means on a write. No new finding beyond N1. The reference drivers remain (C1) |
+| P2 | accept with conditions | yes | The "No side effects" 4 exception now covers rule 2 and names `remove_probe` as the way back. See N2. The drivers remain (C1) |
+| P3 | accept with conditions | yes | **Order** names `every-rule-shown` as the document that replaces the `StaticRoute.vrf` sentence. Checked against PR #146. The drivers remain (C1) |
+| P4 | accept with conditions | yes | The `gateway_learned` text now states that the field records what the entry holds: a setting, not a finding. Decisions now name PPP. See N3. The drivers remain (C1) |
+| P5 | accept with conditions | yes | As P3 |
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | `docs/proposals/2026-12-27-probes-and-routes-shown.md:476-481`: the Verification section still binds every reference driver to the `feat:` PR (8 routers, 7 switches with one refusing `StaticRoutes` whole, 5 appliances), in the plugin driver shape, with every call acknowledged and nothing read back. `:508` restates this. Only that PR can discharge it |
+
+### 0. Neutrality
+
+Met. The delta changes only the one proposal file. Its new text names contract symbols (`EchoCount`, `DiscardNotice`, `LocalAccounts`, `ReachabilityProbe.remove_probe`) and no vendor. It adds no identifier of an organisation, site, host, address, person or ticket.
+
+### 1. Recorded decisions
+
+- **P3, P5** (`:37-40`): the replacement of the `StaticRoute.vrf` sentence is now attributed to `docs/proposals/2026-12-27-every-rule-shown.md`. That document is not on `main` and not in this PR. I read it at the head of PR #146: its P1, under "Replaced", replaces the same sentence with the same text. The attribution is true. Acceptance still depends on that item, so this document reopens nothing by itself.
+- **Decisions of the maintainer** (`:488-489`): the P4 line now says PPP was added to answer C6 of the first review. This records how the decision came about and does not reopen it.
+- **P2** (`:231-232`): the stated exception to "No side effects" 4 is widened to rule 2. It keeps the "One stated exception" form, with its argument, on the maintainer's decision of 2026-12-27. See N2 on rule 3.
+
+### 2. Vendor and tool neutrality
+
+Not touched; carried from 806776a.
+
+### 3. Placement ladder walked
+
+Not touched; carried from 806776a. The new docstring of `EchoCount` and the marking `# request and result` change no rung.
+
+### 4.–6. Home and overlap
+
+Not touched; carried from 806776a.
+
+### 7. One consumer, and why now
+
+Not touched; carried from 806776a. The corpus impact is unchanged, so C1 stands.
+
+### 8. Every write verifiable
+
+- **`set_probe` with `EchoCount.UNSTATED`** (`:107-109`): in a request it now means "no number of its own": the driver writes none and removes a held one. That is the state `get_probe` reports (`:96-100`). The refusal per value on families whose read never gives it stays in the `ProbeConfig` text. Met.
+- **The tracking object of P2** (`:228-235`): rule 2 of "No side effects" asks for a read, a write and a removal of a thing a write depends on. The exception now says the object has none of its own and that `remove_probe` is its way back. `remove_probe` takes the object only when no route or other line names it, so the way back is: remove the routes, then the probe. That follows from the two texts together. Met; see N2.
+- **Promises**: no new text promises the resulting state or asks for a read-back.
+
+### 9. Precise types
+
+No type changes. `EchoCount` stays a plain one-member `Enum`, and `gateway_learned` stays `bool`. No finding.
+
+### 10. Proportionality
+
+No contract change in the delta. `yes` for all five items, carried from 806776a.
+
+### 11. Method grain
+
+Not touched; carried from 806776a.
+
+### 12. Unambiguous members
+
+- **`EchoCount.UNSTATED`** (`:65`, `:107-110`): on a read it means none held and no documented default. On a write it means "no number of its own", and a family refuses it where its read never gives it. The read and the write name the same state, so a record that was read writes back unchanged. No finding on meaning. N1 covers the record of the rule-2 exception.
+- **`gateway_learned`** (`:349-351`): the new sentences make the field a setting. `True` says the entry holds the family's form, also over an interface with a protocol that form does not cover. It does not say that a gateway was learned. That passes "Kinds of state", and a read says what the device holds. No finding; see N3 on the wording.
+
+### Conditions
+
+- C1 [was C1] (P1–P5): before the `feat:` PR merges, every reference driver of the archetypes that compose `ReachabilityProbe` and `StaticRoutes` implements the changed members: 8 router families; 7 switch families, one of which refuses the capability whole; 5 appliance families. Each implementation keeps the plugin driver shape and acknowledges every call. It checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. Deferred: the Verification section (`:476-481`) binds it to that PR.
+
+### Notes
+
+- N1 (P1): `precise-types-design.md`, "The cannot-tell member", records `DiscardNotice` as the second exception to rule 2 and says "The exception holds for this enum only." `EchoCount` is now marked `# request and result` and carries `UNSTATED`, so it would be a third exception. The `feat:` PR should do one of two things:
+  - add `EchoCount` to that paragraph, with the decision it rests on;
+  - spell the member as the state it names. The docstring already says it "never says that the caller cannot tell", so the member would then be no cannot-tell member at all.
+
+  Also, the first sentence of the docstring describes the member, not the enum, which tags the count field.
+- N2 (P2): the exception (`:231-232`) names rule 2. Creating the object is also what rule 3 excludes ("The driver never sets that setting itself"). Say "rules 2 and 3", or "rules 2 to 4", so the exception covers everything the creation touches.
+- N3 (P4): at `:349-351`, "on that family ``True`` covers those alone" and then "An entry over an interface with another protocol reads ``True`` too" can read as a contradiction. One sentence would carry both, for example: "``True`` states that the entry holds the family's form, whose protocols the driver's docstring names. It reads so also over an interface with another protocol, where the entry gives no gateway."
+- N4: the heading "After round 2 — response to conditions" (`:506`) is above a table of notes. Its first sentence says the second review "approves", but that verdict was approve-with-conditions. Retitle it "response to notes" and give the verdict as recorded.

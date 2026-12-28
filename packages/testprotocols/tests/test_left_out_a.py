@@ -581,9 +581,9 @@ def test_static_route_docstring() -> None:
         "neither the name nor the identifier can be read any more",
         # P4
         "``gateway`` or ``discard=True`` beside it is malformed (``ValueError``) in every family.",
-        "on that family ``True`` covers those alone.",
-        "An entry over an interface with another protocol reads ``True`` too: the field says what"
-        " the entry holds, not that a gateway was learned.",
+        "and ``True`` says that the entry holds that form.",
+        "It reads so over an interface with another protocol too, where the entry gives no"
+        " gateway.",
         "is no static entry and is not listed.",
         # P5
         "The value of ``vrf`` itself is malformed here (``ValueError``, the message naming"

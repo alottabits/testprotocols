@@ -1055,7 +1055,7 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
      before the write. One stated exception: a route bound to a probe that no tracking
      object follows (`StaticRoutes.add_static_route`). The driver creates the object: no
      function of the contract does, and a refusal would leave the probe unusable. The
-     exception covers rule 2 too: the object has no read and no removal of its own, and
+     exception covers rules 2 and 3 too: the object has no read and no removal of its own, and
      `ReachabilityProbe.remove_probe` is its way back.
   5. A family may need several steps to reach what other families reach in one. The function
      then sends those steps: together they are its one operation, and none of them is a restore
