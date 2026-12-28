@@ -1181,7 +1181,10 @@ these members; the record above and its deltas stand as first written, and where
 otherwise this delta replaces them. Counts are of the 7 routing-switch families; 1 of them
 refuses `GatewayRedundancy` and `Ospf`. P1: a group is identified by *interface*, *group_id*,
 *kind* and *family*. Of the 6 families that hold groups, 1 holds VRRP, HSRP and GLBP, 2 hold VRRP
-and an anycast gateway, 2 hold VRRP only and 1 holds a warm spare. "IPv4 groups" of 2026-12-26
+and an anycast gateway, 2 hold VRRP only and 1 holds a warm spare. The candidate `ACTIVE_ACTIVE`
+of 2026-06-14 is now a member of `RedundancyRole` (the maintainer's decision of 2026-12-28): the
+role of every member of an anycast gateway, and of no other kind. It replaces the mapping of
+both nodes to `PRIMARY`. "IPv4 groups" of 2026-12-26
 ends: a driver that covers the IPv6 groups lists them, and any other refuses `IpFamily.V6` and
 says so (`GAPS.md`, 2026-12-26). P6: 3 families place interfaces in OSPF by network, so an
 interface with an address the configuration does not state is named in

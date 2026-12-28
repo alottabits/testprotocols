@@ -561,14 +561,16 @@ item, the line is the later reading.
 
 - **`ValueError` cases.** No record of the package checks itself (`docs/architecture/precise-types-design.md`, C1).
   Each `ValueError` is a rule in a docstring, and the driver raises it before anything is sent.
-- **P1, *role* of an anycast gateway.** `RedundancyKind` states that *role* is `RedundancyRole.PRIMARY` on every
-  member of an `ANYCAST_GATEWAY`, since each forwards for the address. `RedundancyRole` has two members, `PRIMARY` and
-  `SPARE`; `ACTIVE` is a member of `RedundancyState`, the observed state.
+- **P1, *role* of an anycast gateway.** `RedundancyRole` gets a third member, `ACTIVE_ACTIVE`, the role of every member
+  of an `ANYCAST_GATEWAY` group, since each forwards for the address. The item gave no value, and `PRIMARY` and
+  `SPARE` are the sides of an election such a group does not hold. The L3-switch design recorded the member as a
+  candidate on 2026-06-14. Decided by the maintainer on 2026-12-28, in place of `PRIMARY` on every member. A released
+  driver that reported such a group as `PRIMARY` now reports `ACTIVE_ACTIVE`.
 - **P2, `testoperations.homing`.** `home_client`, `realize` and `verify_home` refuse a VLAN with a *vrf*
   (`NotSupportedError`), `realize` over the whole list before its first write. `verify_home` writes nothing; it
   refuses too, because the subnet's advertisement cannot be told apart per instance.
-- **P1, *role* in a request for an anycast group.** `RedundancyRole.SPARE` is a caller error (`ValueError`). *Why:* every
-  member forwards, so no member of such a group is a spare.
+- **P1, *role* in a request.** `PRIMARY` or `SPARE` for an anycast group is a caller error (`ValueError`), and so is
+  `ACTIVE_ACTIVE` for a group of another kind. *Why:* the role follows from the kind, so such a pair has no meaning.
 - **P3, `get_vlan` and `delete_vlan` by *name*.** Both say that the name is looked for in *vrf* only. A family that
   holds no network without an id raises `KeyError` for every *name*, since it holds none; `set_vlan` of a record
   without an id stays refused per value there.
@@ -592,12 +594,13 @@ item, the line is the later reading.
   `False` per value. *Shared place:* the docstring of `BgpConfig` names the setting beside the AS numbers. Where it
   stands in a group that also serves others, configured neighbours included, it is written there, the driver's
   docstring names what changes with it, and a request that states two values for one such place is refused per value.
+  *Accepted by the maintainer on 2026-12-28.*
 - **P4, `AdvertisementRule`, `BgpConfig.advertised_networks`.** A single network accepted without a condition stands
   in `advertised_networks` only where that acceptance announces it by itself. On a family that announces a network by
   a statement of its own, an acceptance in an export policy announces nothing alone: there it is a rule. This narrows
   the answer to condition C7 of round 1 ("in `advertised_networks` only", "never a rule"). *Why:* on such a family the
   network would read as announced while nothing announces it. No value stands in two places still: on one family the
-  acceptance is always the one or always the other.
+  acceptance is always the one or always the other. *Accepted by the maintainer on 2026-12-28.*
 - **P4, a filter on one neighbour.** "A filter on one neighbour is not in the list" is now "a plain filter on one
   neighbour (a prefix or access list set there without a policy)", since a policy set on one neighbour is in the list.
 - **P4, `Bgp.set_bgp_config`, a redistribution that names its instance.** On 1 family with one BGP process the
