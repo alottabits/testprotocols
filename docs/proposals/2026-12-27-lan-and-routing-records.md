@@ -565,7 +565,11 @@ item, the line is the later reading.
   of an `ANYCAST_GATEWAY` group, since each forwards for the address. The item gave no value, and `PRIMARY` and
   `SPARE` are the sides of an election such a group does not hold. The L3-switch design recorded the member as a
   candidate on 2026-06-14. Decided by the maintainer on 2026-12-28, in place of `PRIMARY` on every member. A released
-  driver that reported such a group as `PRIMARY` now reports `ACTIVE_ACTIVE`.
+  driver that reported such a group as `PRIMARY` now reports `ACTIVE_ACTIVE`, without a period. The ground is "Change
+  at once": the old result was silently wrong, since `PRIMARY` claims an election the group does not hold.
+  *Consumer check* (2026-12-28): no `testoperations` operation reads a `RedundancyGroup` or calls `GatewayRedundancy`.
+  Of the consumers at hand two implement the capability, for a warm spare and for VRRP; none reports or compares an
+  anycast group.
 - **P2, `testoperations.homing`.** `home_client`, `realize` and `verify_home` refuse a VLAN with a *vrf*
   (`NotSupportedError`), `realize` over the whole list before its first write. `verify_home` writes nothing; it
   refuses too, because the subnet's advertisement cannot be told apart per instance.
@@ -594,7 +598,9 @@ item, the line is the later reading.
   `False` per value. *Shared place:* the docstring of `BgpConfig` names the setting beside the AS numbers. Where it
   stands in a group that also serves others, configured neighbours included, it is written there, the driver's
   docstring names what changes with it, and a request that states two values for one such place is refused per value.
-  *Accepted by the maintainer on 2026-12-28.*
+  *Accepted by the maintainer on 2026-12-28.* Later that day *enabled* and *ipv4_unicast* got one meaning on a range and
+  on a configured neighbour, the setting that applies: `docs/proposals/2026-12-18-own-state-per-object.md`, "Design delta
+  (2026-12-28)".
 - **P4, `AdvertisementRule`, `BgpConfig.advertised_networks`.** A single network accepted without a condition stands
   in `advertised_networks` only where that acceptance announces it by itself. On a family that announces a network by
   a statement of its own, an acceptance in an export policy announces nothing alone: there it is a rule. This narrows

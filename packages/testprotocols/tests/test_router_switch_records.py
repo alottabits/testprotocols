@@ -1170,7 +1170,7 @@ def test_new_names_are_exported(package: object, name: str) -> None:
             "docs/architecture/precise-types-design.md",
             (
                 "A second exception to rule 2, beside `SecretForm`: `DiscardNotice`",
-                "The exception holds for this enum only.",
+                "The exception was for this enum only; those",
             ),
         ),
         (

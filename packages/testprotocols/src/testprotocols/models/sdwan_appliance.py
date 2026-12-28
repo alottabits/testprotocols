@@ -2197,16 +2197,19 @@ class BgpNeighbor:
     """A configured BGP neighbor (minimal — timers/auth/multihop grow on
     evidence).
 
-    ``enabled`` is the neighbour's own session switch as configured: ``False`` means the
-    device holds the neighbour with its session stopped by its own setting; ``True``
-    otherwise, also on a family whose neighbour has no such setting. ``ipv4_unicast`` is
-    whether the device holds the neighbour activated for the IPv4 unicast address family:
-    ``False`` means it holds it not activated, by its own statement or because the family
-    does not activate a neighbour that holds none; ``True`` otherwise. The two are
-    independent settings. Neither is the session's state (``Bgp.get_bgp_neighbors``), and a
-    stop or activation held on a peer group or on the process is not the neighbour's. A
-    family without a switch refuses its ``False`` per value. Neither is part of what
+    ``enabled`` and ``ipv4_unicast`` are settings, and each states the one that applies to the
+    neighbour: its own where it holds one, else that of its peer group or template, else the
+    device's default. ``enabled`` is the session switch: ``False`` means that the session is held
+    switched off. ``ipv4_unicast`` is the switch of the exchange of IPv4 unicast routes: ``True``
+    means that it is held switched on, also where there is no route to exchange or the session is
+    down. The two are independent. Neither is the session's state (``Bgp.get_bgp_neighbors``), and
+    a switch-off of the whole process is ``BgpConfig.enabled``, not the neighbour's. A family
+    without such a setting reads ``True`` and refuses ``False`` per value. Neither is part of what
     identifies the neighbour.
+
+    On a write, a value that applies already writes nothing. Another value is written as the
+    neighbour's own setting, never on its group, and is refused per value where the family has no
+    form for it.
 
     A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
     address twice in one request is a caller error (``ValueError``).
@@ -2214,8 +2217,8 @@ class BgpNeighbor:
 
     peer_ip: str
     remote_as: int
-    enabled: bool = field(default=True, kw_only=True)  # own session switch; False = held stopped
-    ipv4_unicast: bool = field(default=True, kw_only=True)  # False = held not activated
+    enabled: bool = field(default=True, kw_only=True)  # the switch that applies; False = held off
+    ipv4_unicast: bool = field(default=True, kw_only=True)  # as enabled; False = held off
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2283,17 +2286,16 @@ class BgpNeighborRange:
     of such a range raises the no-acknowledgement error naming it, and a write of ``()`` is refused
     per value.
 
-    *enabled* is the range's own switch, as ``BgpNeighbor.enabled`` is the neighbour's.
-    *ipv4_unicast* ``False``: the sessions of the range exchange no IPv4 unicast routes, because the
-    device holds them not activated. A setting on the range's peer group counts here, since these
-    neighbours have no entry of their own. ``True`` otherwise, also on a family without such a
-    setting. A family that cannot write ``False`` refuses it per value.
+    *enabled* and *ipv4_unicast* mean what they mean on ``BgpNeighbor``, for the neighbours the
+    device accepts from the range: each states the setting that applies to them, the range's own,
+    else that of its peer group, else the device's default. A family without such a setting reads
+    ``True`` and refuses ``False`` per value.
     """
 
     prefix: str
     accepted_as: tuple[AsRange, ...] | None  # None = any number; () = none until one is named
     group: str | None = None  # the device's peer group; None = the range has none
-    enabled: bool = True  # the range's own switch; False = held off
+    enabled: bool = True  # the switch that applies; False = held off
     ipv4_unicast: bool = True  # False = held not activated
 
 
@@ -2341,9 +2343,10 @@ class BgpConfig:
     range's own command creates or removes its group, which the driver's docstring says. A range is
     refused per value where it needs a group or a filter that is not held.
 
-    Where the AS numbers, or the setting behind *ipv4_unicast*, stand in a group or a filter that
-    also serves others, they are written there, and the driver's docstring names what changes with
-    them: ``BgpNeighbor.remote_as`` of the group's neighbours, and the other ranges
+    Where the AS numbers, or a range's *enabled* or *ipv4_unicast*, stand in a group or a filter
+    that also serves others, they are written there, and the driver's docstring names what changes
+    with them: ``BgpNeighbor.remote_as``, ``enabled`` and ``ipv4_unicast`` of each neighbour of the
+    group that holds no such setting of its own, and the other ranges
     (``docs/archetypes/README.md``, "Shared-object scope"). A request that states two different
     values for one such place is refused per value.
     """

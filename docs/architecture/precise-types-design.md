@@ -230,7 +230,9 @@ reporting a false `LACP`.
 One further case of the departure of 2026-12-11 on `RedundancyGroup` (item 3 above): the record
 gains a fourth required keyword-only field, `kind`
 (`docs/proposals/2026-12-27-lan-and-routing-records.md` P1). A default would name a protocol the
-caller did not state, and *kind* is part of the key.
+caller did not state, and *kind* is part of the key. With it the role of an anycast gateway changes
+at once: a driver that reported `RedundancyRole.PRIMARY` reports `ACTIVE_ACTIVE` (2026-12-28; the
+proposal's "Design delta", with the ground and the consumer check).
 
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
@@ -448,7 +450,8 @@ write of the one record `StaticRoute`, so that a route that was read can be writ
 unchanged. Unlike `SecretForm.UNREADABLE`, which a write rejects, `UNSTATED` is taken on a
 write: it means that the caller makes no statement, and the driver touches no setting that
 decides the notice. A family takes it only where its read can give nothing else, and refuses it
-per value elsewhere. The exception holds for this enum only. `RemoteLoginAuthKind` gains
+per value elsewhere. The exception was for this enum only; those
+added since are named below, each with its proposal. `RemoteLoginAuthKind` gains
 `OWN_ORDER`, a state the device does report (rule 1), and a read written back maps it to
 `AS_HELD`, as it does `UNKNOWN`. `LoginSource` is `str | LocalAccounts | AaaProtocol | NoCheck`:
 `AaaProtocol` becomes a plain `Enum`, as every enum of that union is, so that none equals a
@@ -473,7 +476,7 @@ gains `UNKNOWN` for reads only. A second enum would change the released type of
 `StpMode.UNKNOWN` is; the split is recorded in `GAPS.md` (2026-12-27).
 
 `EchoCount` (`UNSTATED`; proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md`, P1) is
-one more exception to rule 2, accepted by the maintainer with that proposal: it serves the read
+one more exception to rule 2, accepted by the maintainer with that proposal (2026-12-28): it serves the read
 and the write of `ProbeConfig`, as `DiscardNotice` does for `StaticRoute`. In a read it says
 that the probe holds no number of its own and that the family's documentation states no default.
 In a request it is that same state: the driver writes no number and removes a held one. It never

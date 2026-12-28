@@ -355,7 +355,7 @@ def test_p1_container() -> None:
     assert _fields(AaaContainer) == [("kind", "AaaContainerKind", False), ("name", "str", False)]
     entry = AaaContainer(AaaContainerKind.ENTRY, "corp")
     with pytest.raises(dataclasses.FrozenInstanceError):
-        entry.name = "other"  # type: ignore[misc]
+        entry.name = "other"  # type: ignore[misc]  # frozen is what is under test
     # One name for an entry and for a group: the kind keeps them apart.
     assert entry != AaaContainer(AaaContainerKind.SERVER_GROUP, "corp")
 
