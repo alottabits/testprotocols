@@ -4,8 +4,8 @@
 | --- | --- |
 | Date | 2026-12-27 |
 | Use case | `lan-and-routing-records` — maintainer-originated: a test sees the gateway groups, LAN networks, BGP rules and OSPF interfaces a device holds, before 0.14.0 |
-| Round | 2 |
-| Status | `under review` |
+| Round | 3 |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -523,6 +523,32 @@ consumer action, the settings are this member's own, and a protocol without a ki
 N6, N7 (P2): the driver reports the instance's name; the class docstring states the contrast. N8 (P4): `PrefixRange`,
 the order across policies, neutral wording. N10 (P6): P4's form, so the field may be `None`. N11 (P7): rung 1 is named.
 
+## Round 3 — response to conditions
+
+| Condition or note | Resolution | Where |
+| --- | --- | --- |
+| C1 (P1–P6) | It is met by the `feat:` PR. | Verification |
+| C2 (P1) | Taken: `set_group` refuses per value a *balancing* that is not `None` where the found group holds none, for as long as `remove_group` refuses a held one. Both lift together. | P1, evidence |
+| N1 (P1) | The sentence on the removal points to the exception. | P1, *GLBP, a write* |
+
+The status refresh of 2026-12-28 approved that text with C1 alone. Its note N1 is this revision: the header, this
+table, the Outcome and the two reviews below.
+
+## Outcome
+
+Decided by the maintainer on 2026-12-28, after the status refresh of round 3. Every item is accepted; each row names
+what binds the `feat:` PR.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification); the paired GLBP refusals of `set_group` and `remove_group`; the device checks of its evidence |
+| P2 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P3 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P4 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P5 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P6 | accepted with conditions | 2026-12-28 | every reference driver it reaches implemented before merge, in the shape C1 names (Verification) |
+| P7 | accepted | 2026-12-28 | the class docstring of `Ospf` and the drivers' docstrings say it |
+
 ## Review response (testprotocols review team, 2026-12-27)
 
 | Item | Decision | Proportionate (Q10) | Reason |
@@ -829,3 +855,197 @@ All proportionate: `yes`.
 ### Notes
 
 - **N1 (P1)**: once the device check shows how the default method prints, state the normalisation in `set_group`. If an explicit `round-robin` line is not printed, a written `GlbpBalancing.ROUND_ROBIN` reads back as `None`.
+
+<!-- reviewer: reviewing-change-proposals sha: 0c42203a7840dd8b215f18c7372fc31a1dd964e1 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Not a status refresh: the answer to C2 makes `remove_group` refuse a GLBP group whose *balancing* is held. With the way back to `None` already refused (line 108), a held method that `set_group` writes can no longer be taken away through the contract. That raises a new condition (C2 below), so this review counts as a round. It is round 3, the last the README's cap allows ("Rounds").
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Prior C2 met: the removal of a group with a held method is refused, naming the line. New: `set_group` can still write a held method that no member then takes away (C2). Reference drivers deferred (C1 [was C1]) |
+| P2 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from a1334f9 |
+| P3 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from a1334f9 |
+| P4 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from a1334f9 |
+| P5 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from a1334f9 |
+| P6 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from a1334f9 |
+| P7 | accept | yes | No finding; carried from a1334f9 |
+
+This is an incremental review covering a1334f9 to 0c42203. The one changed path is the proposal file, which has two hunks:
+
+- the P1 evidence instruction for the removal (lines 146–148);
+- the table "After round 2 — response to conditions" (lines 509–515).
+
+The review response appended after it is the review team's own text. The prior review's two conditions were checked against the head file. The contract-surface report shows no change, as expected for a proposal.
+
+### 0. Neutrality
+
+The changed lines contain no violation. The only command words (`no glbp <n> ip`, `load-balancing`) stand inside P1's Neutrality evidence.
+
+### 1. Recorded decisions
+
+The delta reopens no decision. The new refusal applies the released `remove_group` text: "It is refused only where the family cannot remove the object, or where the result would not read back" (`gateway_redundancy.py`, `remove_group`). It does not refuse over settings no read reports, because *balancing* is reported through `RedundancyGroup.glbp`. So it is not the refusal that "Undo", on removals, withdrew on 2026-12-24.
+
+### 2. Vendor and tool neutrality
+
+The reviewed-family list is unchanged. The delta rests on two GLBP facts that the prior review checked against the Cisco IOS First Hop Redundancy Protocols Command Reference ("glbp ip" to "glbp weighting"):
+
+- `no glbp <n> load-balancing` is "To disable load balancing", which is a setting (`OFF`), not a removal;
+- no entry says that the last `no glbp <n> ip` takes the group's other lines along.
+
+The delta still marks the second fact unverified and keeps the device check (lines 146–151), which is correct.
+
+### 3. Placement ladder walked
+
+No change. The refusal is a per-family application of a released refusal ground and adds no member.
+
+### 7. One consumer, and why now
+
+No capability or member changes. The prior counts and core placement stand (reference corpus, commit 20bd530). The reference-driver condition stays deferred to the `feat:` PR, and the Verification section says so → C1.
+
+### 8. Every write verifiable
+
+- **`remove_group` (P1, GLBP)**: until the device check, the driver sends the `no` form of each line and refuses per value a group whose *balancing* is held, naming the line (lines 146–148). The refusal names the ground: its `no` form is a setting, so the group would still be read. A group whose *balancing* is `None` is removed whole and reads back absent. This meets prior C2.
+- **`set_group` (P1, GLBP), escalated**: the delta changes this member's way back, so it was judged in full. "Refusal grounds" (`docs/archetypes/README.md`) refuses a write that keeps or changes an object where it has no *way back*, meaning "the result cannot be taken away through the contract: 'Undo'". The released `set_group` applies that ground per group: "A family that refuses the `remove_group` member refuses a write that would create a group … no member could take such a group away". After this delta, on the two GLBP families:
+  - Creating a group with *balancing* held (any `GlbpBalancing` value, `OFF` included) leaves a group that `remove_group` refuses.
+  - Writing a held *balancing* onto a group whose found *balancing* is `None` cannot be undone. Writing the found record back would send `None` over a held method, which line 108 refuses ("no page shows the way from a held method back to `None`"). `remove_group` now refuses too.
+  - Changing from one held method to another is not affected: the found record written back restores it.
+
+  So a test can create state that no member or stated value removes → C2.
+- **`set_vlan` / `delete_vlan`, `set_bgp_config`, `set_ospf_config`**: not touched by the delta. Carried from a1334f9.
+
+### 9. Precise types
+
+No type changes in the delta.
+
+### 10. Proportionality
+
+No typing or contract change in the delta, and no runtime code in `testprotocols`: `yes`.
+
+### 11. Method grain
+
+- **Atomic**: the refusal sends nothing (per value, before any line is removed), so it opens no window. The sequence of `no` forms for a group without a held method is unchanged from the prior review.
+- **Orthogonal, Granularity**: no change.
+
+### 12. Unambiguous members
+
+- **(a)**: the refusal keeps `None` and `OFF` for *balancing* distinct, and it keeps `list_groups` from reporting a group with no address after a removal that returned normally. That group would have looked like one that learns its address from another member (line 110–111). No finding.
+- The delta touches nothing else under this question.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | `docs/proposals/2026-12-27-lan-and-routing-records.md:479` |
+| C2 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:146`, `:514` |
+
+### Conditions
+
+- **C1 [was C1] (P1–P6)**: before the `feat:` PR merges, every reference driver of the archetypes that compose the changed capabilities implements the change:
+  - *kind*, *family* and *glbp* on `GatewayRedundancy`;
+  - *vrf*, the id-less network and the `DhcpLease` fields on `ApplianceVlans`;
+  - `advertisement_rules` and `neighbor_ranges` on `Bgp`;
+  - `unplaced_interfaces` on `Ospf`.
+
+  Each implementation checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. The Verification section records this (lines 479–482), and it is discharged with the `feat:` PR.
+- **C2 (P1)**: for as long as `remove_group` refuses a GLBP group whose *balancing* is held, `set_group` refuses per value (`NotSupportedError`, nothing sent) a write that would leave a held *balancing* where the found group holds none. That covers a new GLBP group with *balancing* not `None`, and a held method written over a found `None`. The refusal names the ground ("Refusal grounds": no way back) and the way out (*balancing* `None`). It lifts together with the `remove_group` refusal, once the device check or a cited page shows a form that takes the method line away. This is how the released `set_group` and P1's line 87 already pair the two refusals. State it beside the instruction at lines 146–148.
+
+### Notes
+
+- **N1 (P1)**: line 109 says "A removal takes the whole group" without pointing to the GLBP exception that now stands only in the evidence (lines 147–148). A short cross-reference there would let a driver author find it without reading the evidence.
+
+<!-- reviewer: reviewing-change-proposals sha: c5ade99d261ba089a6c1b2b87c0079192b2f06aa kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve-with-conditions review on 0c42203; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept with conditions | yes | Prior C2 met: `set_group` now refuses a held *balancing* where the found group holds none, and the refusal lifts together with the `remove_group` refusal. Reference drivers deferred (C1 [was C1]) |
+| P2 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from 0c42203 |
+| P3 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from 0c42203 |
+| P4 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from 0c42203 |
+| P5 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from 0c42203 |
+| P6 | accept with conditions | yes | Reference drivers deferred (C1 [was C1]); carried from 0c42203 |
+| P7 | accept | yes | No finding; carried from 0c42203 |
+
+This incremental review covers 0c42203 to c5ade99. The only changed path is the proposal file. It has two hunks, both in P1:
+
+- the removal sentence of the proposed design (lines 109–111), which now points to the GLBP exception;
+- the unverified-evidence bullet (lines 147–152), which adds the `set_group` refusal next to the `remove_group` refusal.
+
+Both hunks answer the prior review: C2 and N1. Neither adds a member, a signature or a placement, so no item escalates. The contract-surface report shows no change, as expected for a proposal.
+
+### 0. Neutrality
+
+The changed lines contain no violation. The design sentence (lines 110–111) names no vendor. The command words in the evidence bullet (`no glbp <n> ip`) stand inside P1's Neutrality evidence.
+
+### 1. Recorded decisions
+
+The delta reopens no decision. The new `set_group` refusal applies the released `set_group` text: a family that refuses a removal refuses a write that would create what no member could take away. P1's own line 87–88 already pairs the two refusals ("Both lift together"). The refusal is on the "Refusal grounds" ground of no way back. It is not the removal refusal over unreported settings that "Undo" withdrew on 2026-12-24.
+
+### 2. Vendor and tool neutrality
+
+The reviewed-family list is unchanged. The delta rests on the same two GLBP facts the prior review checked against the Cisco IOS First Hop Redundancy Protocols Command Reference (entries "glbp ip" to "glbp weighting"):
+
+- `no glbp <n> load-balancing` is a setting (`OFF`);
+- no entry says that the last `no glbp <n> ip` takes the group's other lines along.
+
+The second fact stays marked unverified, with its device check (lines 147–155).
+
+### 3. Placement ladder walked
+
+No change. Both refusals are per-family applications of released refusal grounds and add no member.
+
+### 7. One consumer, and why now
+
+No capability or member changes. The prior counts and core placement stand. The reference-driver condition stays deferred to the `feat:` PR, and the Verification section records it (lines 483–486) → C1.
+
+### 8. Every write verifiable
+
+- **`set_group` (P1, GLBP)**: for as long as `remove_group` refuses a group with a held *balancing*, `set_group` refuses per value a *balancing* that is not `None` where the found group holds none, a new group included (lines 149–152). The refusal names its ground ("no way back", "Refusal grounds") and the way out (*balancing* `None`). That closes the two paths the prior review named:
+  - creating a group with a held method, `OFF` included, is refused;
+  - writing a held method over a found `None` is refused.
+
+  Changing one held method to another stays open, and writing the found record back undoes it. A found group that already holds a method is the as-found state, which no test created. Every state a test can now reach through `set_group` can be taken back through the contract. "Per value" is the document's `NotSupportedError` refusal (line 84), and nothing is sent.
+- **`remove_group` (P1, GLBP)**: unchanged from 0c42203. The two refusals lift together "when the check or a cited page shows a form that takes the line away" (lines 151–152), as C2 asked.
+- **`set_vlan` / `delete_vlan`, `set_bgp_config`, `set_ospf_config`**: not touched by the delta. Carried from 0c42203.
+
+### 9. Precise types
+
+No type changes in the delta.
+
+### 10. Proportionality
+
+The delta makes no typing or contract change, and `testprotocols` gains no runtime code: `yes`.
+
+### 11. Method grain
+
+- **Atomic**: the new refusal sends nothing, so it opens no window.
+- **Orthogonal, Granularity**: no change.
+
+### 12. Unambiguous members
+
+- **(a)**: `None` and `OFF` for *balancing* stay distinct. The refusal treats both held states the same way ("not `None`"), which is right, because neither has a way back while the removal is refused. No finding.
+- The delta touches nothing else under this question.
+
+### Prior conditions
+
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | deferred | `docs/proposals/2026-12-27-lan-and-routing-records.md:483` |
+| C2 | met | `docs/proposals/2026-12-27-lan-and-routing-records.md:149`, `:110` |
+
+### Conditions
+
+- **C1 [was C1] (P1–P6)**: before the `feat:` PR merges, every reference driver of the archetypes that compose the changed capabilities implements the change:
+  - *kind*, *family* and *glbp* on `GatewayRedundancy`, with the paired GLBP refusals of `set_group` and `remove_group`;
+  - *vrf*, the id-less network and the `DhcpLease` fields on `ApplianceVlans`;
+  - `advertisement_rules` and `neighbor_ranges` on `Bgp`;
+  - `unplaced_interfaces` on `Ospf`.
+
+  Each implementation checks the device's immediate response, raises on a rejection, requires a published positive acknowledgement, and reads no state back after a write. The Verification section records this (lines 483–486), and the `feat:` PR discharges it.
+
+### Notes
+
+- **N1**: round 3 was the last round the README allows ("Rounds"), but the document does not show it yet. The header still says Round 2 (line 7), the round-3 review response is not appended, and no response table lists the answer to its C2 (lines 147–152). A maintainer merges only once every item has an **Outcome** ("Merge"). Adding the Outcome section, with each item's decision and date as in the table above, will let the PR merge.
