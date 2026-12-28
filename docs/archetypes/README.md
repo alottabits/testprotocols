@@ -1166,7 +1166,8 @@ verdicts of `docs/proposals/README.md`.
     cost.
 11. **Method grain.** As proposal question 11, over the ratified family
     list and the capabilities every archetype composing the design's
-    capabilities holds.
+    capabilities holds. A window the corpus shows is worked at the driver
+    level first (verification item 10; proposal question 11, Atomic).
 12. **Unambiguous members.** As proposal question 12, over the ratified
     family list: where the matrix shows families holding a concern in
     different forms, the design has one member per form, and the matrix
@@ -1218,7 +1219,10 @@ verdicts of `docs/proposals/README.md`.
     write disturbs another member's concern instead of refusing is a
     condition. A device resource the drivers find two members writing,
     which the design does not show as split or refused, is a condition
-    folded back into the design.
+    folded back into the design. This item is worked before design item
+    11's Atomic verdict: a window is a finding on the driver until neither
+    the family's documentation nor a comparable driver shows a mechanism
+    that closes it, and only then a question about the shape.
 11. **Unambiguous members in the corpus.** Design question 12 applied to
     the reference implementations, with the driver-facing rules
     "Unrecognised word", "Nothing derived", "Reads back", "Matched by key",
