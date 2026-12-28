@@ -527,10 +527,9 @@ def test_bgp_docstrings() -> None:
         "The same key twice in a request is a caller error (``ValueError``).",
         "``None``: the device accepts any number. ``()``: it accepts no neighbour from the range"
         " until a number is named.",
-        "*ipv4_unicast* ``False``: the sessions of the range exchange no IPv4 unicast routes",
-        "A setting on the range's peer group counts here",
-        "``True`` otherwise, also on a family without such a setting. A family that cannot write"
-        " ``False`` refuses it per value.",
+        "*enabled* and *ipv4_unicast* mean what they mean on ``BgpNeighbor``",
+        "the range's own, else that of its peer group, else the device's default",
+        "A family without such a setting reads ``True`` and refuses ``False`` per value.",
     )
     _has(
         _doc(_attr(f"{models}:BgpConfig")),

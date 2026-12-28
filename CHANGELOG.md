@@ -2407,16 +2407,18 @@ their tags and PR history.
   reported, also where the rate stays the same. A burst for a direction whose rate is `0` is a
   `ValueError`.
   Migration: take both; a family without a burst for a direction refuses any value but `None` there
-  (`NotSupportedError`). `get_uplink_limits` reports each burst with its rate, and
-  `get_global_client_limit` reads `None` in both. Proposal
+  (`NotSupportedError`), also where it holds one for the other direction. `get_uplink_limits`
+  reports each burst with its rate, and `get_global_client_limit` reads `None` in both. Proposal
   `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
   `get_shaping_rules` — a burst held with a rule's limit is reported as `ShapingRule.limit_burst`,
   and the write sets it: `None` removes one the read reported, where some drivers kept it at a
   changed limit. Effective at once, since `None` cannot mean both "keep" and "the device's own"; the
   signatures are unchanged. Migration: fill the field; refuse per value an amount or a rate the
-  family does not hold, one outside its range and one it could only hold rounded; raise `ValueError`
-  for a burst without a limit, a negative amount and a record with every field `None`; a family
+  family does not hold, one it could only hold rounded, and one amount without another that its form
+  needs; send a value outside the documented range, since the device decides on it; raise
+  `ValueError` for a burst without a limit, a negative amount, a record with every field `None`, and
+  a `BurstRate` with a *kbps* or *window_ms* below 1 or a negative *threshold_kbps*; a family
   without a burst refuses any value but `None` (`NotSupportedError`). A burst the record cannot
   state is kept by a write that keeps the rule, does not make the read raise, and is named in a
   `lossy:` line; a burst in the request replaces it. A family whose form requires a burst, and which
@@ -3363,10 +3365,12 @@ their tags and PR history.
 - **fields** `testprotocols.models.sdwan_appliance:BgpNeighbor.enabled`,
   `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
   `OspfConfig.disabled_areas` — `enabled: bool = True` and `ipv4_unicast: bool = True`,
-  keyword-only, last on `BgpNeighbor`: the neighbour's own session switch (`False` the device holds the
-  neighbour with its session stopped by its own setting) and whether it is activated for IPv4
-  unicast (`False` held not activated); the two are independent, and neither is the session's
-  state nor part of what identifies the neighbour. `enabled: bool = True`, keyword-only, last on
+  keyword-only, last on `BgpNeighbor`: the session switch and the switch of the exchange of IPv4
+  unicast routes, each as the setting that applies to the neighbour (its own, else that of its peer
+  group or template, else the device's default); the two are independent, and neither is the session's
+  state nor part of what identifies the neighbour. On a write, a value that applies once the whole
+  request is written needs nothing; another is written as the neighbour's own setting, never on its
+  group. `enabled: bool = True`, keyword-only, last on
   `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
   its settings), independent of `passive`. `disabled_areas: list[str] = []`, keyword-only, last
   on `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
@@ -3378,7 +3382,8 @@ their tags and PR history.
   position: a released positional construction stays valid, and the new fields are named.
   Migration: a driver whose
   family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #132.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7 and its "Design delta
+  (2026-12-28)"; PRs #132, #155.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
   `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
   keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
@@ -3694,8 +3699,8 @@ their tags and PR history.
 - **fields and models** `testprotocols.models:BgpConfig.advertisement_rules`, `neighbor_ranges`,
   with `testprotocols.models:AdvertisementRule`, `PrefixRange`, `BgpNeighborRange`, `AsRange` — the
   rules that decide what is advertised, and the neighbours accepted from a range. `None`, the
-  default, makes no statement on a write. A range has its own switch (`enabled`), and `ipv4_unicast`
-  says whether its sessions exchange IPv4 unicast routes. Proposal
+  default, makes no statement on a write. `enabled` and `ipv4_unicast` of a range mean what they mean
+  on `BgpNeighbor`, for the neighbours accepted from it. Proposal
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its "Design delta (2026-12-27)"
   (`ipv4_unicast`); PR #155.
 - **models and enums** `testprotocols.models:PolicyRoute`, `PolicyRouteAction`,

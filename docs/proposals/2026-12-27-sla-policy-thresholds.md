@@ -743,6 +743,17 @@ Decided by the maintainer on 2026-12-28. Every item is accepted; each row names 
 | P2 | accepted with conditions | 2026-12-28 | every reference driver of the four families implemented before merge, and the refused read of the family with fixed classes recorded (Verification) |
 | P3 | accepted | 2026-12-28 | the document of the driver-facing rules says it |
 
+## Design delta (2026-12-28)
+
+What building the contract changed or added to the items above. Where a line differs from an item, the line is the
+later reading.
+
+- **P1, `configure_sla_policy`.** "takes away what the policy held there" reads "takes away what the policy held in that
+  field's form". *Why:* a condition whose held form no field states is a word of `unreported_conditions`; its field
+  stays `None` in the request, and the condition stays (note N1 of the last review).
+- **P1, P2, Outcome.** The refused read of the family with fixed classes is recorded in the places that *Affected* names:
+  the "Unsupported cells" row and the changelog (note N2 of the last review).
+
 ---
 
 <!-- reviewer: reviewing-change-proposals sha: db315cbee7da8ca4f5406252aa1374dceb963b0c kind: proposal -->

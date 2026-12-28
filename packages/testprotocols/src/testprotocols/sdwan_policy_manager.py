@@ -100,8 +100,8 @@ class SdwanPolicyManager(Protocol):
 
         The record is complete: after the write the policy holds the thresholds and conditions given
         and no others. A field given as ``None``, or ``False`` for *use_remote_status*, takes away
-        what the policy held there. It never means "leave as it is" ("``None`` in a request",
-        ``docs/archetypes/README.md``). A family that has no such threshold or condition refuses a
+        what the policy held in that field's form. It never means "leave as it is" ("``None`` in a
+        request", ``docs/archetypes/README.md``). A family that has no such threshold or condition refuses a
         value per value (``NotSupportedError``), naming the field, and its read reports ``None`` or
         ``False``. A family that cannot hold a policy without a given threshold, or without any,
         refuses ``None`` in the same way. All refusals come before anything is sent. The driver

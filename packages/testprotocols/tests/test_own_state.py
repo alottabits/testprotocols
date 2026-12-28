@@ -713,16 +713,24 @@ def test_p6_sentences() -> None:
         "A configured BGP neighbor (minimal — timers/auth/multihop grow on evidence)."
     )
     assert (
-        "``enabled`` is the neighbour's own session switch as configured: ``False`` means the"
-        " device holds the neighbour with its session stopped by its own setting; ``True``"
-        " otherwise, also on a family whose neighbour has no such setting. ``ipv4_unicast`` is"
-        " whether the device holds the neighbour activated for the IPv4 unicast address family:"
-        " ``False`` means it holds it not activated, by its own statement or because the family"
-        " does not activate a neighbour that holds none; ``True`` otherwise. The two are"
-        " independent settings. Neither is the session's state (``Bgp.get_bgp_neighbors``), and"
-        " a stop or activation held on a peer group or on the process is not the neighbour's. A"
-        " family without a switch refuses its ``False`` per value. Neither is part of what"
-        " identifies the neighbour." in neighbour
+        "``enabled`` and ``ipv4_unicast`` are settings, and each states the one that applies to the"
+        " neighbour: its own where it holds one, else that of its peer group or template, else the"
+        " device's default." in neighbour
+    )
+    assert (
+        "``True`` means that it is held switched on, also where there is no route to exchange or"
+        " the session is down." in neighbour
+    )
+    assert "is not the neighbour's. A" not in neighbour
+    assert (
+        "a value that applies already writes nothing. Another value is written as the neighbour's"
+        " own setting, never on its group" in neighbour
+    )
+    assert (
+        '"Applies already" is judged against what the whole request leaves: a neighbour stated at'
+        " the old value, in a request that changes its group through a range"
+        " (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused."
+        in neighbour
     )
     assert (
         "Every neighbour the process holds is listed, whatever its own state"

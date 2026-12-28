@@ -323,7 +323,7 @@ def test_the_records_say_what_a_field_means(record: type, sentence: str) -> None
         "The record is complete: after the write the policy holds the thresholds and conditions "
         "given and no others.",
         "A field given as ``None``, or ``False`` for *use_remote_status*, takes away what the "
-        'policy held there. It never means "leave as it is"',
+        'policy held in that field\'s form. It never means "leave as it is"',
         "A family that has no such threshold or condition refuses a value per value "
         "(``NotSupportedError``), naming the field, and its read reports ``None`` or ``False``.",
         "A family that cannot hold a policy without a given threshold, or without any, refuses "

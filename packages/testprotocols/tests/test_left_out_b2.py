@@ -20,6 +20,7 @@ from testprotocols.models.router import (
     ProbeConfig,
     ProbeKey,
 )
+from testprotocols.models.sdwan_appliance import BgpConfig, BgpNeighborRange
 from testprotocols.models.switch_routing import (
     GlbpBalancing,
     GlbpSettings,
@@ -489,3 +490,25 @@ def test_one_meaning_of_vrf(owner: object) -> None:
         ' name here (``docs/archetypes/README.md``, "One meaning of ``vrf``").'
     ) in doc
     assert "main table" not in doc
+
+
+def test_the_role_of_an_anycast_gateway() -> None:
+    doc = _doc(RedundancyRole)
+    assert (
+        "it is the one role of an ``RedundancyKind.ANYCAST_GATEWAY`` group, and of no other kind."
+    ) in doc
+    assert "candidate" not in doc
+    assert "its *priority* is ``None`` and no number stands behind its role" in _doc(
+        RedundancyGroup
+    )
+    bgp = _doc(BgpConfig)
+    assert (
+        "``BgpNeighbor.remote_as``, ``enabled`` and ``ipv4_unicast`` of each neighbour of the group"
+        " that holds no such setting of its own" in bgp
+    )
+    assert (
+        "A neighbour the request states ends with the values stated for it: where the group's new"
+        " value is another, the neighbour's is written as its own setting, or refused per value,"
+        " naming the neighbour, where the family has no form for it." in bgp
+    )
+    assert "mean what they mean on ``BgpNeighbor``" in _doc(BgpNeighborRange)

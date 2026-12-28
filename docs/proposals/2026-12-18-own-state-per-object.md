@@ -5177,6 +5177,19 @@ corrected in the drivers.
 | A write of `enabled=False` is ignored and acknowledged | 1 | 5 |
 | A rewrite of a rule list creates a switched-off rule as in use | 3 | 9 (4 switch, 4 router, 1 appliance) |
 
+## Design delta (2026-12-28)
+
+- **P6, `BgpNeighbor.enabled` and `ipv4_unicast`, and with them the same fields of `BgpNeighborRange`.** Each states the
+  setting that applies to the neighbour: its own, else that of its peer group or template, else the device's default. The
+  text above excluded a stop or an activation held on a group ("another object's setting"). *Why:* a neighbour whose
+  group holds the exchange switched off then read as switched on, and nothing said otherwise; and drivers of several
+  families read the group's value already, so the field had two meanings. Both fields stay settings: `ipv4_unicast`
+  `True` says that the exchange is switched on, also with no route to exchange or the session down. The switch of the
+  whole process stays `BgpConfig.enabled`. A write that changes a value writes the neighbour's own setting, never its
+  group. A neighbour the request states ends with the values stated for it, also where the same request changes its
+  group through a range: it then gets its own setting, or is refused per value. The fields are new in the coming release, so no released member changes. The group itself becomes visible
+  through a proposal of its own (`GAPS.md`, 2026-12-28). *Accepted by the maintainer on 2026-12-28.*
+
 ---
 
 <!-- reviewer: reviewing-change-proposals sha: f9ccc1408581756c04ab7db806cc0a35fab0e42e kind: proposal -->
