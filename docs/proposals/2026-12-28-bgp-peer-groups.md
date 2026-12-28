@@ -210,8 +210,8 @@ the 18 that compose `Bgp`: eight of the managed router, five of the managed swit
 
 - **Mechanism**: `defaulted field`. The four fields default to `None`, so released callers and drivers stay valid. An
   enum and not a `bool | None`, because in a request `None` makes no statement, while a read that cannot tell must say
-  so (question 12, "Values carry their meaning"). The enum does not tell group, process and default apart: that would be a
-  statement a write cannot ask for, and the group's own values show it. One origin per setting, because the
+  so (question 12, "Values carry their meaning"). The enum does not tell group, process and default apart: that would
+  be a statement a write cannot ask for, and the group's own values show it. One origin per setting, because the
   reviewed families hold each setting apart: a member can take its AS number from the group and hold its own switch.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `BgpNeighbor`; `Bgp.set_bgp_config` (docstring); the 18 reference drivers; `testoperations`: no
