@@ -5,7 +5,7 @@
 | Date | 2026-12-27 |
 | Use case | `burst-size` — maintainer-originated: a test sees and sets how much a rate limit lets through at once |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -432,6 +432,16 @@ prints a smaller size than the one entered, the driver refuses the greater one p
 check for VRP says so. The decision above stands beside it: a size the device itself refuses is still sent. N1: the
 review of 669910a is named as the status refresh it was.
 
+## Outcome
+
+Decided by the maintainer on 2026-12-28, after the last review, which approved both items without a condition. The
+document was merged on that day without this section; the `feat:` PR adds it.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-28 | every reference driver it reaches implemented before merge |
+| P2 | accepted | 2026-12-28 | the same; the driver's docstring says what the device check on a size above 16777215 finds, once it is made |
+
 ## Review response (testprotocols review team, 2026-12-28)
 
 | Item | Decision | Proportionate (Q10) | Reason |
@@ -744,3 +754,132 @@ None.
 - **N2 (P1): give the full source of the two-rate formulas.** The IOS XE passage quotes "Tp(t) = Tp(t) - B" and "Tc(t) = Tc(t) - B" (`:204`–`:205`). Cisco's two-rate policing guide does not print these. It cites RFC 2698, which does. Name RFC 2698 (section 4) as the source beside the `police` reference.
 - **N3 (P1): name the refusal for a peak without a `pir`.** "It is written only where the held limit has a `pir`" (`:205`) implies a per-value refusal everywhere else. `LimitBurst` lists "a field it does not hold" and "one amount without another that its form needs", but a `pir` is not an amount. The IOS XE driver's docstring should name the ground (*exact*: without a `pir`, `be` is an excess) and say that no way out exists through the contract, since no member writes a `pir`.
 - **N4 (P1): wrap one line.** The RouterOS device check (`:265`) runs past the document's line width. The text does not mislead anyone.
+
+<!-- reviewer: reviewing-change-proposals sha: 21a72f690355bc9f448ebc5a9c019ed153216c12 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Not a status refresh: the VRP device check added to answer the prior N1 (`:269`–`:271`) would let a write substitute a value, which breaks "Reads back". That raises C1, so this review counts as a round. N1 of the prior review suggested this route itself, so the error is the review team's. The fix is small.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | The delta takes up the prior N2, N3 and N4. The IOS XE formula citation is checked and correct, and the peak refusal names a ground "Refusal grounds" gives. No new finding |
+| P2 | accept with conditions | yes | The new VRP device check says that a `qos gts` `cbs` the configuration prints as 16777215 is sent and stated as a normalisation. "Reads back" requires a per-value refusal there (C1) |
+
+This review covers the delta from 669910a to 21a72f6. The delta changes one file, `docs/proposals/2026-12-27-burst-size.md`. The PR is still one added file under `docs/proposals/`, which matches `KIND=proposal`. The contract-surface report shows no change. The delta does four things:
+- it rewords the IOS XE passage (`:203`–`:207`);
+- it adds a VRP device check (`:269`–`:271`);
+- it wraps a line (`:266`–`:268`);
+- it adds a paragraph answering the prior notes (`:424`–`:426`), and appends the prior review.
+
+It adds no member, field, signature or placement.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| — | none set by the prior review (669910a) | — |
+
+### 0. Neutrality
+Met. The new text names vendors only under Neutrality evidence and *Device checks*: IOS XE `police (two rates)` at `:204`, and VRP at `:269`. The answer paragraph (`:424`–`:426`) names no organisation, site or person.
+
+### 1. Recorded decisions
+- **IOS XE peak refusal (`:206`–`:207`).** A *peak_bytes* on a limit with no `pir` is refused as "a field that limit does not hold". The reason given is that `be` is an excess there and no member writes a `pir`. This fits "Refusal grounds" (`public-main/docs/archetypes/README.md:505`–`:518`): a single-rate `police` has no documented form for a peak, and the text states that the contract gives no way out. The text needs no *exact* wording; the prior N3 only asked for a named ground.
+- **VRP clamp (`:269`–`:271`).** This conflicts with "Reads back" (`public-main/docs/archetypes/README.md:725`–`:727`): "A write never accepts a value it cannot make read back: such a value is refused per value … never dropped, rounded or substituted." See question 8 and C1.
+
+### 2. Vendor and tool neutrality
+- **IOS XE two-rate formulas.** The prior review was wrong on this point, and the contributor is right. Checked against Cisco's IOS QoS Command Reference, chapter "N through P" (`qos-cr-book/qos-n1.html`). Its entry `police (two rates)` has, under Usage Guidelines → "Marking Traffic", the lines "Tp(t) = Tp(t) - B" and "Tc(t) = Tc(t) - B" for a conforming packet. The same entry's "Updating Token Buckets" caps Tp at Be, which confirms that `be` is the size of the peak bucket in the two-rate form. The citation at `:204`–`:205` (command and heading) is correct as written, so no RFC 2698 reference is needed.
+- The family counts do not change: 8 of 13 for a rule's limit, 5 of 13 for an uplink's limit.
+
+### 3. Placement ladder walked
+Carried from 669910a: P1 is rung 3 and P2 is rung 5 `extend`. The delta changes no mechanism.
+
+### 7. One consumer, and why now
+Carried from 669910a. No count changes.
+
+### 8. Every write verifiable
+- **`set_uplink_bandwidth`, VRP `qos gts` `cbs` (P2).** The evidence says that on some boards "If the configured value of cbs-value is greater than 16777215, the value 16777215 is used" (`:344`–`:346`). The new device check (`:269`–`:271`) has two outcomes:
+  - **The configuration prints the value entered.** The clamp is in hardware. The `lossy:` line of `:346` and `LimitBurst`'s "the read gives the configured one" (`:75`–`:76`) already cover it. No finding.
+  - **The configuration prints 16777215.** The text says the device "normalises the value, and the driver's docstring says so". In that case the driver knows from the documentation that the value will not read back. "Reads back" forbids accepting it and "Refusal grounds" gives the *round trip* ground. A clamp also differs from the normalisations question 8 lets a docstring state (ordering, a filled default, a forced mode): it replaces the very value the caller asked for. The maintainer's decision of 2026-12-28 (`:418`–`:420`) does not cover this. It sends a value outside the documented range so that the device can refuse it. Here the device does not refuse; it stores another value, and the documentation says so beforehand. See C1.
+- **IOS XE *peak_bytes*.** The refusal on a limit without a `pir` now names its ground and says that no way out exists through the contract (`:206`–`:207`). No finding.
+- No new multi-step write. No member text promises the resulting state.
+
+### 9. Precise types
+Carried from 669910a: met. The delta adds no field or type.
+
+### 10. Proportionality
+Carried from 669910a: `yes` for both items. The delta changes text only and adds no runtime code (C1, C5).
+
+### 11. Method grain
+No change since 669910a. The delta touches no member's transition.
+
+### 12. Unambiguous members
+- **(a) *committed_bytes* on VRP `qos gts`.** The two outcomes give one meaning: what the configuration holds, which reads back. That holds once C1 is met, because a value that would not read back is never written.
+- **(e) IOS XE `be`.** Unchanged from 669910a. Whether `be` is *excess_bytes* or *peak_bytes* depends on whether the configuration line holds a `pir`, and the line shows it. No finding.
+- The checks the delta does not touch are carried from 669910a.
+
+### Conditions
+- **C1 (P2): refuse a VRP `qos gts` `cbs` above 16777215 where the configuration prints the clamp; do not state it as a normalisation.** Rewrite the VRP device check (`:269`–`:271`): "If that is 16777215, the driver refuses a `cbs` above 16777215 per value on those boards ('Reads back': it would not read back), naming the way out, a size up to 16777215." The other outcome stays as written: if the configuration prints the value entered, the `lossy:` line of `:346` covers it. The `feat:` PR's VRP driver docstring says which outcome the device check found. Prior N1 is withdrawn: its suggestion to "state that case as a normalisation in the driver's docstring" was wrong.
+
+### Notes
+- **N1 (P1): `:424` calls the review on 669910a "round 3".** That review said "Status refresh … not a round" (`:669`). So far the round-1 response at `:428` is the only round, and this review is the next one. Write "the status refresh of 2026-12-28 (669910a)" instead, so that no later reader takes the cap as spent.
+
+<!-- reviewer: reviewing-change-proposals sha: 0cb1a07e6bc3505fd47571b96e0dd5a1a310ba34 kind: proposal -->
+## Review response (testprotocols review team, 2026-12-28)
+
+Status refresh after the approve-with-conditions review on 21a72f6; not a round.
+
+| Item | Decision | Proportionate (Q10) | Reason |
+| --- | --- | --- | --- |
+| P1 | accept | yes | Carried from 21a72f6: the delta does not touch P1's design. The answer paragraph (`:430`–`:433`) is response prose only |
+| P2 | accept | yes | Prior C1 is met. The VRP device check (`:269`–`:273`) now refuses a `cbs` above 16777215 per value where the configuration prints the clamp, on the "Reads back" ground, and names the way out. No new finding |
+
+This review covers the delta from 21a72f6 to 0cb1a07. The delta changes one file, `docs/proposals/2026-12-27-burst-size.md`. The PR is still one added file under `docs/proposals/`, which matches `KIND=proposal`. The contract-surface report shows no change. The delta does three things:
+- it rewrites the VRP device check (`:269`–`:273`), which answers C1;
+- it renames the 669910a review "the status refresh" (`:426`), which answers the prior N1;
+- it adds a paragraph answering the 21a72f6 review (`:430`–`:433`).
+
+It adds no member, field, signature, placement or recorded decision. Nothing escalates.
+
+### Prior conditions
+| Condition | Outcome | Evidence |
+| --- | --- | --- |
+| C1 | met | `pr-head/docs/proposals/2026-12-27-burst-size.md:269`–`:273`: "If that is 16777215, the driver refuses a `cbs` above 16777215 per value on those boards ("Reads back": it would not read back), naming the way out, a size up to 16777215. If it prints the entered value, the `lossy:` line of the VRP evidence below covers it. The driver's docstring says which of the two the check found." This is the wording C1 asked for. Both outcomes are covered, and the "normalisation" route is gone. `:430`–`:432` records it |
+
+### 0. Neutrality
+Met. The changed text names a vendor only under *Device checks* (VRP, `:269`). The answer paragraph (`:430`–`:433`) names no organisation, site, host, person or ticket. It cites the prior reviews by commit and date only.
+
+### 1. Recorded decisions
+- **VRP refusal (`:270`–`:272`).** This is in line with "Reads back" (`public-main/docs/archetypes/README.md:725`–`:727`). It uses the *round trip* ground of "Refusal grounds" (`:505`–`:511`), and it names both the ground and the way out, as that rule requires.
+- **The maintainer's decision of 2026-12-28 (`:420`–`:422`).** The new paragraph keeps it: "a size the device itself refuses is still sent" (`:432`). That is right. The decision covers a value the device refuses. The new refusal covers a value the documentation says the device replaces. The two do not overlap, so nothing is reopened.
+
+### 3. Placement ladder walked
+Carried from 21a72f6: P1 is rung 3 and P2 is rung 5 `extend`. The delta changes no mechanism.
+
+### 7. One consumer, and why now
+Carried from 21a72f6. No count changes.
+
+### 8. Every write verifiable
+- **`set_uplink_bandwidth`, VRP `qos gts` `cbs` (P2).** The device check now has two outcomes.
+  - **The configuration prints the clamp.** A value that would not read back is refused per value. No member text states it as a normalisation.
+  - **The configuration prints the value entered.** The hardware-size `lossy:` line (`:346`–`:348`) and `LimitBurst`'s "the read gives the configured one" (`:75`–`:76`) cover this case.
+
+  In both outcomes the paired read `get_uplink_limits` shows what was written. No finding.
+- No other write is touched.
+
+### 9. Precise types
+Carried from 21a72f6: met. The delta adds no field or type.
+
+### 10. Proportionality
+Carried from 21a72f6: `yes` for both items. The delta changes text only and adds no runtime code.
+
+### 11. Method grain
+No change since 21a72f6. The delta touches no member's transition.
+
+### 12. Unambiguous members
+- **(a) *committed_bytes* on VRP `qos gts`.** It now has one meaning in both outcomes: the size the configuration holds, which reads back. No finding.
+- The checks the delta does not touch are carried from 21a72f6.
+
+### Conditions
+None.
+
+### Notes
+- **N1 (P1): `:426` runs past the document's wrap width.** It is the only prose line that does; the others wrap near 120 columns. Rewrapping it with the paragraph keeps the source diff-friendly, as the prior wrap note asked elsewhere.
