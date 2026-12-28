@@ -188,14 +188,14 @@ class SdwanPolicyManager(Protocol):
         (``docs/archetypes/README.md``, "Matched by key"). Where the family's rules cannot carry the
         mark, the member refuses (``NotSupportedError``, naming the rule).
 
-        Requested entries are paired with held ones by the key, ``(scope, match)``
-        (``UplinkSelectionRule``) (``docs/archetypes/README.md``, "Matched by key";
-        ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a label, and
-        no selector is resolved by a pick ("Nothing picked"): two entries of one request that share
-        a label are accepted where the family holds the name as a label; where the family's device
-        keys the entry by that name (it refuses a second entry of one name), a request holding two
-        entries of one name is refused per value (``NotSupportedError``, naming the name), nothing
-        sent.
+        Requested entries are paired with held ones by the key, ``(scope, match,
+        unreported_matches)`` (``UplinkSelectionRule``) (``docs/archetypes/README.md``, "Matched by
+        key"; ``docs/proposals/README.md``, question 12, *Identity*), never by position or by a
+        label, and no selector is resolved by a pick ("Nothing picked"): two entries of one request
+        that share a label are accepted where the family holds the name as a label; where the
+        family's device keys the entry by that name (it refuses a second entry of one name), a
+        request holding two entries of one name is refused per value (``NotSupportedError``, naming
+        the name), nothing sent.
 
         Where the device holds two entries of one key, the read reports both. A write whose list
         leaves that key out is sent and removes both, the empty list included. A write whose list

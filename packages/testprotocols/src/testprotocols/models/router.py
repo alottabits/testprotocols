@@ -13,13 +13,34 @@ from testprotocols.models.switch import AclDirection, Duplex, ManagementService
 
 @dataclass(frozen=True)
 class OutboundNatRule:
-    """An outbound source-NAT rule: inside hosts leave *uplink* sharing one address.
+    """An outbound source-NAT rule: inside hosts leave *uplink* sharing one address, or
+    untranslated.
 
-    One rule per uplink, keyed by *uplink*, the uplink name (``testprotocols.wan_uplinks``);
-    ports are always rewritten (port overload).
-    *source_cidrs* limits the inside sources the rule translates, the empty tuple meaning every
-    inside source. *translated_address* is the one address the sources share (a pool of one),
-    ``None`` meaning the uplink's own address.
+    A rule is identified by ``(uplink, source_cidrs, destination_cidrs, unreported_matches)``, the
+    prefixes compared as sets and by value. ``None`` is an uplink value of its own: a rule for every
+    uplink and a rule that names one are two rules. Several rules may share an uplink. The words of
+    *unreported_matches* are compared as a set.
+
+    *uplink* is the uplink name (``testprotocols.wan_uplinks``), or ``None``. *uplink* is ``None``
+    where the device's own rule names no interface that the traffic leaves through, so it applies to
+    every uplink. It is never derived from the uplinks a rule happens to cover. A family whose rules
+    always name an interface refuses ``None`` per value (``NotSupportedError``). ``""`` and
+    ``"any"`` are a caller error (``ValueError``). A device rule on several named uplinks reads as
+    one rule for each of them.
+
+    *source_cidrs* limits the inside sources the rule matches, the empty tuple meaning every inside
+    source. *destination_cidrs* limits the destinations the rule matches, the empty tuple meaning
+    every destination. A family that cannot match on a destination refuses a non-empty tuple per
+    value.
+
+    *translated_address* is the one address the sources share (a pool of one), ``None`` meaning the
+    uplink's own address. Where a rule translates, ports are always rewritten (port overload).
+    ``leaves_untranslated=True`` means that traffic the rule matches leaves with its own source
+    address, and no later rule translates it. *translated_address* has no meaning there: it reads
+    ``None``, and a request that gives both is a caller error (``ValueError``). Such a rule works
+    only ahead of the rule it exempts from, so a request lists it first. A family that has no such
+    rule refuses ``True`` per value. Neither field is part of the key: they are what the rule does,
+    not what it matches.
 
     ``enabled`` is the entry's own administrative state. ``False`` means the device holds the
     entry switched off by the entry's own setting. ``True`` otherwise,
@@ -28,19 +49,25 @@ class OutboundNatRule:
     whose entries have no switch refuses ``False`` per value. It is not whether the device
     translates by the entry (``NatRules.get_translations``).
 
-    ``unreported_matches`` names, in the device's own words, each further condition the held rule
-    matches on that the record has no field for (an application, a DSCP value, a time range). ``()``
-    means that the reported fields are the whole match. On a write, a rule equal to a held one keeps
-    that rule and its conditions; a rule that names a condition no held rule carries is refused per
-    value (``NotSupportedError``), since the record cannot say what the condition is; a rule given
-    without the held rule's conditions is another rule, written as asked, without them
-    (``docs/archetypes/README.md``, "Read and write reach").
+    *unreported_matches* names each match condition that no field of the record states, in the
+    device's own words, with its value (``dscp=46``, not ``dscp``). The words are sorted, so two
+    reads of one rule are equal. The empty tuple means that the reported fields are the whole match.
+    A protocol that ``RuleProtocol`` has no member for reads ``RuleProtocol.ANY``, with the protocol
+    in this field. When a later release gives a condition a field of its own, its word also stays
+    here for the deprecation period, 6 months, beside the new field. Where the member says so, a
+    rule also names here another rule, of this list or another, that decides part of its traffic. On
+    a write, a rule equal to a held one keeps that rule and its conditions; a rule that names a
+    condition no held rule carries is refused per value (``NotSupportedError``), since the record
+    cannot say what the condition is; a rule given without the held rule's conditions is another
+    rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
     """
 
-    uplink: str  # the uplink traffic leaves through; the key
-    source_cidrs: tuple[str, ...] = ()  # inside sources translated; () = every inside source
-    translated_address: str | None = None  # None = the uplink's own address; else one address
+    uplink: str | None  # the uplink traffic leaves through; None = every uplink
+    source_cidrs: tuple[str, ...] = ()  # inside sources matched; () = every inside source
+    translated_address: str | None = None  # None = the uplink's own, if translated
     enabled: bool = field(default=True, kw_only=True)  # the entry's own administrative state
+    destination_cidrs: tuple[str, ...] = field(default=(), kw_only=True)  # () = every destination
+    leaves_untranslated: bool = field(default=False, kw_only=True)  # exempt from translation
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 

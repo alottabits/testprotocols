@@ -12,10 +12,7 @@ SENTENCE = (
     "The state is then the as-found "
 )
 TAIL = " where the family commits atomically, otherwise the steps applied before the rejection."
-# ``set_vpn_exclusions`` ends the sentence with what the rejection covers (main, PR #93).
 TAILS: dict[tuple[str, str], str] = {
-    ("SiteToSiteVpn", "set_vpn_exclusions"): TAIL[:-1]
-    + ", the vendor rule kinds outside this contract included.",
     # ``SwitchQos.set_rules`` keeps the released sentence and extends it to the scope (P5).
     ("SwitchQos", "set_rules"): TAIL[:-1] + "; the sentence covers the scope.",
 }

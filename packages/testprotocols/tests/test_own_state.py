@@ -45,8 +45,8 @@ def _rules_section() -> str:
 def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     section = _rules_section()
-    assert re.match(r"## Driver-facing rules Eighteen named rules", section)
-    assert "Fifteen named rules" not in readme
+    assert re.match(r"## Driver-facing rules Nineteen named rules", section)
+    assert "Eighteen named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
         for name in ("No side effects", "Own state", "Kinds of state")
@@ -980,6 +980,17 @@ def test_p9_sentences() -> None:
 # --- P10: AccessLists and SwitchAcl ---
 
 
+# Fields other proposals put behind ``enabled``: driver rules, P4; filter and NAT rules, P5, P7, P9.
+_LATER_FIELDS = {
+    "unreported_matches",
+    "src_cidrs",
+    "dst_cidrs",
+    "destination_cidrs",
+    "leaves_untranslated",
+    "limit_scope",
+}
+
+
 def test_p10_field() -> None:
     from testprotocols.models import RuleAction, RuleProtocol
     from testprotocols.models.switch import SwitchAclRule
@@ -1000,6 +1011,8 @@ def test_p10_field() -> None:
         "dst_ports",
         "enabled",
         "unreported_matches",  # driver rules, P4
+        "beyond_binding",  # filter and NAT rules, P1
+        "replies_only",  # the same, the maintainer's decision of 2026-12-27
     ]
     enabled = SwitchAclRule.__dataclass_fields__["enabled"]
     assert enabled.kw_only
@@ -1030,7 +1043,7 @@ def test_p10_sentences() -> None:
     )
     get = _doc(AccessLists.get_acl)
     for sentence in (
-        "Every rule the list holds but those named below is returned in its place in the order,"
+        "Every rule the list holds is returned in its place in the order,"
         " with its own state (``SwitchAclRule.enabled``); a rule that is off is returned, never"
         " left out.",
         "The driver's closing element is not returned while it is on, unless the lists the"
@@ -1103,7 +1116,7 @@ def test_p11_fields() -> None:
         (Zone, "mss_clamping"),
         (ZonePolicy, "action"),
     ):
-        names = [name for name, _, _ in _fields(record) if name != "unreported_matches"]
+        names = [name for name, _, _ in _fields(record) if name not in _LATER_FIELDS]
         assert names[names.index(after) + 1 :] == ["enabled"], record
         enabled = record.__dataclass_fields__["enabled"]
         assert enabled.kw_only, record
@@ -1111,7 +1124,10 @@ def test_p11_fields() -> None:
         assert str(enabled.type) == "bool", record
     # The records the proposal leaves as they are.
     assert "enabled" not in [name for name, _, _ in _fields(L7Rule)]
-    assert [name for name, _, _ in _fields(PortMapping)][-1] == "enabled"
+    assert [name for name, _, _ in _fields(PortMapping)][-2:] == [
+        "enabled",
+        "unreported_matches",  # filter and NAT rules, P3
+    ]
     assert [name for name, _, _ in _fields(HostBlock)] == ["mac", "schedules", "enabled"]
     assert not HostBlock.__dataclass_fields__["enabled"].kw_only
     # A released construction still constructs, on.
@@ -1313,7 +1329,7 @@ def test_p12_p13_fields() -> None:
         (ShapingRule, "priority_level"),
         (QosRule, "classifier"),
     ):
-        names = [name for name, _, _ in _fields(record) if name != "unreported_matches"]
+        names = [name for name, _, _ in _fields(record) if name not in _LATER_FIELDS]
         assert names[names.index(after) + 1 :] == ["enabled"], record
         enabled = record.__dataclass_fields__["enabled"]
         assert enabled.kw_only, record

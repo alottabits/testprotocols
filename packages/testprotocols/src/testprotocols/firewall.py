@@ -50,6 +50,10 @@ class Firewall(PacketFilter, Protocol):
         never overwritten and no second mapping is written on its port
         (``docs/archetypes/README.md``, "Per-value refusal").
 
+        A mapping with a non-empty ``unreported_matches`` is refused per value
+        (``NotSupportedError``), and nothing is sent: this member creates a new mapping, and the
+        words do not say how to build the condition.
+
         Deprecated: a plain ``str`` *mapping.protocol*; the field narrows to
         :class:`~testprotocols.models.PortMappingProtocol` (see
         :class:`~testprotocols.models.PortMapping`). Removal not before the first release 6

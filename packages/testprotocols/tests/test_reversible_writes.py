@@ -39,7 +39,7 @@ def test_p1_rules_are_in_the_readme() -> None:
     readme = _flat("docs/archetypes/README.md")
     start = readme.index("## Driver-facing rules")
     section = readme[start : readme.index(" ## ", start + 4)]
-    assert re.match(r"## Driver-facing rules Eighteen named rules", section)
+    assert re.match(r"## Driver-facing rules Nineteen named rules", section)
     assert "Twelve named rules" not in readme
     order = [
         section.index(f"- **{name}.**")
@@ -1199,7 +1199,7 @@ def test_p9_sentences() -> None:
         " accepted under ``VpnRole.SPOKE``, and under ``VpnRole.HUB`` on a family whose hub-role"
         " form for an entry for another hub is cited; otherwise it is refused per value"
         " (``NotSupportedError``, naming the role). An empty hub list is accepted under every"
-        " role." in write
+        " role that then reads back; otherwise it is refused per value" in write
     )
     assert "reports no hubs for any role but" not in write
     assert "whatever hubs were written" not in write
@@ -1237,7 +1237,7 @@ def test_p12_sentences() -> None:
 
 
 def test_p9_p12_signatures_unchanged() -> None:
-    from testprotocols.models.sdwan_appliance import ShapingRule, SiteToSiteVpnConfig
+    from testprotocols.models.sdwan_appliance import LimitScope, ShapingRule, SiteToSiteVpnConfig
     from testprotocols.site_to_site_vpn import SiteToSiteVpn
     from testprotocols.traffic_shaping import TrafficShaping
 
@@ -1269,6 +1269,7 @@ def test_p9_p12_signatures_unchanged() -> None:
         ("match", "TrafficMatch | None", None),
         ("priority_level", "int | None", None),
         ("enabled", "bool", True),  # own state per object, P13
+        ("limit_scope", "LimitScope", LimitScope.CLASS),  # filter and NAT rules, P9
         ("unreported_matches", "tuple[str, ...]", ()),  # driver rules, P4
     ]
 
@@ -1808,7 +1809,7 @@ def test_wording_states_the_present_rule() -> None:
 # and those members. OperatorLogin and AccessLists are unreleased: their new members are new to
 # their unreleased rows.
 _WIDENED = {
-    "access_lists:AccessLists": ("get_bound_list", "set_bound_list"),
+    "access_lists:AccessLists": ("get_rule_table", "get_bound_list", "set_bound_list"),
     "aaa_client:AaaClient": ("get_server_order", "set_server_order"),
     "routed_interfaces:RoutedInterfaces": (
         "remove_interface",
