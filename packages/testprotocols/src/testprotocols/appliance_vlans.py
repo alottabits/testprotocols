@@ -81,8 +81,8 @@ class ApplianceVlans(Protocol):
         cannot tell which of the two to keep; writing the list without that key first is the way
         out. What a cut-off write of the same function left, two entries of one key or one object
         the record cannot state, is completed instead (``docs/archetypes/README.md``, "Matched by
-        key"). A request holding two entries of one key is refused per value (``NotSupportedError``,
-        naming the key), before any write. This is not a caller error: a device can hold it.
+        key"). A request holding two entries of one key is a caller error (``ValueError``), naming
+        the key, and nothing is sent.
 
         Where a held option differs from the field that states its code (``DhcpOption``: the subnet
         mask, the default gateway, the DNS servers, the lease time), the read raises, and a write in

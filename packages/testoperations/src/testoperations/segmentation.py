@@ -28,10 +28,15 @@ from enum import StrEnum
 from typing import cast, overload, override
 
 from testprotocols._compat import deprecated
-from testprotocols.models import L3Rule, RuleAction, RuleProtocol, TrafficLogging
+from testprotocols.models import L3Rule, PortRange, RuleAction, RuleProtocol, TrafficLogging
 
 from testoperations._compat import coerce_enum
-from testoperations.pairs import l3_rule_dst_cidrs, l3_rule_src_cidrs
+from testoperations.pairs import (
+    l3_rule_dst_cidrs,
+    l3_rule_dst_ports,
+    l3_rule_src_cidrs,
+    l3_rule_src_ports,
+)
 
 
 class DenyScope(StrEnum):
@@ -297,16 +302,42 @@ def _covers(cidrs: tuple[str, ...], asked: str) -> bool:
     return _by_value(asked) in {_by_value(cidr) for cidr in cidrs}
 
 
+_LAST_PORT = 65535
+
+
+def _every_port(ports: tuple[PortRange, ...]) -> bool:
+    """Whether a side that holds *ports* is unrestricted: ``()``, or ranges that cover them all."""
+    if ports == ():
+        return True
+    reached = 0
+    for held in sorted(ports, key=lambda held: held.first):
+        if held.first > reached + 1:
+            return False
+        reached = max(reached, held.last)
+    return reached >= _LAST_PORT
+
+
+def _blocks_port(rule: L3Rule, dst_port: int | None) -> bool:
+    """Whether *rule*'s ports block *dst_port* from every source port; ``None`` asks for all."""
+    if not _every_port(l3_rule_src_ports(rule)):
+        return False
+    ports = l3_rule_dst_ports(rule)
+    if _every_port(ports):
+        return True
+    return dst_port is not None and any(held.first <= dst_port <= held.last for held in ports)
+
+
 def find_matching_deny(
     rules: Sequence[L3Rule],
     *,
     protocol: RuleProtocol,
     src_cidr: str,
     dst_cidr: str,
+    dst_port: int | None = None,
     action: RuleAction = _ACTION_OMITTED,
 ) -> L3Rule | None:
-    """Return the first rule matching *protocol*, *src_cidr* and *dst_cidr* whose action equals
-    *action*, or ``None``.
+    """Return the first rule matching *protocol*, *src_cidr*, *dst_cidr* and *dst_port* whose
+    action equals *action*, or ``None``.
 
     Used to confirm an applied blocking rule is present in a read of the effective policy.
     *action* takes ``RuleAction.DENY`` or ``RuleAction.REJECT`` (``ALLOW`` is a caller error,
@@ -317,6 +348,18 @@ def find_matching_deny(
     ``testoperations.pairs.l3_rule_src_cidrs`` and ``l3_rule_dst_cidrs`` read them, and ``"any"``
     asks for the side with no address. A rule whose ``unreported_matches`` is not empty is
     skipped, since it blocks a part of the traffic only.
+
+    *dst_port* is the destination port whose block is asked for. With *dst_port* ``None``, only a
+    rule that blocks every port is a match; a rule for some ports is skipped. With a port given, a
+    rule that blocks that port or every port is a match. A rule limited by its source port is never
+    a match: the same traffic from another source port passes it. Each rule is judged alone, so two
+    rules that block every port only together are not found. The ports are read with
+    ``testoperations.pairs.l3_rule_src_ports`` and ``l3_rule_dst_ports``, whose ``ValueError`` on a
+    malformed port text passes through for a rule whose other conditions match; ranges that together
+    cover 1 to 65535 are every port.
+    *dst_port* requires *protocol* ``TCP`` or ``UDP`` and a port number from 1 to 65535
+    (``ValueError`` otherwise).
+
     *action* omitted, it is ``DENY``, which finds the released rule, and the call warns
     (``DeprecationWarning``, at the caller), since *action* becomes required at the end of the
     period.
@@ -325,6 +368,13 @@ def find_matching_deny(
     not before the first release 6 months after the release that deprecates it.
     """
     blocking = _blocking(action, "find_matching_deny")
+    if dst_port is not None:
+        if protocol not in (RuleProtocol.TCP, RuleProtocol.UDP):
+            raise ValueError(
+                f"find_matching_deny: dst_port requires protocol TCP or UDP, not {protocol!r}"
+            )
+        if type(dst_port) is not int or not 1 <= dst_port <= _LAST_PORT:
+            raise ValueError(f"find_matching_deny: dst_port {dst_port!r} is no port 1-{_LAST_PORT}")
     for rule in rules:
         if (
             rule.enabled
@@ -333,6 +383,7 @@ def find_matching_deny(
             and rule.protocol == protocol
             and _covers(l3_rule_src_cidrs(rule), src_cidr)
             and _covers(l3_rule_dst_cidrs(rule), dst_cidr)
+            and _blocks_port(rule, dst_port)
         ):
             return rule
     return None

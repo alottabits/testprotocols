@@ -204,8 +204,7 @@ class SdwanPolicyManager(Protocol):
         that key first is the way out. What a cut-off write of the same function left, two entries
         of one key or one object the record cannot state, is completed instead
         (``docs/archetypes/README.md``, "Matched by key"). A request holding two entries of one key
-        is refused per value (``NotSupportedError``, naming the key), before any write. This is not
-        a caller error: a device can hold it.
+        is a caller error (``ValueError``), naming the key, and nothing is sent.
 
         A write rejected at any step raises naming the step; the driver puts
         nothing back. The state is then the as-found uplink-selection rule list

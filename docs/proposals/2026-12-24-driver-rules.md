@@ -901,3 +901,10 @@ Carried by the same PR, and not from this proposal:
 
 - The maintainer's rule consolidation of 2026-12-24 added sentences to "Own state" (a write of a state with nothing held, an object stored as several items, the default of a missing statement), "Kinds of state" (the operator switch) and "Acknowledged calls" (a read before the first write).
 - Manifest row M117 of the managed-router design is reworded ("below the core threshold on the router set"), after a note of the review of PR #132 (code review, N3).
+
+## Design delta (2026-12-27)
+
+Decided by the maintainer in the contract review before 0.14.0, to which this proposal left both points:
+
+- "A caller's own duplicate key" (*Out of scope*, 2): where the contract states the key of a list, one key twice in a request is a caller error (`ValueError`) on every family, before anything is sent. A list with no stated key keeps the per-value refusal.
+- P5, the settings two functions reach: both functions stay in every row (`GAPS.md`, 2026-12-25, update of 2026-12-27, with the reason per row). Two rows were not one setting: a zone's *masquerade* and the outbound rules, and a server's accounting port and the login-accounting switch.

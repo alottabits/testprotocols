@@ -867,3 +867,11 @@ segment its driver manages, as the docstring of `get_syslog_servers` says, and l
 others as held. P2: 1 writes *tls_profile*; on 2 an entry that names a certificate makes
 the read raise until its role is established. P3: 1 implements the switch pair, for the
 segment (`GAPS.md`, 2026-12-27).
+
+**2026-12-27 — one key twice in a request.** One key twice in a request is the caller's error on
+every family: where the contract states the key of a list, a request with two entries of one key
+raises `ValueError`, naming the key, before anything is sent (the maintainer's decision of
+2026-12-27). It covers the steering, shaping and NAT rules, the exclusions, the URL patterns,
+the syslog destinations and the DHCP reservations and options of the five families, which
+refused it per value. Two entries of two keys that a family's device can hold only as one stay
+refused per value.
