@@ -911,3 +911,11 @@ raises `ValueError`, naming the key, before anything is sent (the maintainer's d
 the syslog destinations and the DHCP reservations and options of the five families, which
 refused it per value. Two entries of two keys that a family's device can hold only as one stay
 refused per value.
+
+**2026-12-27 — the burst of a rate limit.** The burst-size proposal
+(`docs/proposals/2026-12-27-burst-size.md`, P1 and P2) adds `ShapingRule.limit_burst`, the two
+bursts of `BandwidthLimit` and the two arguments of `TrafficShaping.set_uplink_bandwidth`. Counts
+are of the 5 appliance families, from the proposal. P1: 1 holds a burst for a rule's limit, an
+amount in bytes; 2 hold a limit without one and refuse a burst per value; the other 2 refuse a
+limit in kbit/s on a rule already. P2: none holds a burst for an uplink's limit: 2 refuse it per
+value, and 3 refuse the member whole, as before.

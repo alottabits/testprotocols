@@ -6883,6 +6883,17 @@ stay open, each with the behaviour it states until it is made.
   ports. A syslog destination that receives other messages than those of a role,
   or none, is reported; 3 families hold such a selection.
 
+- **2026-12-27 — delta: the burst of a rate limit.** The burst-size proposal
+  (`docs/proposals/2026-12-27-burst-size.md`, P1 and P2; its `feat:` PR) lets
+  a test read and set what a limit lets through above its rate. Counts are of the
+  eight router families, from the proposal. P1: 7 hold a burst for a rule's
+  limit (`ShapingRule.limit_burst`), all three trigger families among them; 6 of
+  them hold amounts in bytes only, and 1 an amount and a higher rate for a time.
+  The other refuses a burst per value. P2: 5 hold one for an uplink's limit, 4 of
+  them in both directions and 1 for the downlink only; the other 3 refuse it per
+  value. `set_uplink_bandwidth` takes *down_burst* and *up_burst*, and
+  `BandwidthLimit` (M76) carries them. No row is added: no member is new.
+
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
 **2026-09-07 — approval-team review against the three-family context.

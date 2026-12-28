@@ -2357,6 +2357,29 @@ their tags and PR history.
   no meaning stated). Migration: send the family's documented form that removes the limit, or refuse
   `None` over a held limit; never leave the limit in place without an error. no proposal: the
   maintainer's decision of 2026-12-27; PR #154.
+- **protocol member** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`
+  (`down_burst`, `up_burst`) — two new keyword-only arguments, `LimitBurst | None = None`: the
+  burst of each direction's limit. `None` asks for the device's own burst and removes one the read
+  reported, also where the rate stays the same. A burst for a direction whose rate is `0` is a
+  `ValueError`.
+  Migration: take both; a family without a burst for a direction refuses any value but `None` there
+  (`NotSupportedError`), also where it holds one for the other direction. `get_uplink_limits`
+  reports each burst with its rate, and `get_global_client_limit` reads `None` in both. Proposal
+  `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules`,
+  `get_shaping_rules` — a burst held with a rule's limit is reported as `ShapingRule.limit_burst`,
+  and the write sets it: `None` removes one the read reported, where some drivers kept it at a
+  changed limit. Effective at once, since `None` cannot mean both "keep" and "the device's own"; the
+  signatures are unchanged. Migration: fill the field; refuse per value an amount or a rate the
+  family does not hold, one it could only hold rounded, and one amount without another that its form
+  needs; send a value outside the documented range, since the device decides on it; raise
+  `ValueError` for a burst without a limit, a negative amount, a record with every field `None`, and
+  a `BurstRate` with a *kbps* or *window_ms* below 1 or a negative *threshold_kbps*; a family
+  without a burst refuses any value but `None` (`NotSupportedError`). A burst the record cannot
+  state is kept by a write that keeps the rule, does not make the read raise, and is named in a
+  `lossy:` line; a burst in the request replaces it. A family whose form requires a burst, and which
+  documents none of its own, writes the figure its driver's docstring states, and the read gives it
+  as a stated burst. Proposal `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
 
 #### Added
 
@@ -2714,9 +2737,11 @@ their tags and PR history.
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P8; PRs #66, #145.
 - **model** `testprotocols.models:BandwidthLimit` — `down_kbps`, `up_kbps`; a limit the device
   enforces only, never a declared or measured capacity (that is `UplinkCapacity`); `0`
-  unlimited; not negative (stated).
+  unlimited; not negative (stated); with `down_burst` and `up_burst`, keyword-only
+  `LimitBurst | None = None`, the burst of each direction's limit.
   Design `docs/architecture/managed-router-protocol-design.md` M76;
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; PRs #66, #122.
+  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P1; Proposal
+  `docs/proposals/2026-12-27-burst-size.md` P2; PRs #66, #122, #156.
 - **fields** `testprotocols.models:InterfaceDhcpConfig.network` (`None`) and `gateways` (empty)
   — the server-mode pool given explicitly: *network* (a CIDR) is the pool's subnet, *gateways*
   the default gateways handed out, in order, the first preferred; an empty list beside a
@@ -3577,10 +3602,11 @@ their tags and PR history.
   `testprotocols.models:GatewayVrf` — a next hop learned by DHCP or PPP, and the instance a next hop
   is looked up in. Proposal `docs/proposals/2026-12-27-probes-and-routes-shown.md` P4, P5; PR #155.
 - **field** `testprotocols.models:ShapingRule.limit_group` — rules with one value share one limit;
-  `None`, the default, is a limit of the rule's own. The rules of a group state one limit and one
-  scope; different priorities are refused per value where the object that holds the limit also holds
-  the priority. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P6 and its "Design delta
-  (2026-12-27)" (the priorities); PR #155.
+  `None`, the default, is a limit of the rule's own. The rules of a group state one limit, one burst
+  and one scope; different priorities are refused per value where the object that holds the limit
+  also holds the priority. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P6 and its
+  "Design delta (2026-12-27)" (the priorities); Proposal `docs/proposals/2026-12-27-burst-size.md`
+  P1; PRs #155, #156.
 - **fields and enum** `testprotocols.models:VlanConfig.vrf`, `DhcpLease.vrf`,
   `DhcpLease.network_name`, `testprotocols.models:LeaseVrf` — the instance of a LAN network and of a
   lease, and the network of a lease without a VLAN id. Proposal
@@ -3627,6 +3653,13 @@ their tags and PR history.
 - **enum member** `testprotocols.models:BindingSource.UNKNOWN` — read only: the device does not say how
   the entry came in, or says it in a word the driver does not recognise. Proposal
   `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #155.
+- **models and field** `testprotocols.models:LimitBurst`, `BurstRate`,
+  `testprotocols.models:ShapingRule.limit_burst` — what a rate limit lets through above its rate:
+  `LimitBurst(committed_bytes, excess_bytes, peak_bytes, rate)`, the amounts in bytes, and
+  `BurstRate(kbps, threshold_kbps, window_ms)`, a higher rate for a time; both frozen and
+  keyword-only. `limit_burst` is `LimitBurst | None = None`, keyword-only: `None` is "none stated",
+  never "no burst". It is not part of the rule's key. Proposal
+  `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
 
 #### Changed
 
@@ -4463,6 +4496,12 @@ their tags and PR history.
   other settings that two functions reach keep both functions, and `GAPS.md` (2026-12-25) states
   the reason for each. Migration: none for a driver; a test reads the zone's *masquerade* from
   `get_zone_defaults`. no proposal: the maintainer's decision of 2026-12-27; PR #154.
+- **behaviour** driver-facing rules "Reads back" and "Nothing picked" —
+  `docs/archetypes/README.md` states an exception at each: a request with a burst of `None` may read
+  back as the figure the device holds, on the families the docstring of
+  `testprotocols.models:ShapingRule.limit_burst` describes; and where a family's form requires a
+  burst and it documents none of its own, the driver writes the figure its docstring states. Text
+  only; no signature changes. Proposal `docs/proposals/2026-12-27-burst-size.md` P1, P2; PR #156.
 
 #### Deprecated
 
@@ -5615,6 +5654,32 @@ their tags and PR history.
   `testprotocols.first_hop_security:FirstHopSecurity.get_dhcp_bindings` — a test that expects
   `DYNAMIC_SNOOPING` may read `UNKNOWN` on a family that gives no source. Proposal
   `docs/proposals/2026-12-27-servers-channels-bindings.md` P6; PR #155.
+- **protocol member** `testprotocols.traffic_shaping:TrafficShaping.set_shaping_rules` — a rule
+  built without `limit_burst` asks for the device's own burst, so one the read reports is removed;
+  until now some drivers kept it at a changed limit, and no read showed it. Start from the read to
+  keep it: `dataclasses.replace(rule, bandwidth_limit_kbps=20_000)` keeps the burst. A rule read and
+  one built by hand are unequal (`==`) where the read gives a burst: compare the fields you test.
+  Proposal `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
+- **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
+  `get_uplink_bandwidth` — `set_uplink_bandwidth(uplink, down, up)` removes a held burst, also
+  with unchanged rates. Pass the bursts that were read; the deprecated `get_uplink_bandwidth` gives
+  the rates only, so take them from `get_uplink_limits`. Proposal
+  `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
+  ```python
+  # Before: a held burst was kept or lost, by family, and no read showed it
+  down, up = device.traffic_shaping.get_uplink_bandwidth()["wan1"]
+  device.traffic_shaping.set_uplink_bandwidth("wan1", down, up)
+
+  # After (0.14.0): the found limit, its bursts included
+  held = device.traffic_shaping.get_uplink_limits()["wan1"]
+  device.traffic_shaping.set_uplink_bandwidth(
+      "wan1",
+      held.down_kbps,
+      held.up_kbps,
+      down_burst=held.down_burst,
+      up_burst=held.up_burst,
+  )
+  ```
 
 ### testoperations
 

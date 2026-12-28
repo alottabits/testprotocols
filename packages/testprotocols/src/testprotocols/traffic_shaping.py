@@ -31,6 +31,7 @@ from testprotocols.models.router import ClassCounters
 from testprotocols.models.sdwan_appliance import (
     BandwidthLimit,
     DeclaredCapacity,
+    LimitBurst,
     ShapingRule,
     UplinkCapacity,
 )
@@ -40,12 +41,22 @@ from testprotocols.models.sdwan_appliance import (
 class TrafficShaping(Protocol):
     """Abstract contract for an appliance's bandwidth / QoS shaping.
 
-    A burst size held with a rate limit does not make the limit unreadable: the read reports the
-    rate, which is true without it, and the driver's docstring states that the burst size is not
-    reported (an optional burst field is a later candidate, ``GAPS.md``, 2026-12-14).
+    A burst held with a rate limit is reported beside the rate (``ShapingRule.limit_burst``,
+    ``BandwidthLimit.down_burst``, ``up_burst``). A burst the record cannot state does not make a
+    limit unreadable whose rate it can state: the read reports the rate, the driver's docstring
+    names the setting, and a write treats it as ``ShapingRule.limit_burst`` says. A limit whose rate
+    is held in percent or in packets stays unreadable, whatever the form of its burst.
     """
 
-    def set_uplink_bandwidth(self, uplink: str, down_kbps: int, up_kbps: int) -> None:
+    def set_uplink_bandwidth(
+        self,
+        uplink: str,
+        down_kbps: int,
+        up_kbps: int,
+        *,
+        down_burst: LimitBurst | None = None,
+        up_burst: LimitBurst | None = None,
+    ) -> None:
         """Set the down/up bandwidth limit (kbps) for the named WAN *uplink*: a limit the device
         enforces on the uplink's traffic (a shaper or policer caps it). *uplink* is the uplink
         name (``testprotocols.wan_uplinks``).
@@ -67,6 +78,14 @@ class TrafficShaping(Protocol):
         unbind (and the removal of the policy or filter, where the family holds it as an object
         of its own); a step rejected raises naming it, the driver puts nothing back, and the
         state is the steps applied before it.
+
+        *down_burst* and *up_burst* set the burst of each limit, as ``ShapingRule.limit_burst``
+        does: ``None`` asks for the device's own burst and removes one the read reported, also where
+        the rate stays the same. To keep a held burst, pass the one ``get_uplink_limits`` returned;
+        a burst the record cannot state is then kept too. A family whose form requires a burst
+        writes its driver's figure for ``None``, as stated there. A burst for a direction whose rate
+        is ``0`` is a caller error (``ValueError``). A family that holds a burst in one direction
+        only refuses the other per value.
 
         The pair (this write and ``get_uplink_limits``) holds enforced limits only; a capacity
         the operator declares is ``set_uplink_declared_capacity``'s, whether or not the device
@@ -94,7 +113,8 @@ class TrafficShaping(Protocol):
 
     def get_uplink_limits(self) -> dict[str, BandwidthLimit]:
         """Return ``{uplink: BandwidthLimit}`` for every uplink: a limit the device enforces on
-        the uplink's traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``).
+        the uplink's traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``). The burst of
+        each direction is reported with its rate.
 
         An uplink without a limit reads ``BandwidthLimit(0, 0)`` (unlimited); ``(0, 0)`` is never
         a measured or a declared capacity (a declared capacity is read by
@@ -161,7 +181,7 @@ class TrafficShaping(Protocol):
         category=None,
     )
     def get_uplink_bandwidth(self) -> dict[str, tuple[int, int]]:
-        """Return ``{uplink: (down_kbps, up_kbps)}`` for every uplink: the fields of
+        """Return ``{uplink: (down_kbps, up_kbps)}`` for every uplink: the rates of
         ``get_uplink_limits()``, enforced limits only; it refuses where that member refuses.
         Keyed by the uplink name (``testprotocols.wan_uplinks``).
 
@@ -183,7 +203,11 @@ class TrafficShaping(Protocol):
         ...
 
     def get_global_client_limit(self) -> BandwidthLimit:
-        """Return the global per-client limit."""
+        """Return the global per-client limit.
+
+        *down_burst* and *up_burst* both read ``None``: no reviewed family documents a burst for
+        this limit.
+        """
         ...
 
     @deprecated(
@@ -192,7 +216,7 @@ class TrafficShaping(Protocol):
         category=None,
     )
     def get_global_client_bandwidth(self) -> tuple[int, int]:
-        """Return the global per-client ``(down_kbps, up_kbps)`` limit: the fields of
+        """Return the global per-client ``(down_kbps, up_kbps)`` limit: the rates of
         ``get_global_client_limit()``.
 
         Deprecated: use :meth:`get_global_client_limit`. Removal not before the first release 6

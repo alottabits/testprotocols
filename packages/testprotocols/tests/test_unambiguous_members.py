@@ -98,7 +98,7 @@ def test_p1_docstrings() -> None:
     for doc in (declare, declared):
         assert "not this pair's business" in doc
     tuples = _doc(TrafficShaping.get_uplink_bandwidth)  # type: ignore[deprecated]  # the released member under test
-    assert "the fields of ``get_uplink_limits()``" in tuples
+    assert "the rates of ``get_uplink_limits()``" in tuples
 
 
 # An uplink the device does not hold (the maintainer's decision of 2026-12-10)
@@ -2463,8 +2463,8 @@ def test_addendum_p11_records() -> None:
     assert rule.traffic_logging is TrafficLogging.ALL and rule.syslog_enabled is False
     shaping = dataclasses.fields(ShapingRule)
     assert [(f.name, str(f.type), f.default, f.kw_only) for f in shaping][
-        -5
-    ] == (  # driver rules, P4; filter and NAT rules, P9
+        -6
+    ] == (  # driver rules, P4; filter and NAT rules, P9; burst size, P1
         "priority_level",
         "int | None",
         None,

@@ -520,16 +520,64 @@ class ShapingPriority(StrEnum):
     HIGH = "high"
 
 
+@dataclass(frozen=True, kw_only=True)
+class BurstRate:
+    """A higher rate a limit allows for a time.
+
+    *kbps* is that rate. It is allowed while the average rate over the last *window_ms* milliseconds
+    is not above *threshold_kbps*. A held rate that is no whole number of kbit/s, or a time that is
+    no whole number of milliseconds, is not rounded: it is a burst the record cannot state
+    (``ShapingRule.limit_burst``). On a write, a *kbps* or *window_ms* below 1 and a negative
+    *threshold_kbps* are caller errors (``ValueError``).
+    """
+
+    kbps: int
+    threshold_kbps: int
+    window_ms: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class LimitBurst:
+    """What a rate limit lets through above its rate, as the device's configuration states it.
+
+    The three amounts are in bytes. *committed_bytes* is the size of the first token bucket: so much
+    passes at once after a pause. *excess_bytes* is what may pass beyond that, from a second bucket.
+    *peak_bytes* is the size of a second bucket that counts all of the burst, the committed part
+    included; it is never added to *committed_bytes*. *rate* is another kind of burst: for a time,
+    traffic may run at a higher rate (``BurstRate``). A family may hold an amount and a rate at
+    once. ``None`` in a field: the configuration states no such value, or one the record cannot
+    state (``ShapingRule.limit_burst``). On a write, a negative amount and a record with every field
+    ``None`` are caller errors (``ValueError``). A family refuses per value a field it does not
+    hold, a value it could only hold rounded, and one amount without another that its form needs
+    beside it. A value outside the documented range is sent: the device decides. A device that holds
+    an amount in bits or as a share of the rate is read in whole bytes, a part of a byte left out;
+    the amount so read, written back with the same limit, is what the device holds. Where the
+    hardware uses another size than the one configured, the read gives the configured one, and the
+    driver's docstring states what its documentation says (``lossy:``).
+    """
+
+    committed_bytes: int | None = None
+    excess_bytes: int | None = None
+    peak_bytes: int | None = None
+    rate: BurstRate | None = None
+
+
 @dataclass(frozen=True)
 class BandwidthLimit:
     """A down/up bandwidth limit in kbps; ``0`` means unlimited in that direction.
 
     A limit the device enforces, never a declared or measured capacity (a declared capacity is
     an ``UplinkCapacity``). Neither value is negative (a driver refuses a negative one).
+
+    *down_burst* and *up_burst* are what the limit of that direction lets through above its rate,
+    with the meaning of ``ShapingRule.limit_burst``, ``None`` included. A direction without a limit
+    has none.
     """
 
     down_kbps: int
     up_kbps: int
+    down_burst: LimitBurst | None = field(default=None, kw_only=True)
+    up_burst: LimitBurst | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -606,15 +654,36 @@ class ShapingRule:
     does not hold. Without a limit the scope reads ``CLASS``, and ``CLIENT`` in a request is a
     caller error (``ValueError``). A held rule with a limit of each scope makes the read raise.
 
+    *limit_burst* is what the limit lets through above its rate. On a read, ``None`` is "none
+    stated", never "no burst": the device then uses a burst of its own, which can be more than a
+    second of traffic, and the driver's docstring gives the size its documentation states, or says
+    that it documents none. In a request, ``None`` asks for the device's own burst, and one the read
+    reported is removed (``docs/archetypes/README.md``, "``None`` in a request"). Some families then
+    print a figure for the burst the device chose; there the read gives that figure, and the
+    driver's docstring says so. A family whose form requires a burst, and which documents none of
+    its own, gets the figure its driver's docstring states: it is written and read back as a stated
+    burst, and it is not the device's own. That is so until a device is shown to take the limit
+    without a burst. A changed limit does not carry a reported burst along: the request states both.
+
+    A held burst, or a part of one, that the record cannot state does not make the read raise: the
+    field gives the part it can state, or ``None``, and the driver's docstring names the setting
+    (``lossy:``). A write that keeps the rule keeps that setting, also with another limit, where
+    *limit_burst* is as read or ``None``. With ``None`` it goes only where the family's form cannot
+    hold it without the part that is removed. Any other *limit_burst* replaces the held burst whole.
+    The setting goes with the limit or the rule.
+
+    A burst without a limit is a caller error (``ValueError``). With ``LimitScope.CLIENT`` each
+    client has the burst for itself. The burst is not part of the key and no condition of the match.
+
     *limit_group* names the limit this rule shares with other rules of this list, by the device's
     own name of the object that holds it (a queue, a shaper). The rules of one group have the limit
     together. ``None``: the rule shares its limit with no other rule of this list, or has none. The
-    rules of a group state the same *bandwidth_limit_kbps* and *limit_scope*. A request in which
-    they differ, in which one rule alone names a group, or in which a rule names a group and no
-    limit is a caller error (``ValueError``). Where the object that holds the limit also holds the
-    priority, rules of one group with different priorities are refused per value. It is not part of
-    the key. Each driver makes these checks, not the record. A family whose rules cannot share a
-    limit refuses a group per value.
+    rules of a group state the same *bandwidth_limit_kbps*, *limit_burst* and *limit_scope*. A
+    request in which they differ, in which one rule alone names a group, or in which a rule names a
+    group and no limit is a caller error (``ValueError``). Where the object that holds the limit
+    also holds the priority, rules of one group with different priorities are refused per value. It
+    is not part of the key. Each driver makes these checks, not the record. A family whose rules
+    cannot share a limit refuses a group per value.
 
     ``dscp_tag`` applies a DSCP marking (``None`` = leave unmarked); ``priority`` and
     ``priority_level`` set relative scheduling. A ``bandwidth_limit_kbps`` the family cannot express
@@ -705,6 +774,7 @@ class ShapingRule:
     enabled: bool = field(default=True, kw_only=True)  # the rule's own administrative state
     limit_scope: LimitScope = field(default=LimitScope.CLASS, kw_only=True)
     limit_group: str | None = field(default=None, kw_only=True)  # the limit shared with other rules
+    limit_burst: LimitBurst | None = field(default=None, kw_only=True)  # None = none stated
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 

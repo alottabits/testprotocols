@@ -763,8 +763,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   format: `SyslogConfig.set_syslog_servers`) ("Read and write reach"). One
   exception: `LinkAggregationGroup.mode` of a group without a port, on a family
   that holds the mode on the ports. No port takes the mode, so any mode is
-  accepted and `None` reads back. An address or a prefix has one standard
-  spelling, the one Python's
+  accepted and `None` reads back. A second: a request with a burst of
+  `None` may read back as the figure the device holds, on the families the
+  docstring of `ShapingRule.limit_burst` describes. An address or a prefix
+  has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
   (RFC 5952), and a prefix as an address and its length. A read reports
@@ -976,7 +978,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   under the key and so picks none (above, "Where two or more held objects
   answer to the key itself"); a figure is never combined from others
   ("Nothing derived"). An interpretation a test needs is a `testoperations`
-  operation that names it.
+  operation that names it. One stated exception: on a family whose form
+  requires a burst with a rate limit, and which documents none of its own, the
+  driver writes the figure its docstring states where the request gives none
+  (`ShapingRule.limit_burst`).
 - **Named statistic.** A figure is reported only where a recorded source
   names its statistic (an average, a maximum, the latest sample);
   otherwise it is treated as a figure the device does not publish
