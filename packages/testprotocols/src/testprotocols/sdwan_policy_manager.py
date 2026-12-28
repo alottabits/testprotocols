@@ -97,6 +97,23 @@ class SdwanPolicyManager(Protocol):
 
         *name* is the key, one policy per name (``SLAPolicy``): the member creates the policy
         ``policy.name`` or updates it in place.
+
+        The record is complete: after the write the policy holds the thresholds given and no others.
+        A threshold given as ``None`` is removed where the policy held one; it never means "leave as
+        it is". A family that cannot hold a policy without that threshold refuses ``None`` per value
+        (``NotSupportedError``), naming the field, before anything is sent. A family that cannot
+        hold a policy without any threshold refuses ``None`` for all of them in the same way. A
+        family that has no voice-quality threshold refuses a *min_mos* other than ``None`` per
+        value, naming the field, and its read reports ``None``. The driver never writes a figure in
+        the place of ``None``, neither a large one nor the device's own default.
+
+        The same holds for *unreported_conditions*. A word of *unreported_conditions* that the held
+        policy carries keeps that condition; a held condition the tuple leaves out is removed, as a
+        threshold given as ``None`` is. A word that no held policy of the name carries is refused
+        per value (``NotSupportedError``), before anything is sent, since the record cannot say what
+        the condition is. So a removed condition cannot be put back through this function. To change
+        one threshold and keep the rest, a caller writes the policy it read with that threshold
+        replaced.
         """
         ...
 
@@ -104,6 +121,9 @@ class SdwanPolicyManager(Protocol):
         """Remove the SLA policy with the given name.
 
         *name* is the key, one policy per name (``SLAPolicy``); ``KeyError`` where none answers.
+
+        A removed policy comes back without its *unreported_conditions*: ``configure_sla_policy``
+        refuses a word that no held policy carries.
         """
         ...
 
@@ -255,10 +275,21 @@ class SdwanPolicyManager(Protocol):
         """Return the configured SLA policies (performance classes).
 
         The paired read of ``configure_sla_policy`` / ``remove_sla_policy``:
-        thresholds as the product stores them, names as configured. Policies
+        the thresholds the product applies, in the units of ``SLAPolicy``, and
+        ``None`` for one the policy does not state; names as configured. Policies
         the product created outside this session are included — a caller
         arranging classes captures this read as its restore reference and
         removes only what it configured.
+
+        A figure the device stores but does not apply reads ``None``. Where the device applies a
+        threshold and does not publish the figure, ``None`` would be false: the read raises the
+        no-acknowledgement error, naming the policy and the field.
+
+        ``SLAPolicy`` says what *min_mos* and *unreported_conditions* report. ``None`` in *min_mos*
+        is read also where the family has no such threshold.
+
+        A family whose classes are fixed, so that both writes are refused whole, refuses this read
+        whole too (``NotSupportedError``): ``[]`` would say that no class steers the traffic.
         """
         ...
 

@@ -423,7 +423,8 @@ The review answers these questions, in this order, for every item:
     for one family, as *One meaning* says. No read leaves an object out
     because the record cannot state it: the object is reported with the fields
     the record has, a rule names the match conditions it does not state
-    (*unreported_matches*), and the read raises only where a reported field
+    (*unreported_matches*), an SLA policy the conditions it does not state
+    (*unreported_conditions*), and the read raises only where a reported field
     would be false or two objects differ only in something unreported
     (`docs/archetypes/README.md`, "Read and write reach"). An object's own
     state has a field where at least two reviewed families document the form.

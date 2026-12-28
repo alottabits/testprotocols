@@ -652,8 +652,17 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   blocks one application reads as a rule that blocks everything between two
   networks. An access-list rule also names there an action that lets traffic
   pass in a way `RuleAction` has no member for (`AccessLists.get_acl`). A
-  setting that is not a match condition and has no field is named in the
-  driver's docstring only.
+  setting that is neither a match condition nor a condition of an SLA policy
+  (next paragraph) and has no field is named in the driver's docstring only.
+
+  *Conditions of an SLA policy.* `SLAPolicy.unreported_conditions` names, in
+  the same form, each condition by which the device judges or chooses a path
+  under the policy and that no field states. The words are no part of the
+  key, which is the policy's name. So a write that leaves a held word out is
+  a change of the same policy, and removes the condition; a word that the
+  held policy does not carry is refused per value. *Why:* without the field,
+  a policy that judges a path by such a condition alone reads as a policy
+  without any.
 
   A read-only operational list leaves out a row it cannot attribute and says
   so. No object is left out of a read because the record cannot state it. An

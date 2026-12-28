@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -148,18 +148,37 @@ class RouteEntry:
 
 @dataclass
 class SLAPolicy:
-    """Holds SLA thresholds for latency, jitter, and packet loss.
+    """Holds SLA thresholds for latency, jitter, packet loss and the voice-quality score.
 
     *name* is the key, one policy per name (``docs/proposals/README.md``, question 12, *Identity*;
     ``docs/archetypes/README.md``, "Matched by key"): ``SdwanPolicyManager.configure_sla_policy``
     creates the policy ``policy.name`` or updates it in place, and
     ``UplinkSelectionRule.performance_class`` pairs by this key.
+
+    ``None`` in a threshold means that the policy states no such threshold: the device does not
+    judge a path by that measure for this policy. ``0`` is a threshold like any other and never
+    means "none". Latency and jitter are in milliseconds, 0 or more. Loss is a percentage from 0
+    to 100, so ``1`` is one percent. *min_mos* is a minimum, where the other three are maxima: a
+    path whose voice-quality score (Mean Opinion Score, MOS) is below it does not meet the
+    policy. The score runs from 1 to 5, 5 the best. A figure outside these limits, or one that is
+    not a finite number, is a caller error (``ValueError``).
+
+    *unreported_conditions* names each condition by which the device judges or chooses a path
+    under this policy and that no field states, in the device's own words, with its value where it
+    has one (``remote``, ``hard_limit_app_metrics.max_rtt=100``). The words are sorted, so two
+    reads of one policy are equal. The empty tuple means that the thresholds are the whole
+    policy. ``None`` for all four thresholds and ``()`` is a policy without any condition; with a
+    word it is not. It is not *unreported_matches* of the rule records: it says when a path is
+    good enough, not which traffic is meant, and it is no part of the key. How the device
+    measures a path is no condition: the driver's docstring names such a setting.
     """
 
     name: str
-    max_latency_ms: float = 150.0
-    max_jitter_ms: float = 30.0
-    max_loss_percent: float = 10.0
+    max_latency_ms: float | None = None  # milliseconds; None: no such threshold
+    max_jitter_ms: float | None = None  # milliseconds; None: no such threshold
+    max_loss_percent: float | None = None  # 0 to 100; None: no such threshold
+    min_mos: float | None = field(default=None, kw_only=True)  # 1 to 5, a minimum; None: none
+    unreported_conditions: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
 @dataclass

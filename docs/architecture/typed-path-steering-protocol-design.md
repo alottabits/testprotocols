@@ -78,6 +78,13 @@ Decisions recorded:
   `SLAPolicy(name, max_latency_ms, max_jitter_ms, max_loss_percent)` already
   carries exactly the thresholds, configured via the existing
   `configure_sla_policy` / `remove_sla_policy`.
+  *2026-12-27*: the decision stands, and each of the three thresholds may be absent (`None`, now
+  the default): the policy states no such threshold, and a rule on it does not fail over on that
+  measure. A rule whose policy states none still names the policy
+  (`docs/proposals/2026-12-27-sla-policy-thresholds.md` P1). The record gains a fourth
+  threshold, `min_mos`, a minimum on the voice-quality score, by the maintainer's decision of
+  that day, and `unreported_conditions`, the words of each further condition the device holds for
+  the policy.
 - **Explicit `SteeringScope`, no default and no `ANY`.** The acceptance
   scope distinguishes internet steering from overlay steering, and at least
   one product exposes them as separate configuration surfaces; the test
@@ -127,6 +134,25 @@ the GAPS.md cross-reference paragraph is rewritten accordingly.
 unsupported-capability convention, consistent with the design doc's v2
 subsection. Endpoint names stay in docs; only normalized intent enters the
 package.
+
+*Added 2026-12-27* (`docs/proposals/2026-12-27-sla-policy-thresholds.md` P1): the row "performance-class
+failover", for a threshold the policy does not state.
+
+| Meraki MX | Catalyst SD-WAN | FortiGate | Prisma SD-WAN | Arista (VeloCloud) |
+|---|---|---|---|---|
+| the field is `null` | the field is left out of the class entry | the measure is left out of the target's `link-cost-factor`; its stored figure does not apply | the field is left out of `lqm_thresholds` | no such policy: the classes are fixed, and the read is refused with both writes |
+
+The voice-quality threshold, `SLAPolicy.min_mos` (same proposal, "Design delta"):
+
+| Meraki MX | Catalyst SD-WAN | FortiGate | Prisma SD-WAN | Arista (VeloCloud) |
+|---|---|---|---|---|
+| none: a value is refused per value | none: a value is refused per value | `mos` in `link-cost-factor`, with `mos-threshold` (1.0 to 5.0) | `min_mos` in `lqm_thresholds` (1 to 5, whole numbers) | no such policy |
+
+What `SLAPolicy.unreported_conditions` names (same place):
+
+| Meraki MX | Catalyst SD-WAN | FortiGate | Prisma SD-WAN | Arista (VeloCloud) |
+|---|---|---|---|---|
+| nothing | `fallbackBestTunnel` of the class entry | `remote` in `link-cost-factor` | each threshold of the profile outside `lqm_thresholds` | no such policy |
 
 ## Error handling
 

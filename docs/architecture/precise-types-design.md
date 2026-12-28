@@ -214,6 +214,18 @@ association time in a build without its optional mesh controller; their drivers 
 time of the read, a constant or a value worked out from another field. All nine are required, so
 a twin field would leave the released one unfillable.
 
+*Added 2026-12-27* (proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1). One more instance of the
+no-period exception, and one more departure beside it. The instance: `SLAPolicy.max_latency_ms`,
+`max_jitter_ms` and `max_loss_percent` (`float` to `float | None`). On four of the five reviewed
+SD-WAN appliance families a class may leave a threshold out, so there is no figure to report, and
+a second field beside the released one would leave that one reporting 150, 30 or 10, a threshold
+the device does not hold. The departure, by maintainer decision of 2026-12-27, from the rule on
+released defaults, as `ShapingRule.priority` above: the default becomes `None`. An omitted
+argument cannot stand for 150 ms and for "no threshold" at the same time, and the record cannot
+see that the caller omitted it. Both have their *Breaking for driver authors* and *Consumer
+action* rows in `CHANGELOG.md`. The fourth threshold, `min_mos`, and
+`unreported_conditions` are new keyword-only fields and need neither.
+
 *Added 2026-12-27* (proposals `docs/proposals/2026-12-27-every-rule-shown.md` P2,
 `docs/proposals/2026-12-27-lan-and-routing-records.md` P3 and
 `docs/proposals/2026-12-27-servers-channels-bindings.md` P1 and P3; their `feat!:` PR). Four
