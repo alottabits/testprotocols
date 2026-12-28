@@ -5641,7 +5641,8 @@ their tags and PR history.
 - **protocol members** `testprotocols.traffic_shaping:TrafficShaping.set_uplink_bandwidth`,
   `get_uplink_bandwidth` — `set_uplink_bandwidth(uplink, down, up)` removes a held burst, also
   with unchanged rates. Pass the bursts that were read; the deprecated `get_uplink_bandwidth` gives
-  the rates only, so take them from `get_uplink_limits`:
+  the rates only, so take them from `get_uplink_limits`. Proposal
+  `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
   ```python
   # Before: a held burst was kept or lost, by family, and no read showed it
   down, up = device.traffic_shaping.get_uplink_bandwidth()["wan1"]
@@ -5657,7 +5658,6 @@ their tags and PR history.
       up_burst=held.up_burst,
   )
   ```
-  Proposal `docs/proposals/2026-12-27-burst-size.md` P2; PR #156.
 
 ### testoperations
 
