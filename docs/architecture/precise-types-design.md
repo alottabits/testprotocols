@@ -234,6 +234,31 @@ caller did not state, and *kind* is part of the key. With it the role of an anyc
 at once: a driver that reported `RedundancyRole.PRIMARY` reports `ACTIVE_ACTIVE` (2026-12-28; the
 proposal's "Design delta", with the ground and the consumer check).
 
+*Added 2026-12-28* (proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1, P2; its
+`feat!:` PR). One more instance of the no-period exception, and three departures beside it. The
+instance: `SLAPolicy.max_latency_ms`, `max_jitter_ms` and `max_loss_percent` (`float` to
+`float | None`). On four of the five reviewed SD-WAN appliance families a policy may leave a
+threshold out, so there is no figure to report, and a second field beside the released one would
+leave that one reporting 150, 30 or 10, a threshold the device does not hold. The departures are the
+maintainer's, from the rule on released defaults, as `ShapingRule.priority` above:
+
+1. **The default of the three thresholds becomes `None`** (decided 2026-12-27). An omitted argument
+   cannot stand for 150 ms and for "no threshold" at the same time, and the record cannot see that
+   the caller omitted it.
+2. **The defaults of `min_mos`, `use_remote_status`, `probe_thresholds`, `best_path_fallback` and
+   `utilization_thresholds` say "none"** (decided 2026-12-28). A released call that updates a policy
+   without stating a held condition takes it away. The rule of 2026-12-11 on `RedundancyGroup` (item
+   3 of the note of that date) would have the fields required. That would break every released construction, also for
+   the families that hold none of the conditions. `None` as "makes no statement" would give one
+   record two rules, since `None` in a threshold removes.
+3. **The default of `UplinkSelectionRule.when_no_path_meets` says "none"** (decided 2026-12-28), on
+   the same ground: a released call that writes a rule over a held value takes the value away.
+
+`SLAPolicy.unreported_conditions` needs no departure: a request that leaves a held word out is
+refused, so nothing is lost silently. The changes have their *Breaking for driver authors* and
+*Consumer action* rows in `CHANGELOG.md`; the migration builds the write from the read
+(`dataclasses.replace`).
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of

@@ -534,6 +534,9 @@ its members); unsupported.
 | Arista SD-WAN (VeloCloud) | 52 | 13 | 14 | 79 |
 | **All five** | **313** | **49** | **33** | **395** |
 
+The table stands as first written. The 2026-12-28 note on SLA policies below changes the last family's
+counts: one member more is unsupported, one fewer is mapped with a stated gap.
+
 Across the five drivers: 216 `lossy:` lines (a rendering that loses information), 40
 `partial:` lines (a gap in a supported member) and 138 `unverified:` lines (a field or
 reply shape the cited page does not print), counting a line whose first token, after an
@@ -553,7 +556,7 @@ optional comment marker, is the annotation.
 | `ApplianceVlans.get_dhcp_leases` | Prisma SD-WAN, Arista SD-WAN (VeloCloud) | no lease, binding or client-address read is published |
 | `L3Firewall.set_inbound_rules`, `get_inbound_rules` | Arista SD-WAN (VeloCloud) | inbound traffic is blocked unless port-forwarding or 1:1 NAT rules admit it (6.0 Administration Guide, "Firewall Overview") |
 | `L3Firewall.set_vpn_rules`, `get_vpn_rules` | Arista SD-WAN (VeloCloud) | the firewall module holds one outbound list per segment, none scoped to overlay traffic |
-| `SdwanPolicyManager.configure_sla_policy`, `remove_sla_policy` | Arista SD-WAN (VeloCloud) | the application SLAs are fixed per traffic class (6.0 Administration Guide, "Configure Business Policy") |
+| `SdwanPolicyManager.configure_sla_policy`, `remove_sla_policy`, `get_sla_policies` | Arista SD-WAN (VeloCloud) | the application SLAs are fixed per traffic class (6.0 Administration Guide, "Configure Business Policy"); the read since 2026-12-28 (the delta of that date) |
 
 `Router.get_telemetry` and `ContentFiltering.get_url_rules`, deprecated in 0.13.0,
 return their successors' records in the released form on all five families.
@@ -919,3 +922,19 @@ are of the 5 appliance families, from the proposal. P1: 1 holds a burst for a ru
 amount in bytes; 2 hold a limit without one and refuse a burst per value; the other 2 refuse a
 limit in kbit/s on a rule already. P2: none holds a burst for an uplink's limit: 2 refuse it per
 value, and 3 refuse the member whole, as before.
+
+**2026-12-28 — an SLA policy that says what the device judges a path by.** The SLA-policy proposal
+(`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1 and P2; its `feat!:` PR) changes these
+members; the record above and its deltas stand as first written, save the row of the refused SLA
+members, which gains `get_sla_policies`. Counts are of the 5 appliance families, from the proposal;
+each family's form is in the tables of that date in `typed-path-steering-protocol-design.md`. P1:
+the three thresholds of `SLAPolicy` are `float | None`, default `None`: the policy states no such
+threshold. 4 hold a policy with a threshold left out. The 1 whose classes are fixed refuses
+`get_sla_policies` whole, as it refuses both writes: its stored latency thresholds serve a quality
+score, and `[]` would say that no class steers the traffic. Its count of unsupported members above
+rises by one, and its members mapped with a stated gap fall by one. 2 hold `min_mos`; 1 each holds
+`use_remote_status`, `probe_thresholds`, `best_path_fallback` and `utilization_thresholds`; of the 4,
+those without a field refuse a value per value. `unreported_conditions` names what no field states, on 1 for a
+documented form. P2: 1 holds `UplinkSelectionRule.when_no_path_meets`. The four fields that 1 family
+holds, and the values of P2, are the maintainer's stated exception of 2026-12-28 to the bar of two
+families, which stands (`docs/archetypes/README.md`, "The evidence bar").
