@@ -2342,7 +2342,12 @@ class BgpNeighbor:
     One exception to "Reads back". Some families store only the "off", or have no switch at all.
     There ``True`` on a neighbour that is in no group is accepted, since nothing above it can switch
     it off: its own "off" is taken away, and ``None`` reads back. In a group ``True`` is refused per
-    value, and ``None`` is the way to follow the group.
+    value, and ``None`` is the way to follow the group. The mirror holds for *ipv4_unicast* on a
+    family that stores only the "on": ``False`` on a neighbour that is in no group is accepted where
+    the exchange is off without a statement, by the device's default or by the process's own as the
+    request leaves it. The neighbour's own "on" is taken away, and ``None`` reads back. It is
+    refused per value where no documented form takes a held "on" away, where the exchange would
+    still run, and in a group.
 
     For a setting that the held neighbour's *maybe_inherited* names: ``None`` sends the documented
     form that takes the neighbour's own away, and is refused per value, naming the setting, where
@@ -2441,7 +2446,8 @@ class BgpNeighborRange:
     device does where neither the range nor its group names a number is in the driver's docstring.
     ``()``: the range holds a filter that accepts none; a family with no form for that refuses it
     per value, unless the range holds it already. A family whose range has no such setting refuses a
-    value per value, naming the group's field; ``enabled=True`` follows the rule of ``BgpNeighbor``.
+    value per value, naming the group's field; ``enabled=True`` and ``ipv4_unicast=False`` follow
+    the rules of ``BgpNeighbor``.
     """
 
     prefix: str

@@ -494,6 +494,12 @@ accepts none", apart from `None`, "the range names none". A family without a for
 new one per value and leaves a held one as it is. On a group `()` stays a caller error: the list
 there always holds the assigned number.
 
+P2, decided by the maintainer: `ipv4_unicast=False` on a neighbour in no group is accepted on a
+family that stores only the "on", where the exchange is off without a statement; `None` reads back.
+The first text made it a refusal per value, although the neighbour then did what was asked. It
+mirrors the exception for `True`, and holds for a range too (P3). It is refused where no documented
+form takes a held "on" away, where the exchange would still run, and in a group.
+
 ## Round 2 — response to conditions
 
 | Condition | Resolution | Where |

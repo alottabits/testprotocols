@@ -3399,7 +3399,9 @@ their tags and PR history.
   `testprotocols.models:BgpPeerGroup`, `PeerGroupKey`, `PeerGroupKind`, `PeerAs`, `BgpSetting` — the
   peer groups of a BGP process with the settings each holds itself, the switch the process holds for
   IPv4 unicast routes, the groups a neighbour is in, and the settings of a neighbour that the device
-  may have taken from elsewhere. On a write `None` makes no statement; a stated `peer_groups` is the
+  may have taken from elsewhere. `ipv4_unicast=False` on a neighbour in no group is accepted where
+  the family stores only the "on" and the exchange is off without it; `None` reads back. On a write
+  `None` in `peer_groups` and `groups` makes no statement; a stated `peer_groups` is the
   whole set (a group is created, changed or removed), and a stated `groups` moves the neighbour. The
   removal of a group that something which stays is still in is refused per value. A released
   construction stays valid. Migration: a driver reports `()` for no groups, and refuses a group per

@@ -123,6 +123,7 @@ def test_the_rules_name_the_exceptions() -> None:
         "Excepted are `BgpNeighbor`, `BgpNeighborRange` and `BgpPeerGroup`",
         "On a family that has no BGP neighbour without a peer group",
         "`True` on a neighbour in no group reads back as `None`",
+        'and `ipv4_unicast=False` where it stores only the "on"',
         "the removal of a peer group that a neighbour, a range or a group of another instance",
     ):
         assert sentence in rules

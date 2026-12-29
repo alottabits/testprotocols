@@ -795,7 +795,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   `None` may read back as the figure the device holds, on the families the
   docstring of `ShapingRule.limit_burst` describes. Three more on the settings of a BGP neighbour,
   each stated on `BgpNeighbor`: `True` on a neighbour in no group reads back as
-  `None` where the family stores only the "off"; `None` for a setting
+  `None` where the family stores only the "off", and `ipv4_unicast=False`
+  where it stores only the "on"; `None` for a setting
   `maybe_inherited` names may read back as the value that applies; and a stated
   `BgpConfig.peer_groups` may read back with the group the driver makes on a
   family that requires one ("Nothing picked"). An address or a prefix
