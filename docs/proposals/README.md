@@ -560,7 +560,8 @@ reviews, and the worst verdict sets the status.
    and an unsupported cell raises `NotSupportedError` with a source. The
    companion implementations have the plugin driver shape, acknowledge
    every call and keep vendor responses in typed records
-   (`docs/archetypes/README.md`, "The reference corpus"). The
+   (`docs/archetypes/README.md`, "The reference corpus"). Each deviation the
+   PR's body lists ("Stated deviations") is accepted or refused here. The
    `conformance` status is the deterministic half; this question applies
    once a corpus archetype exists.
 

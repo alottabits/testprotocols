@@ -1603,6 +1603,14 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P14,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P6 (with condition C1 of the review of
   0b93e71: the pool texts); PRs #124, #132, #144.
+- **field** `testprotocols.models:BgpNeighbor.remote_as` — `int` to `int | PeerAs | None`: the AS
+  number the neighbour holds itself. `None`: it holds none, and its group's applies; `PeerAs`: it
+  states only that it is internal or external. Released drivers reported the group's number there.
+  Effective at once with no deprecation period (a stated departure, the maintainer's decision of
+  2026-12-29: the two meanings cannot stand in one field). Migration: a driver reports the
+  neighbour's own number, names it in `maybe_inherited` where the device does not show whose it is,
+  and accepts `None` where the neighbour's group gives the number; see *Consumer action*. Proposal
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #BGP.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
   `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
   `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
@@ -3364,13 +3372,13 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P4; PR #132.
 - **fields** `testprotocols.models.sdwan_appliance:BgpNeighbor.enabled`,
   `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
-  `OspfConfig.disabled_areas` — `enabled: bool = True` and `ipv4_unicast: bool = True`,
-  keyword-only, last on `BgpNeighbor`: the session switch and the switch of the exchange of IPv4
-  unicast routes, each as the setting that applies to the neighbour (its own, else that of its peer
-  group or template, else the device's default); the two are independent, and neither is the session's
-  state nor part of what identifies the neighbour. On a write, a value that applies once the whole
-  request is written needs nothing; another is written as the neighbour's own setting, never on its
-  group, and is refused per value, naming the neighbour, where the family has no form for it.
+  `OspfConfig.disabled_areas` — `enabled: bool | None = None` and
+  `ipv4_unicast: bool | None = None`, keyword-only, on `BgpNeighbor`: the session switch and the
+  switch of the exchange of IPv4 unicast routes, each as the neighbour holds it itself; `None`, it
+  holds none, and what its groups, the process or the device's default gives applies. The two are
+  independent, and neither is the session's state nor part of what identifies the neighbour. On a
+  write a value becomes the neighbour's own and `None` takes it away; each is refused per value,
+  naming the setting, where the family has no form for it.
   `enabled: bool = True`, keyword-only, last on
   `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
   its settings), independent of `passive`. `disabled_areas: list[str] = []`, keyword-only, last
@@ -3382,9 +3390,21 @@ their tags and PR history.
   positional construction changes and the two booleans of `BgpNeighbor` cannot be swapped by
   position: a released positional construction stays valid, and the new fields are named.
   Migration: a driver whose
-  family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
+  family has no switch reads `None` on a neighbour, `True` on an interface statement (`[]`), and
+  refuses `False` (a non-empty list) per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7 and its "Design delta
-  (2026-12-28)"; PRs #132, #155, #159.
+  (2026-12-28)"; `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #155, #159, #BGP.
+- **fields and models** `testprotocols.models:BgpConfig.peer_groups`,
+  `BgpConfig.ipv4_unicast_default`, `BgpNeighbor.groups`, `BgpNeighbor.maybe_inherited`, with
+  `testprotocols.models:BgpPeerGroup`, `PeerGroupKey`, `PeerGroupKind`, `PeerAs`, `BgpSetting` — the
+  peer groups of a BGP process with the settings each holds itself, the switch the process holds for
+  IPv4 unicast routes, the groups a neighbour is in, and the settings of a neighbour that the device
+  may have taken from elsewhere. On a write `None` makes no statement; a stated `peer_groups` is the
+  whole set (a group is created, changed or removed), and a stated `groups` moves the neighbour. The
+  removal of a group that something which stays is still in is refused per value. A released
+  construction stays valid. Migration: a driver reports `()` for no groups, and refuses a group per
+  value where its family has none. Proposal `docs/proposals/2026-12-28-bgp-peer-groups.md` P1, P2;
+  PR #BGP.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
   `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
   keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
@@ -3700,10 +3720,10 @@ their tags and PR history.
 - **fields and models** `testprotocols.models:BgpConfig.advertisement_rules`, `neighbor_ranges`,
   with `testprotocols.models:AdvertisementRule`, `PrefixRange`, `BgpNeighborRange`, `AsRange` — the
   rules that decide what is advertised, and the neighbours accepted from a range. `None`, the
-  default, makes no statement on a write. `enabled` and `ipv4_unicast` of a range mean what they mean
-  on `BgpNeighbor`, for the neighbours accepted from it. Proposal
-  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its "Design delta (2026-12-27)"
-  (`ipv4_unicast`); PR #155.
+  default, makes no statement on a write. A range is identified by its `groups` and `prefix`, and its
+  `accepted_as`, `enabled` and `ipv4_unicast` state what the range holds itself, `None` where it
+  holds none. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its two
+  Design deltas; `docs/proposals/2026-12-28-bgp-peer-groups.md` P3; PRs #155, #BGP.
 - **models and enums** `testprotocols.models:PolicyRoute`, `PolicyRouteAction`,
   `PolicyRouteTraffic`, `PolicyTableRule`, `PolicyListName`, `InterfaceGroup` — the records of the
   three new reads. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P3, P4, P5, P7; PR #155.
@@ -3788,8 +3808,9 @@ their tags and PR history.
   `set_ospf_config` reports an area for every area an interface names, whatever the interface
   statement's own state. A driver that left such a neighbour, statement or area out, raised over
   it, or read it as on, states it. A write sends the fields: `False` switches a held neighbour
-  or statement off, or creates it switched off; a hand-built neighbour or interface statement
-  states "on", so a released hand-built write switches a held-off one on. Text and fields; the
+  or statement off, or creates it switched off; a hand-built interface statement states "on", so a
+  released hand-built write switches a held-off one on (a neighbour: `BgpNeighbor.enabled`, above).
+  Text and fields; the
   signatures are unchanged. Migration: as *Consumer action* states.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #132.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.list_vlans`,
@@ -5137,11 +5158,20 @@ their tags and PR history.
   `BgpNeighbor.ipv4_unicast`, `testprotocols.models.switch_routing:OspfInterfaceSettings.enabled`,
   `OspfConfig.disabled_areas`, `testprotocols.models:BgpPeerStatus.admin_stopped_basis`,
   `testprotocols.models:AdminStopBasis` — read the configuration, then write it back with
-  `dataclasses.replace` so the fields pass through, since a neighbour or interface statement
-  built without them states "on" and a write switches a held-off one on; read
+  `dataclasses.replace` so the fields pass through, since an interface statement
+  built without them states "on" and a write switches a held-off one on, and a neighbour built
+  without them asks for no setting of its own; read
   `BgpNeighbor.enabled` where `BgpPeerStatus.admin_stopped_basis` was read. The field and the
   enum were never released and are removed.
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7; PR #132.
+  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7;
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #BGP.
+- **field** `testprotocols.models:BgpNeighbor.remote_as` — code that reads the number handles `None`
+  and `PeerAs`: the number then stands on the neighbour's group (`BgpConfig.peer_groups`), or in the
+  session (`BgpPeerStatus.remote_as`). `BgpNeighbor(ip, as)` no longer switches the exchange of IPv4
+  unicast routes on by itself: where the device's default or the process has it off, state
+  `ipv4_unicast=True`. Over a held activation the write without it is refused where the family has
+  no form that takes it away: build the write from the read (`dataclasses.replace`). Proposal
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #BGP.
 - **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled`,
   `testprotocols.models.sdwan_appliance:VlanConfig.dhcp_enabled` — read `enabled`
   (`dhcp_enabled`) beside `mode is DhcpMode.DISABLED` (`dhcp_mode`): `DISABLED` is an interface

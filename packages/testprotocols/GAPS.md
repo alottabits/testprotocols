@@ -2043,6 +2043,9 @@ review declined.
 `multihop_ttl: int | None = None`, each `None` where the family's default applies; a family
 that cannot write a value refuses it per value (`docs/archetypes/README.md`, "Per-value
 refusal"). Added on a test, as defaulted fields, so no released driver or reader changes.
+`BgpPeerGroup` gets them with `BgpNeighbor`: a group can hold the same settings
+(`docs/proposals/2026-12-28-bgp-peer-groups.md`, "Out of scope"). Until then a write keeps
+a group's, and a removed group takes them with it.
 
 **Cross-references:** `models/sdwan_appliance.py` (`BgpNeighbor`, `BgpConfig`), `bgp.py`
 (`Bgp.set_bgp_config`); `docs/architecture/bgp-protocol-design.md`.
@@ -2868,14 +2871,18 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 
 ---
 
-## 2026-12-28 — BGP peer groups: the group, its settings and its members [priority: medium]
+## 2026-12-28 — BGP peer groups: the group, its settings and its members: closed
 
-**Signal:** `BgpNeighbor.enabled` and `ipv4_unicast` state the setting that applies to the neighbour, its own or that of its peer group (`docs/proposals/2026-12-18-own-state-per-object.md`, "Design delta (2026-12-28)"). No read says which group a neighbour is in, what the group itself holds, or whether a neighbour holds a setting of its own: a neighbour and a group that both read `False` look alike either way. Only `BgpNeighborRange` names a group.
-**Trigger to act:** decided by the maintainer on 2026-12-28: a proposal of its own before 0.14.0.
-**Out of scope right now because:** the record of a group, the group's name on a neighbour, and a mark for a setting of the neighbour's own need their evidence per family and a decision on whether a write may change a group.
-**Design notes (when picked up):**
-- A neighbour that was given a setting of its own cannot return to following its group through this contract: the group's value, written later, applies already and leaves the neighbour's own in place. The proposal states the way back.
-**Cross-references:** `bgp.py`, `models/sdwan_appliance.py` (`BgpNeighbor`, `BgpNeighborRange`, `BgpConfig`); `docs/architecture/bgp-protocol-design.md`, 2026-12-28.
+**Closed 2026-12-29** by `docs/proposals/2026-12-28-bgp-peer-groups.md`: `BgpConfig.peer_groups` holds the groups, `BgpNeighbor.groups` a neighbour's, and every level states its own settings only.
+
+---
+
+## 2026-12-29 — A whole BGP section that follows a profile [priority: low]
+
+**Signal:** on one reviewed SD-WAN appliance family a site's BGP section can follow a profile of the controller as a whole. The first write through `Bgp.set_bgp_config` cuts the site off from its profile, and this contract has no way back (`docs/proposals/2026-12-28-bgp-peer-groups.md`, "Out of scope").
+**Trigger to act:** a consumer test that needs a site to follow its profile again, or a second family that holds a routing section in this way.
+**Out of scope right now because:** it is one level above a neighbour and touches more than BGP.
+**Cross-references:** `bgp.py` (`Bgp.set_bgp_config`), `models/sdwan_appliance.py` (`BgpConfig`).
 
 ---
 
