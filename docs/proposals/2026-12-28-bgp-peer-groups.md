@@ -5,7 +5,7 @@
 | Date | 2026-12-28 |
 | Use case | `bgp-peer-groups` — maintainer-originated: a test reads and writes what a BGP neighbour, its peer group and the process each hold, and which group a neighbour is in |
 | Round | 1 |
-| Status | `under review` |
+| Status | `accepted` |
 
 ## Summary
 
@@ -431,3 +431,14 @@ call, but no longer switches the exchange of IPv4 unicast routes on by itself: o
 neighbour comes up without it, and over a held activation the write is refused where no form takes that away. The
 changelog names both under *Breaking for driver authors* and *Consumer action*: build the write from the read
 (`dataclasses.replace`), and state `ipv4_unicast=True` on a new neighbour that has to exchange routes.
+
+## Outcome
+
+Decided by the maintainer on 2026-12-29, on this text and before its first review. A condition of the review is answered
+in a round of its own.
+
+| Item | Decision | Date | Binds the `feat:` PR |
+| --- | --- | --- | --- |
+| P1 | accepted | 2026-12-29 | the 18 reference drivers implemented before the merge |
+| P2 | accepted, with the change of the short construction: `BgpNeighbor(ip, as)` no longer switches the exchange of IPv4 unicast routes on by itself | 2026-12-29 | the same; the migration line in `CHANGELOG.md` |
+| P3 | accepted | 2026-12-29 | the 13 reference drivers with ranges implemented before the merge |
