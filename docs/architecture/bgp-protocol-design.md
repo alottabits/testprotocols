@@ -390,6 +390,10 @@ families hold the default of the process, and 13 hold ranges. Three have no neig
 group: there the driver's own group takes a new neighbour for which the request names none, a stated
 exception (`docs/archetypes/README.md`, "Nothing picked").
 
+`groups` and `follows` are sets, since no reviewed family documents a meaning of their order. If the
+device check on the one family that allows several templates finds an effect, a dated delta here
+replaces this for that family: more than one template that holds a setting is then refused per value.
+
 The 18 families that implement `Bgp` are those of three archetypes: the eight of the managed router
 (`managed-router-protocol-design.md` §1), the five of the managed switch
 (`l3-switch-protocol-design.md`) and the five of the SD-WAN appliance

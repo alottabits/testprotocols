@@ -5165,8 +5165,9 @@ their tags and PR history.
   enum were never released and are removed.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7;
   `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #BGP.
-- **field** `testprotocols.models:BgpNeighbor.remote_as` — code that reads the number handles `None`
-  and `PeerAs`: the number then stands on the neighbour's group (`BgpConfig.peer_groups`), or in the
+- **field** `testprotocols.models:BgpNeighbor.remote_as` — code that reads the number handles `None` and
+  `PeerAs` (a comparison such as `remote_as == 65001` is false for a word, and no type checker flags
+  it): the number then stands on the neighbour's group (`BgpConfig.peer_groups`), or in the
   session (`BgpPeerStatus.remote_as`). `BgpNeighbor(ip, as)` no longer switches the exchange of IPv4
   unicast routes on by itself: where the device's default or the process has it off, state
   `ipv4_unicast=True`. Over a held activation the write without it is refused where the family has

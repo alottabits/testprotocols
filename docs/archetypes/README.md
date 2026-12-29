@@ -606,7 +606,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   section's write with another AS number, which would renumber every instance
   and has a write of its own; and the removal of a peer group that a neighbour,
   a range or a group of another instance or process is still in, which the
-  device could answer by deleting them. `Ospf.set_ospf_config` refuses a write or a
+  device could answer by deleting them (another process, where the family holds
+  its groups for all processes together: the ground is the same). `Ospf.set_ospf_config` refuses a write or a
   removal that the family could only send by removing the part for another
   address family of an OSPFv3 process. *Why:* the ground of the first: the
   driver's own command would destroy, create or renumber what the caller did
