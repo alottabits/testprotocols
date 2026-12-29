@@ -3,7 +3,7 @@
 | Field | Value |
 | --- | --- |
 | Date | 2026-12-28 |
-| Use case | `bgp-peer-groups` — maintainer-originated: a test sees which peer group a BGP neighbour follows, what the group holds, and which settings are the neighbour's own |
+| Use case | `bgp-peer-groups` — maintainer-originated: a test reads and writes what a BGP neighbour, its peer group and the process each hold, and which group a neighbour is in |
 | Round | 1 |
 | Status | `under review` |
 
@@ -11,32 +11,49 @@
 
 Most reviewed families can put settings of a BGP neighbour in a peer group. `BgpNeighbor` states the setting that
 applies, whoever holds it. So a test that reads a neighbour switched off cannot tell whether the neighbour or its whole
-group is off, and a neighbour that was once given a setting of its own can never go back to following its group
-(`packages/testprotocols/GAPS.md`, 2026-12-28, "BGP peer groups").
+group is off, a neighbour once given a setting of its own can never go back to following its group, and no test can
+change a group (`packages/testprotocols/GAPS.md`, 2026-12-28, "BGP peer groups").
+
+The proposal reports each level by itself, and lets a test write each: what the neighbour holds, what the group holds,
+which groups a neighbour is in, and the one default a process can hold for all.
 
 | Item | Subject | Mechanism |
 | --- | --- | --- |
-| P1 | `BgpConfig.peer_groups`: every group the device holds, with its settings | defaulted field |
-| P2 | `BgpNeighbor`: the groups it follows, and where each setting comes from, with the way back | defaulted field |
+| P1 | `BgpConfig.peer_groups` and `ipv4_unicast_default`: the groups and the default of the process, read and written | defaulted field |
+| P2 | `BgpNeighbor`: its groups, and its own settings only | defaulted field; `deprecate` without a period (`remote_as`) |
+| P3 | `BgpNeighborRange`: the same for a range | unreleased record, reshaped |
 
-The maintainer decided on 2026-12-28 that this need is met before 0.14.0. The form, the names and the texts are
-proposed. Names in quotes such as "Reads back" are rules of `docs/archetypes/README.md`. The *reviewed families* are
-the 18 that compose `Bgp`: eight of the managed router, five of the managed switch and five of the SD-WAN appliance.
+Names in quotes such as "Reads back" are rules of `docs/archetypes/README.md`. The *reviewed families* are the 18 that
+compose `Bgp`: eight of the managed router, five of the managed switch and five of the SD-WAN appliance.
+
+## Decisions of the maintainer
+
+Taken on 2026-12-28 and 2026-12-29, before the first round:
+
+1. The need is met before 0.14.0.
+2. A group that can be read can be written: created, changed and removed, and a neighbour can move between groups.
+3. The contract reports what each level holds itself. It has no field for the setting that applies in the end. The
+   families work that out by different rules, and some do not document theirs. A consumer that knows its device can work
+   it out in a helper of its own.
+4. `BgpNeighbor.enabled` and `ipv4_unicast` state the neighbour's own setting. This replaces the decision of
+   2026-12-28, "each states the setting that applies". Neither field is released.
+5. The default of a process for IPv4 is one field, read and written.
 
 ## Items
 
-### P1 — model `BgpConfig`: the peer groups
+### P1 — model `BgpConfig`: the peer groups, and the default of the process
 
-- **Item**: P1, model (`PeerGroupKind`, `PeerGroupKey` and `BgpPeerGroup`, new; `BgpConfig`, one field).
+- **Item**: P1, model (`PeerGroupKind`, `PeerGroupKey` and `BgpPeerGroup`, new; `BgpConfig`, two fields).
 - **Need**: a test finds five neighbours switched off at once. The cause is one switch on their group, and no read shows
-  it. A group without neighbours, or one the device uses to accept neighbours on an interface, shows nowhere at all: on
-  one family a unit with running sessions reads `neighbors=[]`. Checked: `BgpNeighborRange.group` names a group only
-  where an address range uses it, and states the settings that apply to the range, not what the group holds;
-  `AdvertisementRule.words` names a policy; `BgpPeerStatus` is the session.
+  it and no write reaches it. A group without neighbours, or one the device uses to accept neighbours on an interface,
+  shows nowhere at all: on one family a unit with running sessions reads `neighbors=[]`. Two devices with equal
+  neighbours and groups can still differ, since a process can hold the switch that counts where neither sets it.
+  Checked: `BgpNeighborRange.group` names a group only where an address range uses it; `AdvertisementRule.words` names a
+  policy; `BgpPeerStatus` is the session.
 - **Proposed design**:
 
   ```python
-  class PeerGroupKind(StrEnum):             # models/sdwan_appliance.py
+  class PeerGroupKind(StrEnum):             # models/sdwan_appliance.py, request and result
       GROUP = "group"
       TEMPLATE = "template"
 
@@ -48,14 +65,15 @@ the 18 that compose `Bgp`: eight of the managed router, five of the managed swit
   @dataclass(frozen=True, kw_only=True)
   class BgpPeerGroup:                       # models/sdwan_appliance.py
       key: PeerGroupKey
-      remote_as: tuple[AsRange, ...] | None
-      enabled: bool | None
-      ipv4_unicast: bool | None
+      remote_as: tuple[AsRange, ...] | None = None
+      enabled: bool | None = None
+      ipv4_unicast: bool | None = None
       follows: tuple[PeerGroupKey, ...] = ()
       interfaces: tuple[str, ...] = ()
 
-  # BgpConfig, one field more
+  # BgpConfig, two fields more
       peer_groups: tuple[BgpPeerGroup, ...] | None = field(default=None, kw_only=True)
+      ipv4_unicast_default: bool | None = field(default=None, kw_only=True)
   ```
 
   *Docstring of `PeerGroupKey`*, **new**:
@@ -69,202 +87,289 @@ the 18 that compose `Bgp`: eight of the managed router, five of the managed swit
   *Docstring of `BgpPeerGroup`*, **new**:
 
   > A peer group the device holds, and the settings the group itself holds. ``None`` in *remote_as*, *enabled* or
-  > *ipv4_unicast*: the group makes no such setting. It never means "off", and it is not the ``None`` of
-  > ``BgpNeighborRange.accepted_as``. This is what the configuration states on the group; what applies to a neighbour is
-  > on ``BgpNeighbor``.
+  > *ipv4_unicast*: the group holds no such setting. It never means "off". What a member then does follows from its own
+  > settings, its groups and the process, by the device's rules, which this contract does not work out: the driver's
+  > docstring cites them where they are documented, and ``Bgp.get_bgp_neighbors`` reports the sessions.
   >
   > *remote_as* holds the AS numbers the group states, as a set (``AsRange``). One number: a member without an AS of its
   > own has it, the device's own number where the group is an internal one. More than one: a limit on the members, each
   > of which states its own, unless the driver's docstring says otherwise. A group that states only that it is external
-  > gives every number but the device's own.
+  > gives every number but the device's own. ``()`` is a caller error (``ValueError``).
   >
   > *follows* names the groups this group takes settings from itself, in the device's order. *interfaces* names the
-  > interfaces on which the device accepts neighbours for this group without an address or a range configured.
+  > interfaces on which the device accepts neighbours for this group without an address or a range configured, as a set.
   >
-  > A setting of the group that no field states does not make the read raise. The driver's docstring says so
-  > (``lossy:``), as it does for a neighbour's.
+  > A setting of the group that no field states does not make the read raise. A write that keeps the group keeps it, and
+  > the driver's docstring names it (``lossy:``).
 
   *Docstring of `BgpConfig`*, **added**:
 
-  > *peer_groups* holds the peer groups of the process, also one without a member; a read always gives a tuple, ``()``
-  > where there is none or the family has no groups. It is a set, paired by key; a difference in any field is another
-  > value. Where the device holds its groups for all processes together, each process reports them all, and the driver's
-  > docstring says so. On a write, ``None`` makes no statement. The value held before the write, or the one the rest of
-  > the request leads to, changes nothing. Any other value is refused per value (``NotSupportedError``): this contract
-  > does not create, change or remove a group by itself. A group named twice is a caller error (``ValueError``).
-
-  *Docstring of `BgpNeighborRange`*, **added**:
-
-  > *group* is the name of a ``PeerGroupKey`` of kind ``GROUP``. A template the range follows is not stated here; the
-  > driver's docstring says so (``lossy:``).
-
-  *What a caller meets.* A read shows the groups. Writing back the record it read, with a change elsewhere, changes no
-  group. Where that change is a range whose AS numbers or switches stand in the group (`BgpNeighborRange`), the group
-  changes as it does today, and *peer_groups* need not be edited. Writing the record saved before such a change puts the
-  range and its group back.
-
-- **Mechanism**: `defaulted field`. The groups are part of the object `get_bgp_config` reads. A driver that fills
-  nothing leaves `None`, which the docstring excludes for a read; every reference driver is brought up in the `feat:`
-  PR. A lower rung does not fit: no existing field states a group. A capability of its own (rung 6) would read the same
-  object through a second member.
-- **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `BgpConfig`, `Bgp.get_bgp_config` and `set_bgp_config` (docstrings); the 18 reference drivers; the
-  BGP note of `docs/architecture/bgp-protocol-design.md`; the `GAPS.md` entry, closed, and a new one on a range
-  that follows a template; `CHANGELOG.md`. Two drivers of
-  one operating system today leave out the ranges a group accepts through a statement inside the group. They report
-  them in `neighbor_ranges` in the same PR ("Reads report what they can"), or name them (`lossy:`) where the page that
-  defines the statement is not found.
-- **Neutrality evidence**:
-
-  14 of 18 families have groups. "Own shown" says whether the configuration lets a read tell a neighbour's own setting
-  from the group's.
-
-  | Family | Group | Holds AS / off / IPv4 | Own shown | Documented way back |
-  | --- | --- | --- | --- | --- |
-  | Cisco IOS XE routers; Catalyst 9300 | peer group; session template (AS and off only), which can follow another | yes / yes / yes | not documented | none found |
-  | OneOS6 | peer group | yes / yes / yes | AS yes; a switch only where it differs from the default | off: `no shutdown`, by the data model; none for the other two |
-  | Huawei VRP | `group` | yes / yes / yes | not for AS and IPv4: a guide's example repeats the group's lines on the member | off: `undo peer <ip> ignore`; none for the other two |
-  | H3C Comware 7 | `group` | yes / yes / yes | not documented; the most recent command applies | none found |
-  | Junos routers; EX4400 | every neighbour stands in a group | yes / by deactivating the group / yes | yes | AS, IPv4: `delete` of the neighbour's statement; off: `activate` |
-  | Nokia SR OS | every neighbour names a group; a group also accepts neighbours on interfaces | yes / yes / yes | yes; for an own "on" not certain | `delete` of the neighbour's leaf; for IPv4 the guides disagree on what then applies |
-  | RouterOS 7 | template; several per connection, and nested | no / no / yes (`afi`) | not documented | the parameter can be unset; no page prints the request |
-  | FortiOS (router and SD-WAN appliance) | `neighbor-group`, for address ranges only | yes / yes / yes | a configured neighbour has no group | not needed |
-  | FortiSwitchOS | `neighbor-group`, for VLAN interfaces | yes / yes / yes | a configured neighbour has no group | not needed |
-  | Arista EOS | static group; group of a listen range | static: yes / yes / yes; listen range: AS, the switches not documented | an inherited setting is printed on the group only | `default neighbor <a> remote-as`, `shutdown`, `activate` |
-  | AOS-CX | a neighbour row marked as a group | yes / yes / not by the guide | not documented for these settings | none found |
-  | Catalyst SD-WAN, Meraki MX, Prisma SD-WAN, VeloCloud | none | – | no group to inherit from; on VeloCloud the whole section can come from a profile | – |
-
-  Sources are in the `EVIDENCE.md` of each reference driver. Cisco IOS XE also has policy templates. They hold none of
-  the three settings, so they are not in the list. A template of RouterOS has a switch of its own that turns the
-  template off; its effect on a connection is not documented, so it is a `lossy:` line.
-
-### P2 — model `BgpNeighbor`: its groups, and where a setting comes from
-
-- **Item**: P2, model (`SettingOrigin`, new; `BgpNeighbor`, four fields), and the write rule of `BgpNeighbor`.
-- **Need**: a test switches one neighbour off and on again. The neighbour then holds a switch of its own, and no longer
-  follows its group. The next test switches the group off by other means and finds this neighbour still up. No read
-  shows the difference, and no write takes it back. Checked: `enabled` and `ipv4_unicast` state what applies, by the
-  decision of 2026-12-28, and that stays.
-- **Proposed design**:
-
-  ```python
-  class SettingOrigin(StrEnum):             # models/sdwan_appliance.py
-      OWN = "own"
-      INHERITED = "inherited"
-      UNSTATED = "unstated"
-
-  # BgpNeighbor, four fields more, all keyword-only
-      groups: tuple[PeerGroupKey, ...] | None = None
-      remote_as_origin: SettingOrigin | None = None
-      enabled_origin: SettingOrigin | None = None
-      ipv4_unicast_origin: SettingOrigin | None = None
-  ```
-
-  *Docstring of `SettingOrigin`*, **new**:
-
-  > Whether a neighbour holds a setting itself. ``OWN``: it does, also where its group holds the same value.
-  > ``INHERITED``: it does not; what its group or template, the BGP process or the device's default gives applies.
-  > ``BgpNeighbor.groups`` and ``BgpConfig.peer_groups`` show what a group gives. ``UNSTATED``: the driver cannot tell,
-  > because the configuration does not show it or the family's documentation does not say how it is shown.
-
-  *Docstring of `BgpNeighbor`*, **added**:
-
-  > *groups* names the peer groups and templates the neighbour follows, in the device's order. A read always gives a
-  > tuple. On a write, ``None`` and the held value make no statement. A neighbour the device does not hold yet joins the
-  > groups stated, each of which must be held; ``()`` is a neighbour without a group, refused per value where the family
-  > requires one. Another value for a held neighbour is refused per value (``NotSupportedError``). Where the family can
-  > change *remote_as* only by moving the neighbour to another group, the move is made as before and the held *groups*
-  > makes no statement about it; the driver's docstring names the group the neighbour ends in.
+  > *peer_groups* holds the peer groups of the process, also one without a member, as a set paired by key. A read always
+  > gives a tuple, ``()`` where there is none or the family has no groups. Where the device holds its groups for all
+  > processes together, each process reports them all, and the driver's docstring says so ("Shared-object scope").
   >
-  > *remote_as_origin*, *enabled_origin* and *ipv4_unicast_origin* say whether the value beside them is the neighbour's
-  > own. A read always states one. A family without such a setting reads ``INHERITED``. On a write:
+  > On a write, ``None`` makes no statement and keeps what is held. A tuple states the whole set: a group not held is
+  > created, a held one is changed in place, and one left out is removed. The write changes what the group gives to every
+  > member, range and group that follows it, also those the request does not name. A removed group takes with it what no
+  > field states. The removal is refused per value, naming them, while a neighbour, a range or a group that stays is
+  > still in it when the rest of the request is written: state the groups those shall have. So no removal deletes a
+  > neighbour the request keeps. A value the family cannot hold on a group is refused per value, and so is every group
+  > on a family without groups.
   >
-  > - ``None``, ``UNSTATED`` and the origin the neighbour holds make no statement: a value that applies already writes
-  >   nothing, and another is written as the neighbour's own setting. So a value changed beside a held ``INHERITED``
-  >   reads back ``OWN``.
-  > - ``OWN`` where the neighbour inherits: it ends with the value as its own setting, also where its group holds the
-  >   same.
-  > - ``INHERITED`` where the setting is its own: its own setting is taken away. This is the way back to following the
-  >   group. The value beside it must be the one that then applies; another is refused per value, naming the field and
-  >   both values.
+  > In one request, a key named twice, and a key that a neighbour, a range or a group names and a stated *peer_groups*
+  > lacks, are caller errors (``ValueError``). With *peer_groups* ``None``, a key the device does not hold is a
+  > ``KeyError``. Excepted from both is a key the same object holds already: a device can hold the name of a group that
+  > does not exist, and the read reports it.
   >
-  > An origin is judged against the group the neighbour ends in and the values that group ends with. A request for an
-  > origin is refused per value, naming the field, where the family documents no form for it, where the read could only
-  > give ``UNSTATED`` for the result, or where the form would also take away a setting no read reports. A form that
-  > leaves a setting on the neighbour is no way back. The way out is the same value with the origin ``None``, which
-  > writes it as the neighbour's own.
+  > *ipv4_unicast_default* is the switch the process holds for the exchange of IPv4 unicast routes where neither a
+  > neighbour nor its group states one. A read gives ``True`` or ``False`` on a family with the setting, also where it
+  > stands at the device's default, and ``None`` on a family without it, whose fixed default the driver's docstring
+  > names. On a write, ``None`` makes no statement. A family without the setting refuses a value per value. Where the
+  > switch counts only for neighbours made after it, the driver's docstring says so.
 
-  The existing paragraph "On a write, a value that applies already writes nothing …" stays, with "unless
-  *..._origin* asks for another origin than the held one" added to its first sentence.
+  *Text of `BgpConfig` that goes*: in the paragraph on *neighbor_ranges*, from "A driver creates no peer group" to "that
+  is not held", and the whole paragraph "Where the AS numbers, or a range's *enabled* …". Each value then has one field,
+  so one request cannot state two values for one place. In their stead: "A filter of AS numbers that a range needs and
+  the device does not hold is refused per value. Where the range's own command creates and removes its group, the two are
+  stated together, and the driver's docstring says so."
 
   *What a caller meets.*
 
   | The caller | What happens |
   | --- | --- |
   | writes back the record it read | nothing is sent |
-  | reads, changes `enabled` or `remote_as`, writes | as today: the value becomes the neighbour's own; the origin then reads `OWN` |
-  | then writes the record it read first | the own setting goes, and the group's applies again; refused where the family has no way back, naming the way out |
-  | switches a group off through a range, and leaves the members as read | as today (`BgpConfig`): each stated member keeps its value, as its own setting, or the write is refused |
-  | removes a neighbour, then writes the first record again | the neighbour is created in its group again |
-  | builds a neighbour as today, without the new fields | as today |
+  | reads, sets `enabled=False` on a group, writes | the group is switched off; no neighbour gets a setting of its own |
+  | then writes the record it read first | the group is as it was |
+  | leaves a group out while a neighbour is still in it | refused, naming the neighbour |
+  | leaves out a group and the neighbours in it | all are removed |
+  | builds a record as today, without the new fields | the groups and the default of the process stay |
 
-- **Mechanism**: `defaulted field`. The four fields default to `None`, so released callers and drivers stay valid. An
-  enum and not a `bool | None`, because in a request `None` makes no statement, while a read that cannot tell must say
-  so (question 12, "Values carry their meaning"). The enum does not tell group, process and default apart: that would
-  be a statement a write cannot ask for, and the group's own values show it. One origin per setting, because the
-  reviewed families hold each setting apart: a member can take its AS number from the group and hold its own switch.
+- **Mechanism**: `defaulted field`. The groups and the default are part of the object `get_bgp_config` reads. A driver
+  that fills nothing leaves `None`, which the docstring excludes for a read of *peer_groups*; every reference driver is
+  brought up in the `feat:` PR. A lower rung does not fit: no existing field states a group. A capability of its own
+  (rung 6) would write the same object through a second member, and could not move a neighbour and remove its group in
+  one step.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `BgpNeighbor`; `Bgp.set_bgp_config` (docstring); the 18 reference drivers; `testoperations`: no
-  operation builds or compares a `BgpNeighbor` whole (to be confirmed in the `feat:` PR); `CHANGELOG.md`. A test that
-  compares a read neighbour with one it built, by `==`, now differs in the new fields. It compares the fields it
-  states, or uses `dataclasses.replace` on the read one. The changelog names this.
-- **Neutrality evidence**: the table of P1. Four families show own and inherited apart and document the way back for all
-  or most settings (Junos routers, EX4400, SR OS, Arista EOS). Two more document it for the switch alone (OneOS6, Huawei
-  VRP). Three need none, since a configured neighbour has no group (FortiOS twice, FortiSwitchOS); there a neighbour
-  without a setting of its own reads `INHERITED`, and one whose print does not tell "set to the default" from "not set"
-  reads `UNSTATED`. Four have no groups. On the other five (IOS XE, Catalyst 9300, Comware, RouterOS, AOS-CX), and for
-  the remaining settings of OneOS6 and VRP, the way back is refused until a page or a device check shows the form. Every
-  family whose configured neighbours can have a group documents how a new one joins it.
+- **Affected**: `BgpConfig`, `Bgp.get_bgp_config` and `set_bgp_config` (docstrings); the 18 reference drivers; the
+  BGP notes of `docs/architecture/bgp-protocol-design.md`; the `GAPS.md` entry, closed; `CHANGELOG.md`. Two drivers of
+  one operating system today leave out the ranges a group accepts through a statement inside the group. They report
+  them in `neighbor_ranges` in the same PR ("Read and write reach"), or name them (`lossy:`) where the page that
+  defines the statement is not found.
+- **Neutrality evidence**:
 
-  Facts the texts allow for. On Junos a neighbour in a deactivated group is off whatever it holds: with no mark of its
-  own it reads `INHERITED`, with one it reads `OWN` and stays off when the group returns. On Junos and SR OS the IPv4
-  switch is part of one list of address families: the way back deletes the list, so it is refused where the neighbour's
-  own list also names IPv6, which no read reports. On Comware the most recent command applies, so where neighbour and
-  group both hold a line the origin is `UNSTATED`. On Huawei VRP the example in the table may mean that today's read
-  takes a group's IPv4 switch for the neighbour's own; a device check decides.
+  14 of 18 families have groups, and all 14 document how a group is made, changed and removed. "Own shown" says whether
+  the configuration lets a read tell a neighbour's own setting from the group's.
+
+  | Family | Group | Holds AS / off / IPv4 | Own shown | A removed group | A neighbour taken out |
+  | --- | --- | --- | --- | --- | --- |
+  | Cisco IOS XE routers; Catalyst 9300 | peer group; session template (AS and off only), which can follow another | yes / yes / yes | not documented | takes its members with it | loses its whole BGP configuration |
+  | OneOS6 | peer group | yes / yes / yes | AS yes; off and IPv4 only where they differ from the default, by the data model | not documented | leaves; no more is said |
+  | Huawei VRP | `group` | yes / yes / yes | not for AS and IPv4: a guide's example repeats the group's lines on the member | ends the sessions of members without an own AS | loses its whole configuration |
+  | H3C Comware 7 | `group` | yes / yes / yes | not documented | not documented | "delete a peer from a peer group" |
+  | Junos routers; EX4400 | every neighbour stands in a group | yes / by deactivating the group / yes | yes | takes its members with it | moves: deleted and set in the other group |
+  | Nokia SR OS | every neighbour names a group; a group also accepts neighbours on interfaces | yes / yes / yes | yes; for an own "on" not certain | members and group are switched off first | moves; the device makes the entry anew |
+  | RouterOS 7 | template; several per connection, and nested | no / no / yes (`afi`) | not documented | not documented | the parameter can be unset; no page prints the request |
+  | FortiOS (router and SD-WAN appliance) | `neighbor-group`, for address ranges only | yes / yes / yes | a configured neighbour has no group | not documented for a range that names it | – |
+  | FortiSwitchOS | `neighbor-group`, for VLAN interfaces | yes / yes / yes | a configured neighbour has no group | not documented | – |
+  | Arista EOS | static group; group of a listen range | static: yes / yes / yes; listen range: AS, the switches not documented | an inherited setting is printed on the group only | members stay and lose what they inherited | keeps what it inherited |
+  | AOS-CX | a neighbour row marked as a group | yes / yes / not by the guide | not documented for these settings | not documented | not documented |
+  | Catalyst SD-WAN, Meraki MX, Prisma SD-WAN, VeloCloud | none | – | – | – | – |
+
+  Why no field states what applies: with the group off and the neighbour on, a neighbour is off on Junos, on Arista EOS
+  its own setting wins, on SR OS too by the BGP guides, on Comware the command entered last wins, and on IOS XE and
+  AOS-CX no page says it. VRP and OneOS6 have no form for an own "on".
+
+  The default of the process: eight families hold it. IOS XE, Catalyst 9300, OneOS6 and Arista EOS as
+  `[no] bgp default ipv4-unicast`, VRP as `undo default ipv4-unicast`, which counts for peers made after it, SR OS as
+  the `family` of `bgp`, and the two Junos families as `family` at `protocols bgp`. The other ten have a fixed default.
+
+  Sources are in the `EVIDENCE.md` of each reference driver. Cisco IOS XE also has policy templates. They hold none of
+  the three settings, so they are not in the list. A template of RouterOS has a switch of its own that turns the
+  template off; its effect on a connection is not documented, so it is a `lossy:` line.
+
+### P2 — model `BgpNeighbor`: its groups, and its own settings
+
+- **Item**: P2, model (`BgpSetting`, new; `BgpNeighbor`, two fields more, one retyped, two redefined).
+- **Need**: a test switches one neighbour off and on again. The neighbour then holds a switch of its own, and no longer
+  follows its group. The next test switches the group off by other means and finds this neighbour still up. No read
+  shows the difference, and no write takes it back. On a family where both switches must be on, a neighbour with an own
+  "on" in a group that is off reads "off", and its own "on" shows nowhere. Checked: the two fields state what applies,
+  by the decision of 2026-12-28, which decision 4 above replaces.
+- **Proposed design**:
+
+  ```python
+  class BgpSetting(StrEnum):                # models/sdwan_appliance.py, result only
+      REMOTE_AS = "remote_as"
+      ENABLED = "enabled"
+      IPV4_UNICAST = "ipv4_unicast"
+
+  @dataclass
+  class BgpNeighbor:
+      peer_ip: str
+      remote_as: int | None                                               # was: int
+      enabled: bool | None = field(default=None, kw_only=True)            # was: bool = True
+      ipv4_unicast: bool | None = field(default=None, kw_only=True)       # was: bool = True
+      groups: tuple[PeerGroupKey, ...] | None = field(default=None, kw_only=True)
+      maybe_inherited: tuple[BgpSetting, ...] = field(default=(), kw_only=True)
+  ```
+
+  *Docstring of `BgpNeighbor`*, in place of its two paragraphs on *enabled* and *ipv4_unicast*:
+
+  > *remote_as*, *enabled* and *ipv4_unicast* are the settings the neighbour holds itself. ``None``: it holds none, and
+  > what its groups, the process (``BgpConfig.ipv4_unicast_default``) or the device's default gives applies. No field
+  > states what applies in the end (``BgpPeerGroup``). *enabled* is the session switch, *ipv4_unicast* the switch of the
+  > exchange of IPv4 unicast routes; ``False`` is held off, ``True`` is held on by the neighbour's own statement. The
+  > two are independent. Neither is the session's state (``Bgp.get_bgp_neighbors``), and a switch-off of the whole
+  > process is ``BgpConfig.enabled``, not the neighbour's. None of the three is part of what identifies the neighbour.
+  >
+  > *groups* names the peer groups and templates the neighbour is in, in the device's order. A read always gives a
+  > tuple.
+  >
+  > *maybe_inherited* names the settings for which the device does not show, or its documentation does not say, whether
+  > the value read is the neighbour's own: a value that may be its group's, or a ``None`` beside which the neighbour may
+  > hold one. It is ``()`` for a neighbour that is in no group. On a write it makes no statement.
+  >
+  > On a write, each setting ends as stated: a value becomes the neighbour's own, also where its group holds the same,
+  > and ``None`` takes the neighbour's own away, so that it follows its group again. The value the read gives changes
+  > nothing. Refused per value, naming the setting: a value the neighbour could not hold as its own and read back, such
+  > as ``True`` where the family stores only the "off" (``None`` is then the way to switch the neighbour on);
+  > ``None`` for a held setting where no documented form takes it away, or where that form would also take away a
+  > setting no read reports; and ``None`` in *remote_as* where the device cannot hold the neighbour without a number of
+  > its own. A family without such a setting reads ``None`` and refuses a value.
+  >
+  > In *groups*, ``None`` and the held value make no statement. Another value moves the neighbour: into the groups
+  > stated, ``()`` out of every one. ``()`` is refused per value where the family requires a group, and so are more
+  > groups than the family allows. Where the family can move a neighbour only by making it anew, the driver does so in
+  > the one call and enters again what the neighbour held, also what no read reports; where it cannot, the move is
+  > refused per value. A setting the device leaves on the neighbour, and the request does not state, is taken away
+  > again. What the move does to the session is the device's reaction. A new neighbour without a statement is in no
+  > group, or, where the family requires one, in the group the driver's docstring names, which the driver makes where it
+  > is not held, also beside a stated *peer_groups*. Where the family can change *remote_as* only by moving the
+  > neighbour, the held *groups* does not stand in the way; the driver's docstring names the group it ends in.
+
+  *Docstring of `BgpSetting`*, **new**: "A setting of a ``BgpNeighbor`` that a peer group can also hold."
+
+  *What a caller meets.*
+
+  | The caller | What happens |
+  | --- | --- |
+  | reads, sets `enabled=False` on a neighbour, writes | it holds its own "off" |
+  | then writes the record it read first | its own "off" goes, and it follows its group again |
+  | sets `enabled=True` on a neighbour whose group is off | its own "on" is written where the device can hold one; else refused |
+  | removes a neighbour, then writes the first record again | the neighbour is made again, in its groups |
+  | builds `BgpNeighbor("192.0.2.1", 65001)` for a held member | the number is its own, an own switch it held goes, its groups stay |
+
+- **Mechanism**: `defaulted field` for the two new ones. `enabled` and `ipv4_unicast` are not released. `remote_as` is:
+  it is widened to `int | None` at once, by the *no-period exception*. A reviewed family reports no number for such a
+  neighbour, since the number stands on the group; and a second field beside it would keep a required `int` that no
+  driver can fill truly. A construction with a number stays valid. `maybe_inherited` is a field of its own and not a
+  value of the setting: the value the device prints would otherwise be lost, or `None` would have two meanings
+  (question 12, "Values carry their meaning").
+- **Placement**: promote to `testprotocols`; carried patch.
+- **Affected**: `BgpNeighbor`; `Bgp.set_bgp_config` and `get_bgp_config` (docstrings); the 18 reference drivers;
+  `docs/architecture/precise-types-design.md` (one more instance of the exception); the own-state proposal, a dated line
+  that decision 4 replaces its "Design delta (2026-12-28)" on these two fields; `CHANGELOG.md`, with the migration: code
+  that reads `remote_as` handles `None`, and finds the number on the group, or on the session
+  (`BgpPeerStatus.remote_as`). `testoperations`: no operation builds or compares a `BgpNeighbor` (to be confirmed in the
+  `feat:` PR).
+- **Neutrality evidence**: the table of P1, and per setting the form that takes an own setting away:
+
+  | Family | AS | Off | IPv4 | An own "on" for the session |
+  | --- | --- | --- | --- | --- |
+  | Junos routers; EX4400 | `delete` of the statement | `activate` | `delete` of the neighbour's list | none |
+  | Nokia SR OS | `delete` of the leaf | `delete` of the leaf | the guides disagree on what then applies | `admin-state enable` |
+  | Arista EOS | `default neighbor <a> remote-as` | `default neighbor <a> shutdown` | `default neighbor <a> activate` | `no neighbor <a> shutdown` |
+  | OneOS6 | none found | `no shutdown`, by the data model | none found | none, by the data model |
+  | Huawei VRP | none found | `undo peer <ip> ignore` | none found | none |
+  | IOS XE; Catalyst 9300 | none found | `no neighbor <ip> shutdown`, also the only form of "on" | none found | not told apart from "no own setting" |
+  | Comware; AOS-CX; RouterOS | none found | Comware `undo peer <ip> ignore`; the others none found | none found | not documented |
+  | FortiOS (both); FortiSwitchOS | the neighbour has no group | setting the default | setting the default | the default |
+  | the four without groups | the neighbour has no group | setting the default, where there is a switch | the same | the default |
+
+  Where a page or a device check later shows a form, the refusal goes. On a neighbour without a group, "off" can be taken
+  away on every family that has the switch, since the default then applies.
+
+  Facts the texts allow for. On Junos and SR OS the IPv4 switch is part of one list of address families that replaces
+  the group's list whole. Taking it away is refused where the neighbour's own list also names IPv6, and writing it
+  enters every family the neighbour runs, so that none is lost. A neighbour whose own list names IPv6 alone reads
+  `False`. On VRP and RouterOS a print may repeat the group's value on the neighbour: *maybe_inherited* names the
+  setting. On Arista EOS a neighbour taken out of its group keeps what it inherited, which the driver then takes away.
+
+### P3 — model `BgpNeighborRange`: the same for a range
+
+- **Item**: P3, model (`BgpNeighborRange`, three fields redefined, one replaced). The record is not released.
+- **Need**: a range states the switches and AS numbers "that apply", its own or its group's. With P1 the group states
+  them too, and one request could give two values for one place. Checked: decision 3 covers it, and without this item
+  the same field name would mean two things on `BgpNeighbor` and `BgpNeighborRange`.
+- **Proposed design**:
+
+  ```python
+  @dataclass(frozen=True, kw_only=True)
+  class BgpNeighborRange:
+      prefix: str
+      groups: tuple[PeerGroupKey, ...] = ()                # was: group: str | None = None
+      accepted_as: tuple[AsRange, ...] | None = None       # was: required
+      enabled: bool | None = None                          # was: bool = True
+      ipv4_unicast: bool | None = None                     # was: bool = True
+  ```
+
+  *Docstring*, in place of the present one:
+
+  > An address range the device accepts neighbours from, identified by ``(groups, prefix)``. The same key twice in a
+  > request is a caller error (``ValueError``). *groups* names the peer groups and templates the range is tied to, ``()``
+  > where there is none.
+  >
+  > *accepted_as*, *enabled* and *ipv4_unicast* are what the range holds itself. ``None``: it holds none, and what its
+  > groups, the process or the device gives applies (``BgpPeerGroup``). *accepted_as* holds the AS numbers a neighbour
+  > may have, as a set: the numbers that remain where the device also rejects some, and the device's own number where the
+  > range is an internal one. A range that states "any number" holds ``1`` to ``4294967295``. What the device does where
+  > neither the range nor its group names a number is in the driver's docstring. ``()`` is a caller error
+  > (``ValueError``). A family whose range has no such setting refuses a value per value, naming the group's field.
+
+- **Mechanism**: a change of a record that no release holds. No period and no migration beyond the changelog entry of the
+  record, which is amended.
+- **Placement**: promote to `testprotocols`; carried patch.
+- **Affected**: `BgpNeighborRange`; the 13 reference drivers with ranges; a dated design delta in
+  `docs/proposals/2026-12-27-lan-and-routing-records.md`, P5; `CHANGELOG.md`. A read of a range whose group names no
+  number no longer raises: it reports what is held.
+- **Neutrality evidence**: 13 families hold ranges. On IOS XE, Catalyst 9300, OneOS6, VRP, Comware and FortiOS (both)
+  the numbers and switches stand on the group alone, so the range reads `None`. On Arista EOS (`remote-as` or a filter of
+  the listen command), SR OS (`allowed-peer-as`), AOS-CX (`listen_as_range`) and RouterOS (`remote.as`,
+  `remote.allowed-as`, `afi`, `disabled`) the range holds its own numbers, on RouterOS its switches too. On the two Junos
+  families a range is a statement of its group.
 
 ## Verification
 
 Binds the `feat:` PR.
 
-- Paired read: `get_bgp_config` for every field. The way back is tested per family that documents it: own setting,
-  back to the group, read; and that no other neighbour and no group line changes. So are: read, change one value and
-  write, on every family; a range write that changes a group with members; a new `remote_as` that moves the neighbour;
-  and the record saved before each of these, written back.
-- Every reference driver of the 18 families is implemented before the merge, with a line in its `EVIDENCE.md` for
-  "own shown" and for the way back, each with its source or marked as open.
-- Device checks, none blocking: how each family prints a member's inherited AS number and switches; whether the way back
-  resets the session; the form of the way back for each setting without one.
+- Paired read: `get_bgp_config` for every field. Tested on every family that documents the form: a group made, changed
+  and removed; a neighbour moved, and taken out; a setting written and taken away again; the process default. Each time
+  no other neighbour and no other group line changes, and the record saved before is written back.
+- The refusals: a group left out with a neighbour still in it, naming it; and, per family, the forms the tables name as
+  not found.
+- Every reference driver of the 18 families is implemented before the merge, with a line in its `EVIDENCE.md` for each
+  cell of the two tables, with its source or marked as open.
+- Device checks, none blocking: how each family prints a member's inherited AS number and switches; what a removed group
+  leaves on its members; the form that takes away each setting marked "none found"; whether each resets the session.
 
 ## Out of scope
 
-- **Creating, changing and removing a group, and moving a held neighbour to another** (open choice 1).
+- **What applies in the end** (decision 3).
 - **Further settings of a group** (timers, password, policies): `BgpNeighbor` does not state them either. They grow
-  together, on evidence.
+  together, on evidence. A write keeps them; a removed group takes them with it.
 - **A whole BGP section that follows a profile**, on one SD-WAN family. There the first write cuts the site off from its
   profile, and this contract has no way back. It is one level above a neighbour and touches more than BGP; the `feat:`
   PR adds a `GAPS.md` entry.
 
 ## Release and migration
 
-Lands in 0.14.0. All new fields are keyword-only with defaults. No released signature changes.
+Lands in 0.14.0. One released field changes: `BgpNeighbor.remote_as` (P2). It meets only a reader of a neighbour whose
+number stands on its group; the changelog names it under *Breaking for driver authors* and *Consumer action*. A released
+construction stays valid.
 
-## Open choices for the maintainer
+## Open choice for the maintainer
 
-1. **May a write change a group?** Proposed: **no, not now.** *For:* on several families the documentation says that
-   removing a group removes its members, and on three that taking a neighbour out of a group removes the neighbour's
-   whole configuration. A write of a group also changes every member, so a request would have to state each member
-   again. No test needs it today. *Against:* what the read shows cannot be changed through the contract, except through
-   a range. A later `feat:` can lift the refusal without changing a type.
-2. **May a new neighbour join a held group?** Proposed: **yes.** Without it, a member that a test removes cannot be put
-   back as it was. It changes no group and moves no neighbour, and every family concerned documents the command.
+**May `remote_as` read `None` for a neighbour whose number stands on its group?** Proposed: **yes.** *For:* it then
+means what the other two mean, and the group's number has one place. *Against:* a test that today reads the group's
+number there finds `None`. The other way is to keep the number that applies in `remote_as` and add a field for the own
+one; one request could then state two numbers for one neighbour.
