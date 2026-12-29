@@ -3384,7 +3384,7 @@ their tags and PR history.
   Migration: a driver whose
   family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7 and its "Design delta
-  (2026-12-28)"; PRs #132, #155, #DDD.
+  (2026-12-28)"; PRs #132, #155, #159.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
   `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
   keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
@@ -4601,7 +4601,7 @@ their tags and PR history.
   *Identity*, the paired read as what a test uses, and a tier with majority support; "Refusal
   grounds" points to the refusals other named rules ask for; "Stated deviations" says which pull
   request lists them. Text only; no signature changes. Migration: none.
-  Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; PR #DDD.
+  Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; PR #159.
 
 #### Deprecated
 
