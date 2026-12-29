@@ -440,7 +440,9 @@ def test_p4_the_field_is_last_on_the_rule_records_and_on_no_other() -> None:
         for name in names:
             record = getattr(importlib.import_module(f"testprotocols.{module}"), name)
             # ``beyond_binding`` and ``replies_only`` (filter and NAT rules, P1) stand behind it.
-            field = dataclasses.fields(record)[-3 if name == "SwitchAclRule" else -1]
+            # So does ``when_no_path_meets`` (SLA policy thresholds, P2).
+            behind = {"SwitchAclRule": 2, "UplinkSelectionRule": 1}.get(name, 0)
+            field = dataclasses.fields(record)[-1 - behind]
             assert field.name == "unreported_matches", name
             assert (str(field.type), field.default, field.kw_only) == ("tuple[str, ...]", (), True)
             doc = _doc(record)

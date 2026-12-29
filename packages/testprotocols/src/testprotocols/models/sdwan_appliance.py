@@ -1864,6 +1864,17 @@ class VpnExclusion:
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
 
 
+class UnmetPolicyAction(StrEnum):  # request and result
+    """What a rule asks the device to do with its traffic while no path meets the rule's SLA policy.
+
+    ``DROP``: drop it. ``BEST_PATH``: use the path that the policy's *best_path_fallback* picks
+    (``SLAPolicy``).
+    """
+
+    DROP = "drop"
+    BEST_PATH = "best-path"
+
+
 @dataclass
 class UplinkSelectionRule:
     """One ordered uplink-steering rule.
@@ -1905,6 +1916,20 @@ class UplinkSelectionRule:
     condition no held rule carries is refused per value (``NotSupportedError``), since the record
     cannot say what the condition is; a rule given without the held rule's conditions is another
     rule, written as asked, without them (``docs/archetypes/README.md``, "Read and write reach").
+
+    *when_no_path_meets* says what happens to the traffic where no path meets the policy
+    *performance_class* names. ``None``: the rule holds no such setting, and the device does what it
+    does without one; the driver's docstring names that where a document of the family states it. In
+    a request ``None`` takes a held value away: it never means "leave as it is" ("``None`` in a
+    request", ``docs/archetypes/README.md``). A value without a *performance_class* is a caller
+    error (``ValueError``). A family that has no such setting refuses every value per value and
+    reads ``None``. The field is no part of the key.
+
+    ``BEST_PATH`` for a policy without a *best_path_fallback* is sent: the fallback is a setting of
+    another object, and the driver neither adds it nor refuses in the device's place. A device that
+    refuses the pair makes the call raise a rejection error. The same holds for
+    ``configure_sla_policy`` where it takes the fallback away from a policy that a rule with
+    ``BEST_PATH`` uses.
     """
 
     name: str
@@ -1913,6 +1938,7 @@ class UplinkSelectionRule:
     preferred_uplink: str
     performance_class: str | None = None
     unreported_matches: tuple[str, ...] = field(default=(), kw_only=True)  # () = none
+    when_no_path_meets: UnmetPolicyAction | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)

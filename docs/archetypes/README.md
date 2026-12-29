@@ -179,6 +179,14 @@ no bar; it is split or tagged even where one family shows it
 then placed is unchanged: the paragraph above decides whether it is core, a
 tier, or a documented per-method unsupported case.
 
+*Added 2026-12-28.* One stated exception, by the maintainer's decision of that
+day (`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P1, *The bar*, and
+P2): `SLAPolicy.use_remote_status`, `probe_thresholds`, `best_path_fallback`
+and `utilization_thresholds`, and `UplinkSelectionRule.when_no_path_meets`,
+each rest on one family. Without a field a test could see the condition and
+not set it, since no write takes device words from a test ("Device text is a
+signal"). The bar itself does not change.
+
 ## The reference corpus and the `conformance` check
 
 The maintainers keep a **private** reference corpus: one reference driver per
@@ -296,7 +304,7 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Twenty-two named rules every driver of a capability follows, beside the properties above ("Write
+Twenty-four named rules every driver of a capability follows, beside the properties above ("Write
 outcome", "Acknowledged calls"): "Per-value refusal", "Caller error", "Shared-object scope" and
 "Asynchronous read", the harmonisation proposal's rules i to iv; "Read and write reach",
 "Unrecognised word" and "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
@@ -312,7 +320,9 @@ error of "Which error" in "Own state", and adds "Terms", "Stated deviations" and
 below); and "One rule table" (the filter-and-NAT-rules proposal,
 `docs/proposals/2026-12-25-filter-and-nat-rules.md`, "Design delta (2026-12-26)" and "Design delta
 (2026-12-27)"); and "One meaning of `vrf`", "Which lists cover every instance" and "`None` in a request" (the
-every-rule-shown proposal, `docs/proposals/2026-12-27-every-rule-shown.md`, P1 and P9). The maintainer's
+every-rule-shown proposal, `docs/proposals/2026-12-27-every-rule-shown.md`, P1 and P9); and "Device
+text is a signal" and "A condition a test needs has a field" (the SLA-policy proposal,
+`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P3). The maintainer's
 consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
 write of a state with nothing held, an object stored as several items, the default of a missing
 statement), to "Kinds of state" (the operator switch) and to "Acknowledged calls" (a read before the
@@ -653,7 +663,18 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   networks. An access-list rule also names there an action that lets traffic
   pass in a way `RuleAction` has no member for (`AccessLists.get_acl`). A
   setting that is not a match condition and has no field is named in the
-  driver's docstring only.
+  driver's docstring only. The conditions of an SLA policy are the exception
+  (next paragraph).
+
+  *Conditions of an SLA policy.* `SLAPolicy.unreported_conditions` names, in
+  the same form and with its value, each condition of a policy that no field
+  states. The words are no part of the key, which is the policy's name. So a
+  request that leaves out a held word would change the same policy and take
+  away what nothing can put back ("Undo"). It is refused per value, naming the
+  word, before any request; removing the whole policy is the way out. A word
+  the held policy does not carry is refused per value too. *Why:* without the
+  field, a policy that judges a path by such a condition alone reads as a
+  policy without any.
 
   A read-only operational list leaves out a row it cannot attribute and says
   so. No object is left out of a read because the record cannot state it. An
@@ -950,6 +971,22 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   `docs/architecture/cpe-gateway-protocol-design.md`) and in PR #115. The
   clause on an enum that has no `UNKNOWN` member is the maintainer's
   decision of 2026-12-06, recorded in the body of PR #116.
+- **Device text is a signal.** Text in the device's own words that a read
+  gives because no field states a condition (*unreported_matches*,
+  *unreported_conditions*) tells the reader that the device holds something
+  more. It is no input. No write creates or changes a condition from it, and
+  no driver parses it. A write only compares it with what the device holds: to
+  find the held rule it is part of ("Match conditions"), or to see that the
+  caller knows what stays ("Conditions of an SLA policy"). Text the device
+  does not hold is refused per value. Where a condition later gets a field and
+  its word stays beside it for the deprecation period, the driver writes the
+  field in the device's words and compares the texts; it does not read the
+  word. *Why:* a test that writes device words works on one device only, and a
+  mistake in such text cannot be told from a condition.
+- **A condition a test needs has a field.** Where a test has to set, change or
+  remove such a condition, the condition gets a field of its own, with a
+  neutral name and one stated meaning, through a proposal. *Why:* only a field
+  can be checked, refused per value and written back.
 - **Nothing derived.** A field holds the figure the device publishes for
   that meaning. The driver does not sum, subtract, average, scale or
   substitute figures of another meaning to fill it (a queue's total from

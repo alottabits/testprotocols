@@ -78,6 +78,13 @@ Decisions recorded:
   `SLAPolicy(name, max_latency_ms, max_jitter_ms, max_loss_percent)` already
   carries exactly the thresholds, configured via the existing
   `configure_sla_policy` / `remove_sla_policy`.
+  *2026-12-28*: the decision stands, and each of the three thresholds may be absent (`None`, now
+  the default): the policy states no such threshold, and a rule on it does not fail over on that
+  measure. A rule whose policy states none still names the policy
+  (`docs/proposals/2026-12-27-sla-policy-thresholds.md` P1). The record also states the further
+  conditions of a policy: `min_mos`, a minimum on the voice-quality score; `use_remote_status`;
+  `probe_thresholds`; `best_path_fallback`; and `utilization_thresholds`, which steers no traffic.
+  A condition that no field states is named in `unreported_conditions`.
 - **Explicit `SteeringScope`, no default and no `ANY`.** The acceptance
   scope distinguishes internet steering from overlay steering, and at least
   one product exposes them as separate configuration surfaces; the test
@@ -94,6 +101,10 @@ Decisions recorded:
   done when the steering models are next touched.
 - **No `FailoverCriterion` enum.** Both evidenced cases are covered by
   `performance_class` present/absent; grow on evidence.
+  *2026-12-28*: the decision stands. `UplinkSelectionRule.when_no_path_meets`, of the enum
+  `UnmetPolicyAction` (`DROP`, `BEST_PATH`), is another matter: a `FailoverCriterion` would say when
+  a rule fails over, and this field says what follows where nothing is left to fail over to
+  (`docs/proposals/2026-12-27-sla-policy-thresholds.md` P2).
 
 ## Protocol (`sdwan_policy_manager.py` — two methods added)
 
@@ -127,6 +138,31 @@ the GAPS.md cross-reference paragraph is rewritten accordingly.
 unsupported-capability convention, consistent with the design doc's v2
 subsection. Endpoint names stay in docs; only normalized intent enters the
 package.
+
+*Added 2026-12-28* (`docs/proposals/2026-12-27-sla-policy-thresholds.md` P1): the row
+"performance-class failover", for a threshold the policy does not state.
+
+| Meraki MX | Catalyst SD-WAN | FortiGate | Prisma SD-WAN | Arista (VeloCloud) |
+|---|---|---|---|---|
+| written as `null`; the read takes `null` or no field (unverified which the reply prints) | written by leaving the field out of the class entry; the read takes no field or `null` (by the vendor's own client library; unverified on a device) | the measure is left out of the target's `link-cost-factor`; its stored figure does not apply | written by leaving the field out of `lqm_thresholds`; the read takes no field or `null` (unverified which the reply prints) | no such policy: the classes are fixed, and the read is refused with both writes |
+
+The further fields of `SLAPolicy` (P1). "Refused" is a value refused per value; the read then gives
+`None`, or `False` for `use_remote_status`. Arista (VeloCloud) has no such policy.
+
+| Field | Meraki MX | Catalyst SD-WAN | FortiGate | Prisma SD-WAN |
+|---|---|---|---|---|
+| `min_mos` | refused | refused | `mos` in `link-cost-factor`, with `mos-threshold` (1.0 to 5.0) | `min_mos` in `lqm_thresholds` (1 to 5, whole numbers) |
+| `use_remote_status` | refused | refused | `remote` in `link-cost-factor` | refused |
+| `probe_thresholds` | refused | refused | refused | the five probe limits of the profile, each with its `probe_config_id` |
+| `best_path_fallback` | refused | "Fallback Best Tunnel" of the class, with its variance | refused | refused |
+| `utilization_thresholds` | refused | refused | refused | the circuit, flow and system limits of the profile |
+| `unreported_conditions` | nothing | nothing, save a fallback in a form no page shows | nothing, save a selected word outside the documented five | `hard_limit_app_metrics` and `soft_limit_app_metrics`, each limit with its figure |
+
+`UplinkSelectionRule.when_no_path_meets` (P2):
+
+| Meraki MX | Catalyst SD-WAN | FortiGate | Prisma SD-WAN | Arista (VeloCloud) |
+|---|---|---|---|---|
+| refused | `strict` for `DROP`, `fallbackToBestPath` for `BEST_PATH`; `None` where neither is set | refused | refused, as `performance_class` is | refused, as `performance_class` is |
 
 ## Error handling
 
