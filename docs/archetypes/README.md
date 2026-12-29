@@ -304,7 +304,8 @@ question 5 reads the `GAPS.md` entries as part of the record.
 
 ## Driver-facing rules
 
-Twenty-four named rules every driver of a capability follows, beside the properties above ("Write
+Twenty-four named rules every driver of a capability follows, each for the members it binds (the
+end of this paragraph and "Whom the rule binds" name the limits), beside the properties above ("Write
 outcome", "Acknowledged calls"): "Per-value refusal", "Caller error", "Shared-object scope" and
 "Asynchronous read", the harmonisation proposal's rules i to iv; "Read and write reach",
 "Unrecognised word" and "Nothing derived" (the maintainer's decisions of 2026-12-05, with one clause
@@ -357,7 +358,8 @@ A rule that a member's docstring cites by name binds for that member as its
 docstring does. For the other rules, a driver may deviate where following one
 on one family costs clearly more than it returns, or gives the caller a worse
 result. The deviation is stated with its reason in the driver's docstring and
-listed in the pull request, where the review grades it: an unstated deviation
+listed in the body of the public pull request, also where the driver stands in
+the companion branch, and the review grades it with the corpus coverage: an unstated deviation
 fails, a stated one is accepted or refused there. A rule carries its reason. A
 new rule says which text it replaces, and that text is removed in the same
 change. *Why:* a silent deviation cannot be judged; a stated one can.
@@ -518,7 +520,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   where, on the named object, it cannot be *exact* (it would lose something the
   driver can neither read nor carry across), cannot *round trip* (the value
   would not read back: "Reads back"), or has no *way back* (the result cannot
-  be taken away through the contract: "Undo"). Two more grounds are not about a
+  be taken away through the contract: "Undo"). A refusal another named rule
+  asks for ("Matched by key", "Read and write reach", or *Omission* in proposal
+  question 12) is a ground too. Two more grounds are not about a
   condition: no documented form exists, since nothing is invented; or the
   family has no such object. The refusal names the ground and the way out. What
   happens outside the named object is not a ground: it is the device's reaction
@@ -1185,8 +1189,9 @@ verdicts of `docs/proposals/README.md`.
    no new capability holds a single verb of a concern that an existing or
    another new capability owns.
 4. **Core vs. tiers.** Every core member meets the core threshold; everything
-   else is `tier-staged` with its trigger, or a documented per-method
-   unsupported case.
+   else is a tier built on this PR where a majority of the ratified list
+   supports it ("The evidence bar"), `tier-staged` with its trigger, or a
+   documented per-method unsupported case.
 5. **Levels.** Sea-level vs. white-box per LEVELS.md; no vendor terms in method
    names at any level.
 6. **No siblings.** No near-duplicate of an existing protocol, and no new
@@ -1196,12 +1201,14 @@ verdicts of `docs/proposals/README.md`.
    Mechanism, breaking flag and tracking-file entries.
 8. **Every write verifiable.** Each member that changes device state has a
    read in the contract that shows the effect — `set_x` beside `get_x`, an
-   `add` beside the list or get that finds it — so a driver can show the
-   state after the write and fail when it did not take. A member with no
+   `add` beside the list or get that finds it — so a test can show the
+   state after the write. A member with no
    state to show (a reload, a session reset, a lease renewal) is a
    **lever**, and the item names the observation that confirms it (the boot
    wait, the uptime, the session or lease state). A write-only member with
-   neither is `not met`: no driver could ever show that it worked.
+   neither is `not met`: no test could ever show that it worked.
+   A write changes nothing its paired read does not show; a setting it depends on has its own
+   read and write, and the write is sent whatever that setting's state ("No side effects").
    The member promises its **acknowledgement**, not the device's resulting
    state: the call returns normally only when the family acknowledged the
    write, and raises a rejection error when the device refused it. Whether
@@ -1295,10 +1302,12 @@ verdicts of `docs/proposals/README.md`.
     documentation, or a comparable reference driver, shows a mechanism
     that avoids it (building a second generation and swapping the
     binding), otherwise a `lossy:` line with its source. A driver whose
-    write disturbs another member's concern instead of refusing is a
-    condition. A device resource the drivers find two members writing,
-    which the design does not show as split or refused, is a condition
-    folded back into the design. This item is worked before design item
+    write displaces another member's object instead of refusing is a
+    condition, and so is one that writes a value another member also
+    reaches without stating the shared place ("Shared-object scope"). A
+    device resource the drivers find two members writing, which the design
+    does not show as split, shared or refused, is a condition folded back
+    into the design. This item is worked before design item
     11's Atomic verdict: a window is a finding on the driver until neither
     the family's documentation nor a comparable driver shows a mechanism
     that closes it, and only then a question about the shape.
@@ -1307,7 +1316,9 @@ verdicts of `docs/proposals/README.md`.
     "Unrecognised word", "Nothing derived", "Reads back", "Matched by key",
     "Ambiguous object", "Nothing picked" and "Named statistic" (with "Undo",
     "Secrets" and "No side effects" for the writes, and "Refusal grounds" for what a write
-    may refuse; "Own state" and "Kinds of state" for the objects' states). A driver
+    may refuse; "Own state" and "Kinds of state" for the objects' states; "Read and
+    write reach", "Shared-object scope" and "Which error"; and "Stated deviations" for
+    a driver that departs from a rule). A driver
     that fills a field with a figure of another meaning, reports a real
     state for a word it does not recognise, defaults a choice the contract
     made the caller's, picks where the contract leaves nothing to pick, or

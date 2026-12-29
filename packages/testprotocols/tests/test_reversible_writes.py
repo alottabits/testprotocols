@@ -152,7 +152,7 @@ def test_p1_rules_are_in_the_readme() -> None:
 def test_p1_question_8_carries_no_side_effects() -> None:
     questions = _flat("docs/proposals/README.md")
     assert (
-        "no driver could ever show that it worked. A write changes nothing "
+        "no test could ever show that it worked. A write changes nothing "
         "its paired read does not show"
     ) in questions
 

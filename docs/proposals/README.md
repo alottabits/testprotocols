@@ -212,12 +212,12 @@ The review answers these questions, in this order, for every item:
    (`docs/archetypes/README.md`, "The reference corpus").
 8. **Every write verifiable.** Each member that changes device state has a
    read in the contract that shows the effect — `set_x` beside `get_x`, an
-   `add` beside the list or get that finds it — so a driver can show the
-   state after the write and fail when it did not take. A member with no
+   `add` beside the list or get that finds it — so a test can show the
+   state after the write. A member with no
    state to show (a reload, a session reset, a lease renewal) is a
    **lever**, and the item names the observation that confirms it (the boot
    wait, the uptime, the session or lease state). A write-only member with
-   neither is `not met`: no driver could ever show that it worked.
+   neither is `not met`: no test could ever show that it worked.
    A write changes nothing its paired read does not show; a setting it depends on has its own
    read and write, and the write is sent whatever that setting's state
    (`docs/archetypes/README.md`, "No side effects").
@@ -273,7 +273,7 @@ The review answers these questions, in this order, for every item:
     state to another: the device holds the end state without further
     driver action, the member's paired read shows it (question 8), and it
     is the same state on every family that implements the member. The
-    review applies four checks to each added or changed member, and to
+    review applies the checks below to each added or changed member, and to
     each existing member an added one overlaps.
     **Atomic.** No window inside the call: no in-between state, made by
     the driver's sequencing of device commands, that traffic or another
@@ -401,7 +401,9 @@ The review answers these questions, in this order, for every item:
     attaches to the uplink is an attribute. The docstring states the
     key. The same object has the same key in every member of the
     archetypes composing the capability. A selector two held objects
-    answer to is refused, never resolved by picking one; in a list write,
+    answer to is refused, never resolved by picking one, except by a
+    removal by key, which removes every object under the key
+    (`docs/archetypes/README.md`, "Nothing picked"); in a list write,
     requested entries are paired with held ones by the key, never by
     position or by a label (`docs/archetypes/README.md`, "Matched by
     key"). A key that is unique on some families only, a label used as a
@@ -544,8 +546,8 @@ reviews, and the worst verdict sets the status.
    (proposal question 12): a value with two meanings, a defaulted choice
    the proposal made the caller's, a key that is not the device's own, a
    missing entry given a meaning, a read that looks complete and is not,
-   a write that changes what another member's read reports, or an
-   operation that counts a cannot-tell value as a state, is `not met`
+   a write that changes what another member's read reports without the
+   driver stating the shared place, or an operation that counts a cannot-tell value as a state, is `not met`
    where the accepted item does not record it.
 4. **Tests for both outcomes.** Every new or changed symbol has a test for
    the positive path and one for the negative or edge path.
@@ -556,8 +558,8 @@ reviews, and the worst verdict sets the status.
    archetype in the reference corpus: every new or changed member is
    implemented by every reference driver, each mapping cites its source,
    and an unsupported cell raises `NotSupportedError` with a source. The
-   companion implementations have the plugin driver shape, verify their
-   writes, acknowledge every call and keep vendor responses in typed records
+   companion implementations have the plugin driver shape, acknowledge
+   every call and keep vendor responses in typed records
    (`docs/archetypes/README.md`, "The reference corpus"). The
    `conformance` status is the deterministic half; this question applies
    once a corpus archetype exists.

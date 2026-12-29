@@ -5187,8 +5187,10 @@ corrected in the drivers.
   `True` says that the exchange is switched on, also with no route to exchange or the session down. The switch of the
   whole process stays `BgpConfig.enabled`. A write that changes a value writes the neighbour's own setting, never its
   group. A neighbour the request states ends with the values stated for it, also where the same request changes its
-  group through a range: it then gets its own setting, or is refused per value. The fields are new in the coming release, so no released member changes. The group itself becomes visible
-  through a proposal of its own (`GAPS.md`, 2026-12-28). *Accepted by the maintainer on 2026-12-28.*
+  group through a range: it then gets its own setting, or is refused per value. The fields are new in the coming
+  release, so no released member changes. The group itself becomes visible through a proposal of its own (`GAPS.md`,
+  2026-12-28). *Accepted by the maintainer on 2026-12-28.* The sentence on a neighbour the request states was added
+  later that day, during the review of PR #155; the maintainer's merge of that PR covers it.
 
 ---
 

@@ -2237,7 +2237,7 @@ class BgpNeighbor:
     neighbour's own setting, never on its group, and is refused per value where the family has no
     form for it. "Applies already" is judged against what the whole request leaves: a neighbour
     stated at the old value, in a request that changes its group through a range
-    (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused.
+    (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused per value.
 
     A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
     address twice in one request is a caller error (``ValueError``).
