@@ -2212,7 +2212,7 @@ their tags and PR history.
   a held policy builds the write from the read. The type changes without a deprecation period under
   the no-period exception, and the default as a recorded maintainer departure
   (`docs/architecture/precise-types-design.md`, "The no-period exception", the note of
-  2026-12-28). Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #SSS.
+  2026-12-28). Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #157.
   ```python
   # Before: 150 ms, 30 ms and 10 % without saying so
   sdwan.configure_sla_policy(SLAPolicy("voice"))
@@ -2233,7 +2233,7 @@ their tags and PR history.
   and takes it away for `None`; every other driver refuses a value per value; a caller builds the
   write from the read. The default is a recorded maintainer departure
   (`docs/architecture/precise-types-design.md`, "The no-period exception", the note of 2026-12-28).
-  Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #SSS.
+  Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #157.
   ```python
   # After (0.14.0): a rule changed from the read keeps its action
   rules = [dataclasses.replace(r, preferred_uplink="wan2") for r in sdwan.get_uplink_selection()]
@@ -3589,7 +3589,7 @@ their tags and PR history.
   other three thresholds are maxima; `None`: no such threshold. A family without it refuses a value
   per value, naming the field, and reads `None`. A released construction stays valid. Migration: a
   driver reports and writes it where its device has it, and refuses it otherwise. Proposal
-  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #SSS.
+  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #157.
 - **fields** `testprotocols.models:SLAPolicy.use_remote_status`, `probe_thresholds`,
   `best_path_fallback`, `utilization_thresholds` — four further conditions of a policy, each
   keyword-only: whether the device also judges a path by the SLA status the other end reports
@@ -3600,14 +3600,14 @@ their tags and PR history.
   value per value, naming the field, and reads `None` or `False`. A probe the device does not hold
   is a `KeyError`. A released construction stays valid. Migration: a driver reports and writes each
   one its device has, and refuses the others. Proposal
-  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #SSS.
+  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #157.
 - **enum and models** `testprotocols.models:PathMeasure`, `BestPathFallback`, `ProbeLimit`,
   `ProbeThresholds`, `UtilizationThresholds` — the values of these fields. `PathMeasure` is
   `LATENCY`, `JITTER` or `LOSS`; `BestPathFallback(criteria)` names the measures in the order they
   are applied, with an optional tolerance for each; `ProbeLimit(maximum, probe)` is one limit and
   the name of the probe that measures the figure; the other two are keyword-only groups of optional
   limits, and an empty one is a `ValueError`. All four records are frozen. Proposal
-  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #SSS.
+  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #157.
 - **field** `testprotocols.models:SLAPolicy.unreported_conditions` — `tuple[str, ...] = ()`,
   keyword-only, last: each condition of the policy that no field states, or that its field cannot
   state in full, in the device's own words and with its value, sorted; `()`: none. It is no input
@@ -3616,7 +3616,7 @@ their tags and PR history.
   naming the word, and `remove_sla_policy` is the way out. A released construction stays valid.
   Migration: a caller that updates a held policy writes the policy it read with the change made; a
   driver that carried such a setting unreported reports it. Proposal
-  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #SSS.
+  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #157.
 - **enum and field** `testprotocols.models:UnmetPolicyAction`,
   `testprotocols.models:UplinkSelectionRule.when_no_path_meets` — `UnmetPolicyAction | None = None`,
   keyword-only, last: what happens to the traffic of a rule where no path meets its SLA policy.
@@ -3624,7 +3624,7 @@ their tags and PR history.
   rule holds no such setting. A value without a `performance_class` is a `ValueError`. A family
   without the setting refuses a value per value and reads `None`. A released construction stays
   valid. Migration: a driver reports and writes it where its device has it, and refuses it
-  otherwise. Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #SSS.
+  otherwise. Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #157.
 - **field** `testprotocols.models:SwitchAclRule.beyond_binding` — `bool = False`, keyword-only:
   `True` where the device holds the rule once, in a table all interfaces share, and it filters other
   bindings too. `AccessLists.set_acl` writes such a rule like any other of the list: one the list
@@ -4593,7 +4593,7 @@ their tags and PR history.
   test needs has a field". "Read and write reach" gains the paragraph "Conditions of an SLA policy":
   a request that leaves out a held word of
   `testprotocols.models:SLAPolicy.unreported_conditions` is refused per value. Text only; no
-  signature changes. Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P3; PR #SSS.
+  signature changes. Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P3; PR #157.
 
 #### Deprecated
 
@@ -5658,7 +5658,7 @@ their tags and PR history.
   `best_path_fallback` and `utilization_thresholds` that the call does not state, which drivers kept
   without saying so, and it is refused where the policy holds a condition that only
   `unreported_conditions` names: build the write from the read. Proposal
-  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #SSS.
+  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #157.
   ```python
   # Before: 150 ms, 30 ms and 10 % without saying so
   sdwan.configure_sla_policy(SLAPolicy("voice"))
@@ -5676,7 +5676,7 @@ their tags and PR history.
   the setting, a list written by `set_uplink_selection` without the field takes a held "drop" or
   "best path" away, and the traffic then uses any path where none meets the policy. Build the write
   from the read, for example `dataclasses.replace(rule, preferred_uplink="wan2")`. Proposal
-  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #SSS.
+  `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #157.
 - **behaviour** one key twice in a request — a test that sends one key twice, and expects
   `NotSupportedError` or skips on it, now gets `ValueError` on every family: change
   `pytest.raises(NotSupportedError)` to `pytest.raises(ValueError)` for that case, and do not treat
