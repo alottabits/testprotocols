@@ -750,9 +750,11 @@ later reading.
 
 - **P1, `configure_sla_policy`.** "takes away what the policy held there" reads "takes away what the policy held in that
   field's form". *Why:* a condition whose held form no field states is a word of `unreported_conditions`; its field
-  stays `None` in the request, and the condition stays (note N1 of the last review).
+  stays `None` in the request, and the condition stays (note N1 of the review of 178b981, 2026-12-28, on PR #153).
 - **P1, P2, Outcome.** The refused read of the family with fixed classes is recorded in the places that *Affected* names:
-  the "Unsupported cells" row and the changelog (note N2 of the last review).
+  the "Unsupported cells" row and the changelog (note N2 of the same review).
+- **P3, `docs/proposals/README.md`.** Question 12, *Visibility*, names `unreported_conditions` beside
+  `unreported_matches`. *Affected* did not list that file; the sentence follows from decision 5 and P3.
 
 ---
 
