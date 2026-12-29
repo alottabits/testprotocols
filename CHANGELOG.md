@@ -3598,10 +3598,9 @@ their tags and PR history.
   meets the policy; and limits on how busy the device is, which raise an incident and steer no
   traffic (the other three `None` by default: no such condition in a form the field can state; a
   word of `unreported_conditions` stands for one held in another form). A family without a condition
-  refuses a
-  value per value, naming the field, and reads `None` or `False`. A probe the device does not hold
-  is a `KeyError`. A released construction stays valid. Migration: a driver reports and writes each
-  one its device has, and refuses the others. Proposal
+  refuses a value per value, naming the field, and reads `None` or `False`. A probe the device does
+  not hold is a `KeyError`. A released construction stays valid. Migration: a driver reports and
+  writes each one its device has, and refuses the others. Proposal
   `docs/proposals/2026-12-27-sla-policy-thresholds.md` P1; PR #157.
 - **enum and models** `testprotocols.models:PathMeasure`, `BestPathFallback`, `ProbeLimit`,
   `ProbeThresholds`, `UtilizationThresholds` — the values of these fields. `PathMeasure` is
