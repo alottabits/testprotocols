@@ -2366,7 +2366,8 @@ class BgpNeighbor:
     beside a stated *peer_groups*; the read then lists it, and a later request that states the set
     names it (a stated exception to "Nothing picked" and "Reads back"). Where the family can change
     *remote_as* only by moving the neighbour, the held *groups* does not stand in the way; the
-    driver's docstring names the group it ends in (the same exception).
+    driver's docstring names the group it ends in (the same exception). The same request sent again
+    leaves it there.
 
     A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
     address twice in one request is a caller error (``ValueError``).
