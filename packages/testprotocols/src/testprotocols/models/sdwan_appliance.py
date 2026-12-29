@@ -2438,7 +2438,8 @@ class BgpNeighborRange:
     the device also rejects some; or ``PeerAs``, where the range states only that its neighbours are
     internal or external. A range that states "any number" holds ``1`` to ``4294967295``. What the
     device does where neither the range nor its group names a number is in the driver's docstring.
-    ``()`` is a caller error (``ValueError``). A family whose range has no such setting refuses a
+    ``()``: the range holds a filter that accepts none; a family with no form for that refuses it
+    per value, unless the range holds it already. A family whose range has no such setting refuses a
     value per value, naming the group's field; ``enabled=True`` follows the rule of ``BgpNeighbor``.
     """
 

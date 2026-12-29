@@ -485,6 +485,15 @@ neighbour comes up without it, and over a held activation the write is refused w
 changelog names both under *Breaking for driver authors* and *Consumer action*: build the write from the read
 (`dataclasses.replace`), and state `ipv4_unicast=True` on a new neighbour that has to exchange routes.
 
+## Design delta (2026-12-29)
+
+P3, found while the reference drivers were built: a held filter may accept no AS number at all (its
+rules reject every number). `BgpNeighborRange.accepted_as` then reads `()`, and the first text made
+`()` a caller error, so a read could not be written back. `()` on a range now means "a filter that
+accepts none", apart from `None`, "the range names none". A family without a form for it refuses a
+new one per value and leaves a held one as it is. On a group `()` stays a caller error: the list
+there always holds the assigned number.
+
 ## Round 2 — response to conditions
 
 | Condition | Resolution | Where |

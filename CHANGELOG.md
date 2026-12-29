@@ -3722,8 +3722,9 @@ their tags and PR history.
   rules that decide what is advertised, and the neighbours accepted from a range. `None`, the
   default, makes no statement on a write. A range is identified by its `groups` and `prefix`, and its
   `accepted_as`, `enabled` and `ipv4_unicast` state what the range holds itself, `None` where it
-  holds none. Proposal `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its two
-  Design deltas; `docs/proposals/2026-12-28-bgp-peer-groups.md` P3; PRs #155, #BGP.
+  holds none; `accepted_as=()` is a filter that accepts no AS number. Proposal
+  `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its two Design deltas;
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3 and its Design delta; PRs #155, #BGP.
 - **models and enums** `testprotocols.models:PolicyRoute`, `PolicyRouteAction`,
   `PolicyRouteTraffic`, `PolicyTableRule`, `PolicyListName`, `InterfaceGroup` — the records of the
   three new reads. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P3, P4, P5, P7; PR #155.

@@ -90,6 +90,11 @@ def test_a_range_is_its_groups_and_prefix() -> None:
     assert "``(groups, prefix)``" in _doc(BgpNeighborRange)
 
 
+def test_an_empty_set_means_none_accepted_on_a_range_only() -> None:
+    assert "``()``: the range holds a filter that accepts none" in _doc(BgpNeighborRange)
+    assert "``()`` is a caller error" in _doc(BgpPeerGroup)
+
+
 def test_no_field_states_what_applies() -> None:
     assert "No field states what applies in the end" in _doc(BgpNeighbor)
     assert "No field works out what applies in the end" in _doc(Bgp.get_bgp_config)
