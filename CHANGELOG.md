@@ -1611,13 +1611,21 @@ their tags and PR history.
   neighbour's own number, names it in `maybe_inherited` where the device does not show whose it is,
   and accepts `None` where the neighbour's group gives the number; see *Consumer action*. Proposal
   `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #160.
+- **model** `testprotocols.models:BgpNeighbor` — a new neighbour built without `ipv4_unicast`, as
+  every released construction is (`BgpNeighbor(ip, as)`), asks for no exchange of IPv4 unicast
+  routes. Released drivers switched it on for a new neighbour. `None` states nothing, and over a held
+  activation the write is refused per value where the family has no form that takes it away.
+  Migration: send an activation only where `ipv4_unicast=True` is stated. The departure is stated in
+  `docs/architecture/precise-types-design.md` (2026-12-29). Proposal
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #160.
 - **fields** `testprotocols.models:BgpNeighborRange.group`, `BgpNeighborRange.accepted_as`,
   `BgpNeighborRange.enabled`, `BgpNeighborRange.ipv4_unicast` — the record is unreleased, so no
   released symbol changes: `group` becomes `groups`, a tuple of `PeerGroupKey`; `accepted_as` also
   takes `PeerAs`; `enabled` and `ipv4_unicast` become `bool | None`, default `None` (was: `True`).
   Each states what the range holds itself. Migration: report the group's settings on
   `BgpConfig.peer_groups`, and `None` where the range holds none. Proposal
-  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3; PR #160.
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3; PR #160; *proposed as* a caller error for
+  `accepted_as=()`.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
   `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
   `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
@@ -3400,7 +3408,9 @@ their tags and PR history.
   family has no switch reads `None` on a neighbour, `True` on an interface statement (`[]`), and
   refuses `False` (a non-empty list) per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7 and its "Design delta
-  (2026-12-28)"; `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #155, #159, #160.
+  (2026-12-28)"; `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #155, #159, #160;
+  *proposed as* a refusal of `ipv4_unicast=False` on a neighbour in no group where the family stores
+  only the "on".
 - **fields and models** `testprotocols.models:BgpConfig.peer_groups`,
   `BgpConfig.ipv4_unicast_default`, `BgpNeighbor.groups`, `BgpNeighbor.maybe_inherited`, with
   `testprotocols.models:BgpPeerGroup`, `PeerGroupKey`, `PeerGroupKind`, `PeerAs`, `BgpSetting` — the
@@ -3733,7 +3743,8 @@ their tags and PR history.
   `accepted_as`, `enabled` and `ipv4_unicast` state what the range holds itself, `None` where it
   holds none; `accepted_as=()` is a filter that accepts no AS number. Proposal
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its two Design deltas;
-  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3 and its Design delta; PRs #155, #160.
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3 and its Design delta; PRs #155, #160;
+  *proposed as* a caller error for `accepted_as=()`.
 - **models and enums** `testprotocols.models:PolicyRoute`, `PolicyRouteAction`,
   `PolicyRouteTraffic`, `PolicyTableRule`, `PolicyListName`, `InterfaceGroup` — the records of the
   three new reads. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P3, P4, P5, P7; PR #155.

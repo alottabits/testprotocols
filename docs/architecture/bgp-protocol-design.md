@@ -374,13 +374,14 @@ while a redistribution stays, and `None` removes both.
 
 **2026-12-29 — peer groups, and each level by itself.** The bgp-peer-groups proposal
 (`docs/proposals/2026-12-28-bgp-peer-groups.md`, P1 to P3; its `feat!:` PR). It replaces the note of
-2026-12-28 above: `enabled` and `ipv4_unicast` no longer state the setting that applies.
-`BgpNeighbor`, `BgpNeighborRange` and the new `BgpPeerGroup` each state what they hold themselves,
-`None` where they hold none, and `BgpConfig.ipv4_unicast_default` states what the process holds.
-`BgpNeighbor.remote_as` follows the same rule. No field states what applies in the end: the reviewed
-families decide it by different rules, in part undocumented, and a test has every part it needs, with
-the session in `get_bgp_neighbors`. Where a family does not show whose value it prints,
-`BgpNeighbor.maybe_inherited` names the setting.
+2026-12-28 above: `enabled` and `ipv4_unicast` no longer state the setting that applies. In the note
+of 2026-12-20 it replaces the default: both fields default to `None`, and a hand-built record
+without them states nothing. `BgpNeighbor`, `BgpNeighborRange` and the new `BgpPeerGroup` each state
+what they hold themselves, `None` where they hold none, and `BgpConfig.ipv4_unicast_default` states
+what the process holds. `BgpNeighbor.remote_as` follows the same rule. No field states what applies
+in the end: the reviewed families decide it by different rules, in part undocumented, and a test has
+every part it needs, with the session in `get_bgp_neighbors`. Where a family does not show whose
+value it prints, `BgpNeighbor.maybe_inherited` names the setting.
 
 The groups can be written: `BgpConfig.peer_groups` states the whole set, and
 `BgpNeighbor.groups` moves a neighbour. A group is not removed while something that stays is in it.

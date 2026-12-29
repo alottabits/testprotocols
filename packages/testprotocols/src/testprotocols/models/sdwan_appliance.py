@@ -2345,9 +2345,10 @@ class BgpNeighbor:
     value, and ``None`` is the way to follow the group. The mirror holds for *ipv4_unicast* on a
     family that stores only the "on": ``False`` on a neighbour that is in no group is accepted where
     the exchange is off without a statement, by the device's default or by the process's own as the
-    request leaves it. The neighbour's own "on" is taken away, and ``None`` reads back. It is
-    refused per value where no documented form takes a held "on" away, where the exchange would
-    still run, and in a group.
+    request leaves it. The neighbour's own "on" is taken away, and ``None`` reads back: it holds no
+    "off" of its own, so the process's switch, turned on later, can reach it. It is refused per
+    value where no documented form takes a held "on" away, where the exchange would still run, and
+    in a group.
 
     For a setting that the held neighbour's *maybe_inherited* names: ``None`` sends the documented
     form that takes the neighbour's own away, and is refused per value, naming the setting, where

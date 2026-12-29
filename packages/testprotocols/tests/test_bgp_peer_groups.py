@@ -50,7 +50,7 @@ def test_a_group_holds_nothing_unless_stated() -> None:
     group = BgpPeerGroup(key=_KEY)
     assert (group.remote_as, group.accepted_as, group.enabled, group.ipv4_unicast) == (None,) * 4
     assert (group.follows, group.interfaces) == ((), ())
-    assert BgpPeerGroup.__dataclass_params__.frozen  # type: ignore[attr-defined]
+    assert BgpPeerGroup.__dataclass_params__.frozen  # type: ignore[attr-defined]  # not in the stubs
 
 
 def test_an_assigned_number_stands_beside_the_accepted_ones() -> None:
@@ -99,6 +99,67 @@ def test_no_field_states_what_applies() -> None:
     assert "No field states what applies in the end" in _doc(BgpNeighbor)
     assert "No field works out what applies in the end" in _doc(Bgp.get_bgp_config)
     assert 'It never means "off".' in _doc(BgpPeerGroup)
+
+
+def test_a_neighbour_s_settings_are_written_as_stated() -> None:
+    doc = _doc(BgpNeighbor)
+    for sentence in (
+        "a value becomes the neighbour's own, also where its group holds the same, and ``None``"
+        " takes the neighbour's own away, so that it follows its group again.",
+        "The value the read gives changes nothing.",
+        "Refused per value, naming the setting: a value the neighbour could not hold as its own;"
+        " ``None`` for a held setting where no documented form takes it away",
+        "``None`` in *remote_as* where the device cannot hold the neighbour without a number",
+        "A family without such a setting reads ``None``.",
+    ):
+        assert sentence in doc
+
+
+def test_on_and_off_of_a_neighbour_in_no_group_may_read_none() -> None:
+    doc = _doc(BgpNeighbor)
+    for sentence in (
+        "There ``True`` on a neighbour that is in no group is accepted, since nothing above it can"
+        ' switch it off: its own "off" is taken away, and ``None`` reads back.',
+        "In a group ``True`` is refused per value, and ``None`` is the way to follow the group.",
+        'on a family that stores only the "on": ``False`` on a neighbour that is in no group is'
+        " accepted where the exchange is off without a statement",
+        'It is refused per value where no documented form takes a held "on" away, where the'
+        " exchange would still run, and in a group.",
+    ):
+        assert sentence in doc
+
+
+def test_a_neighbour_moves_only_where_the_request_says_so() -> None:
+    doc = _doc(BgpNeighbor)
+    for sentence in (
+        "In *groups*, ``None`` and the held value make no statement. Another value moves the"
+        " neighbour: into the groups stated, ``()`` out of every one.",
+        "``()`` is refused per value where the family requires a group, and so are more groups"
+        " than the family allows.",
+        "where it cannot, the move is refused per value.",
+        "or, where the family requires one, in the group the driver's docstring names",
+    ):
+        assert sentence in doc
+
+
+def test_the_mark_makes_no_statement_on_a_write() -> None:
+    doc = _doc(BgpNeighbor)
+    assert "On a write it makes no statement." in doc
+    assert (
+        "``None`` sends the documented form that takes the neighbour's own away, and is refused"
+        " per value, naming the setting, where there is none." in doc
+    )
+
+
+def test_the_default_of_the_process_is_read_or_refused() -> None:
+    doc = _doc(BgpConfig)
+    for sentence in (
+        "A read gives ``True`` or ``False`` on a family with the setting, also where it stands at"
+        " the device's default, and ``None`` on a family without it",
+        "On a write, ``None`` makes no statement. A family without the setting refuses a value per"
+        " value.",
+    ):
+        assert sentence in doc
 
 
 def test_the_write_of_groups_is_stated() -> None:

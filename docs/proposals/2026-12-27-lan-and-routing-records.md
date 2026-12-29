@@ -619,8 +619,9 @@ item, the line is the later reading.
 
 - **P5, `BgpNeighborRange`.** `groups` (peer groups and templates, by kind and name) replaces `group`. `accepted_as`,
   `enabled` and `ipv4_unicast` state what the range holds itself, `None` where it holds none; what its group holds
-  stands on `BgpConfig.peer_groups`. `()` in `accepted_as` is a caller error, "any number" is `1` to `4294967295`, and a
-  range whose group names no number no longer makes the read raise. *Why:* a value the range took from its group would
+  stands on `BgpConfig.peer_groups`. `()` in `accepted_as` is a filter that accepts no number, apart from `None`, "the
+  range names none" (that proposal's "Design delta (2026-12-29)"); "any number" is `1` to `4294967295`, and a range
+  whose group names no number no longer makes the read raise. *Why:* a value the range took from its group would
   otherwise stand in two fields of one request. Proposal `docs/proposals/2026-12-28-bgp-peer-groups.md` P3, accepted by
   the maintainer on 2026-12-29. The record is not released.
 

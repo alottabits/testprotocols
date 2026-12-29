@@ -500,6 +500,10 @@ The first text made it a refusal per value, although the neighbour then did what
 mirrors the exception for `True`, and holds for a range too (P3). It is refused where no documented
 form takes a held "on" away, where the exchange would still run, and in a group.
 
+The `BgpNeighbor` docstring has one sentence more than the accepted text, where a family changes
+`remote_as` by moving the neighbour: "The same request sent again leaves it there." It follows from
+the Verification: a request written twice sends nothing the second time.
+
 ## Round 2 — response to conditions
 
 | Condition | Resolution | Where |

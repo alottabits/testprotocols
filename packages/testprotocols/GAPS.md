@@ -2871,7 +2871,7 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 
 ---
 
-## 2026-12-28 — BGP peer groups: the group, its settings and its members: closed
+## 2026-12-28 — BGP peer groups: the group, its settings and its members [closed 2026-12-29]
 
 **Closed 2026-12-29** by `docs/proposals/2026-12-28-bgp-peer-groups.md`: `BgpConfig.peer_groups` holds the groups, `BgpNeighbor.groups` a neighbour's, and every level states its own settings only.
 
