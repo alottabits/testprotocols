@@ -912,7 +912,7 @@ the syslog destinations and the DHCP reservations and options of the five famili
 refused it per value. Two entries of two keys that a family's device can hold only as one stay
 refused per value.
 
-**2026-12-27 — the burst of a rate limit.** The burst-size proposal
+**2026-12-27 — the burst of a rate limit** (the proposal's date; accepted 2026-12-28). The burst-size proposal
 (`docs/proposals/2026-12-27-burst-size.md`, P1 and P2) adds `ShapingRule.limit_burst`, the two
 bursts of `BandwidthLimit` and the two arguments of `TrafficShaping.set_uplink_bandwidth`. Counts
 are of the 5 appliance families, from the proposal. P1: 1 holds a burst for a rule's limit, an

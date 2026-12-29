@@ -729,8 +729,8 @@ def test_p6_sentences() -> None:
     assert (
         '"Applies already" is judged against what the whole request leaves: a neighbour stated at'
         " the old value, in a request that changes its group through a range"
-        " (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused."
-        in neighbour
+        " (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused"
+        " per value." in neighbour
     )
     assert (
         "Every neighbour the process holds is listed, whatever its own state"

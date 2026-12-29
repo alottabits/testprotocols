@@ -6883,7 +6883,7 @@ stay open, each with the behaviour it states until it is made.
   ports. A syslog destination that receives other messages than those of a role,
   or none, is reported; 3 families hold such a selection.
 
-- **2026-12-27 — delta: the burst of a rate limit.** The burst-size proposal
+- **2026-12-27 — delta: the burst of a rate limit** (the proposal's date; accepted 2026-12-28). The burst-size proposal
   (`docs/proposals/2026-12-27-burst-size.md`, P1 and P2; its `feat:` PR) lets
   a test read and set what a limit lets through above its rate. Counts are of the
   eight router families, from the proposal. P1: 7 hold a burst for a rule's

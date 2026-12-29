@@ -232,7 +232,7 @@ def test_nothing_picked_names_the_exception() -> None:
 
 def test_the_gap_keeps_one_line() -> None:
     gaps = " ".join((_PACKAGE / "GAPS.md").read_text().split())
-    assert "**A burst size on a rate limit: closed (2026-12-27).**" in gaps
+    assert "**A burst size on a rate limit: closed (2026-12-28).**" in gaps
     assert "**A burst in milliseconds or packets.**" in gaps
     assert "An optional burst field, added later" not in gaps
     assert "Its second half is overturned (`docs/proposals/2026-12-27-burst-size.md`, P1)" in gaps

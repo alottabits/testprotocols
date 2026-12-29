@@ -3370,7 +3370,8 @@ their tags and PR history.
   group or template, else the device's default); the two are independent, and neither is the session's
   state nor part of what identifies the neighbour. On a write, a value that applies once the whole
   request is written needs nothing; another is written as the neighbour's own setting, never on its
-  group. `enabled: bool = True`, keyword-only, last on
+  group, and is refused per value, naming the neighbour, where the family has no form for it.
+  `enabled: bool = True`, keyword-only, last on
   `OspfInterfaceSettings`: the interface statement's own switch (`False` held switched off, with
   its settings), independent of `passive`. `disabled_areas: list[str] = []`, keyword-only, last
   on `OspfConfig`: the IDs of the areas in `areas` the device holds switched off by the area's own
@@ -3383,7 +3384,7 @@ their tags and PR history.
   Migration: a driver whose
   family has no switch reads `True` (`[]`) and refuses `False` (a non-empty list) per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7 and its "Design delta
-  (2026-12-28)"; PRs #132, #155.
+  (2026-12-28)"; PRs #132, #155, #DDD.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
   `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
   keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
@@ -4594,6 +4595,13 @@ their tags and PR history.
   a request that leaves out a held word of
   `testprotocols.models:SLAPolicy.unreported_conditions` is refused per value. Text only; no
   signature changes. Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P3; PR #157.
+- **behaviour** rule text that was older than the rules it points to —
+  `docs/archetypes/README.md` and `docs/proposals/README.md`: the review questions name a shared
+  value that is written and stated beside an object that is refused, the removal by key under
+  *Identity*, the paired read as what a test uses, and a tier with majority support; "Refusal
+  grounds" points to the refusals other named rules ask for; "Stated deviations" says which pull
+  request lists them. Text only; no signature changes. Migration: none.
+  Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; PR #DDD.
 
 #### Deprecated
 
