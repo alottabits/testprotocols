@@ -2232,7 +2232,7 @@ their tags and PR history.
   path" without saying so. Migration: a driver whose device has the setting reports it, writes it
   and takes it away for `None`; every other driver refuses a value per value; a caller builds the
   write from the read. The default is a recorded maintainer departure
-  (`docs/architecture/precise-types-design.md`, "The no-period exception", the note of 2026-12-28).
+  (`docs/architecture/precise-types-design.md`, the note *Added 2026-12-28*, item 3).
   Proposal `docs/proposals/2026-12-27-sla-policy-thresholds.md` P2; PR #157.
   ```python
   # After (0.14.0): a rule changed from the read keeps its action
@@ -3595,8 +3595,9 @@ their tags and PR history.
   keyword-only: whether the device also judges a path by the SLA status the other end reports
   (`bool = False`); limits on what a separate probe measures; how the device picks a path where none
   meets the policy; and limits on how busy the device is, which raise an incident and steer no
-  traffic (each `None` by default: no such condition in a form the field can state; a word of
-  `unreported_conditions` stands for one held in another form). A family without a condition refuses a
+  traffic (the other three `None` by default: no such condition in a form the field can state; a
+  word of `unreported_conditions` stands for one held in another form). A family without a condition
+  refuses a
   value per value, naming the field, and reads `None` or `False`. A probe the device does not hold
   is a `KeyError`. A released construction stays valid. Migration: a driver reports and writes each
   one its device has, and refuses the others. Proposal

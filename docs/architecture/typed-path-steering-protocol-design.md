@@ -144,7 +144,7 @@ package.
 
 | Meraki MX | Catalyst SD-WAN | FortiGate | Prisma SD-WAN | Arista (VeloCloud) |
 |---|---|---|---|---|
-| the field is `null` | the field is left out of the class entry | the measure is left out of the target's `link-cost-factor`; its stored figure does not apply | the field is left out of `lqm_thresholds` | no such policy: the classes are fixed, and the read is refused with both writes |
+| written as `null`; the read takes `null` or no field (unverified which the reply prints) | written by leaving the field out of the class entry; the read takes no field or `null` (by the vendor's own client library; unverified on a device) | the measure is left out of the target's `link-cost-factor`; its stored figure does not apply | written by leaving the field out of `lqm_thresholds`; the read takes no field or `null` (unverified which the reply prints) | no such policy: the classes are fixed, and the read is refused with both writes |
 
 The further fields of `SLAPolicy` (P1). "Refused" is a value refused per value; the read then gives
 `None`, or `False` for `use_remote_status`. Arista (VeloCloud) has no such policy.

@@ -534,6 +534,9 @@ its members); unsupported.
 | Arista SD-WAN (VeloCloud) | 52 | 13 | 14 | 79 |
 | **All five** | **313** | **49** | **33** | **395** |
 
+The table stands as first written. The 2026-12-28 note on SLA policies below changes the last family's
+counts: one member more is unsupported, one fewer is mapped with a stated gap.
+
 Across the five drivers: 216 `lossy:` lines (a rendering that loses information), 40
 `partial:` lines (a gap in a supported member) and 138 `unverified:` lines (a field or
 reply shape the cited page does not print), counting a line whose first token, after an
