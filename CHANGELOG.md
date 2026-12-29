@@ -1610,7 +1610,7 @@ their tags and PR history.
   2026-12-29: the two meanings cannot stand in one field). Migration: a driver reports the
   neighbour's own number, names it in `maybe_inherited` where the device does not show whose it is,
   and accepts `None` where the neighbour's group gives the number; see *Consumer action*. Proposal
-  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #BGP.
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #160.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
   `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
   `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
@@ -3393,7 +3393,7 @@ their tags and PR history.
   family has no switch reads `None` on a neighbour, `True` on an interface statement (`[]`), and
   refuses `False` (a non-empty list) per value.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7 and its "Design delta
-  (2026-12-28)"; `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #155, #159, #BGP.
+  (2026-12-28)"; `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #155, #159, #160.
 - **fields and models** `testprotocols.models:BgpConfig.peer_groups`,
   `BgpConfig.ipv4_unicast_default`, `BgpNeighbor.groups`, `BgpNeighbor.maybe_inherited`, with
   `testprotocols.models:BgpPeerGroup`, `PeerGroupKey`, `PeerGroupKind`, `PeerAs`, `BgpSetting` — the
@@ -3404,7 +3404,7 @@ their tags and PR history.
   removal of a group that something which stays is still in is refused per value. A released
   construction stays valid. Migration: a driver reports `()` for no groups, and refuses a group per
   value where its family has none. Proposal `docs/proposals/2026-12-28-bgp-peer-groups.md` P1, P2;
-  PR #BGP.
+  PR #160.
 - **fields** `testprotocols.models.sdwan_appliance:VlanConfig.enabled`, `VlanConfig.dhcp_enabled`,
   `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled` — `bool = True`,
   keyword-only, `enabled` then `dhcp_enabled` after `interface` on `VlanConfig`, `enabled` last
@@ -3724,7 +3724,7 @@ their tags and PR history.
   `accepted_as`, `enabled` and `ipv4_unicast` state what the range holds itself, `None` where it
   holds none; `accepted_as=()` is a filter that accepts no AS number. Proposal
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P4, P5 and its two Design deltas;
-  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3 and its Design delta; PRs #155, #BGP.
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3 and its Design delta; PRs #155, #160.
 - **models and enums** `testprotocols.models:PolicyRoute`, `PolicyRouteAction`,
   `PolicyRouteTraffic`, `PolicyTableRule`, `PolicyListName`, `InterfaceGroup` — the records of the
   three new reads. Proposal `docs/proposals/2026-12-27-every-rule-shown.md` P3, P4, P5, P7; PR #155.
@@ -5165,7 +5165,7 @@ their tags and PR history.
   `BgpNeighbor.enabled` where `BgpPeerStatus.admin_stopped_basis` was read. The field and the
   enum were never released and are removed.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7;
-  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #BGP.
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #160.
 - **field** `testprotocols.models:BgpNeighbor.remote_as` — code that reads the number handles `None` and
   `PeerAs` (a comparison such as `remote_as == 65001` is false for a word, and no type checker flags
   it): the number then stands on the neighbour's group (`BgpConfig.peer_groups`), or in the
@@ -5173,7 +5173,7 @@ their tags and PR history.
   unicast routes on by itself: where the device's default or the process has it off, state
   `ipv4_unicast=True`. Over a held activation the write without it is refused where the family has
   no form that takes it away: build the write from the read (`dataclasses.replace`). Proposal
-  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #BGP.
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #160.
 - **fields** `testprotocols.models.switch_routing:InterfaceDhcpConfig.enabled`,
   `testprotocols.models.sdwan_appliance:VlanConfig.dhcp_enabled` — read `enabled`
   (`dhcp_enabled`) beside `mode is DhcpMode.DISABLED` (`dhcp_mode`): `DISABLED` is an interface
