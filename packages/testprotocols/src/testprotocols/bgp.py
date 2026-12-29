@@ -85,7 +85,9 @@ class Bgp(Protocol):
         taken out of the policy that holds it, also one another hand wrote; the driver's docstring
         states what else uses that policy (``docs/archetypes/README.md``, "Shared-object scope").
 
-        The removal takes the object whole, settings no read reports included. It is refused only
+        The removal takes the object whole, settings no read reports included. Its peer groups go
+        with it. Where the family holds its groups apart from any process, they stay, and the
+        driver's docstring says that no read shows them while no process is held. It is refused only
         where the family cannot remove the object, where the result would not read back, or, for the
         main table, while a section is held (*One process for all instances*, below). A driver that
         removed the process on ``enabled=False`` in 0.13.0 and earlier sends that same form on
@@ -151,6 +153,13 @@ class Bgp(Protocol):
           no neighbour is written while a redistribution of the instance is held, which stays;
           while none is, it would read back ``None``, so it is refused per value. A field the
           section has no setting for reads empty, and a value for it is refused per value.
+        - *peer_groups* in a record holds every group a neighbour of that instance can be in, the
+          process's own included. A group that also serves another instance or process is changed
+          like any shared setting, and the driver's docstring says so. Its removal is refused per
+          value, naming them, while a neighbour, a range or a group of any instance or process is
+          still in it. *ipv4_unicast_default* in a section's record is the section's own where the
+          family has one there, else the process's: a write of another value is then sent, changes
+          the default of every instance, and the driver's docstring says so.
         - Where such a family's write replaces the whole neighbour list and cannot name an instance,
           a write whose list would have to hold a neighbour of a section is refused per value,
           naming the instances. Nothing is sent: the driver could not keep those neighbours in
@@ -202,6 +211,10 @@ class Bgp(Protocol):
         more than one or a redistribution, is reported in ``BgpConfig.advertisement_rules``. A rule
         of this kind does not make the read raise; only text the driver cannot take apart into
         statements does.
+
+        Each level reports its own settings: a neighbour, a range and a peer group what each holds
+        itself, and ``BgpConfig.ipv4_unicast_default`` what the process holds. No field works out
+        what applies in the end; ``get_bgp_neighbors`` shows the sessions.
         """
         ...
 

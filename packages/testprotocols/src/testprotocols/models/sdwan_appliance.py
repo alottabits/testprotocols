@@ -2218,35 +2218,175 @@ class BgpSessionState(StrEnum):
     UNKNOWN = "unknown"
 
 
+class PeerGroupKind(StrEnum):
+    """What a ``PeerGroupKey`` names: a group neighbours are members of, or a template."""
+
+    GROUP = "group"
+    TEMPLATE = "template"
+
+
+@dataclass(frozen=True, kw_only=True)
+class PeerGroupKey:
+    """The device's key of a peer group within one BGP process. ``GROUP``: an object neighbours are
+    members of. ``TEMPLATE``: a named set of settings that neighbours take over, on a family that
+    has such an object, also beside its groups. The two are named apart because one device can hold
+    a group and a template of the same name. A kind of template that can hold none of the settings
+    of ``BgpPeerGroup`` is not listed, on the neighbour either; the driver's docstring names it
+    (``lossy:``).
+    """
+
+    kind: PeerGroupKind
+    name: str
+
+
+class PeerAs(StrEnum):
+    """What a device states in place of an AS number. ``INTERNAL``: the device's own number,
+    whatever it is. ``EXTERNAL``: any number but the device's own; a member states its own.
+    """
+
+    INTERNAL = "internal"
+    EXTERNAL = "external"
+
+
+class BgpSetting(StrEnum):
+    """A setting of a ``BgpNeighbor`` that a peer group can also hold."""
+
+    REMOTE_AS = "remote_as"
+    ENABLED = "enabled"
+    IPV4_UNICAST = "ipv4_unicast"
+
+
+@dataclass(frozen=True, kw_only=True)
+class AsRange:
+    """AS numbers from *first* to *last*, both included."""
+
+    first: int
+    last: int  # equal to first for one number
+
+
+@dataclass(frozen=True, kw_only=True)
+class BgpPeerGroup:
+    """A peer group the device holds, and the settings the group itself holds. ``None`` in
+    *remote_as*, *accepted_as*, *enabled* or *ipv4_unicast*: the group holds no such setting. It
+    never means "off". What a member then does follows from its own settings, its groups and the
+    process, by the device's rules, which this contract does not work out: the driver's docstring
+    cites them where they are documented, and ``Bgp.get_bgp_neighbors`` reports the sessions.
+
+    *remote_as* is the AS number the group assigns: a member without an AS of its own has it.
+    ``PeerAs``: the group assigns no number, only that its members are internal or external, and so
+    it follows the device's own number when that changes. A group that holds both reads the number,
+    and a write of another number changes the word with it where the two would contradict. A family
+    on which every group is one of the two refuses ``None`` per value.
+
+    *accepted_as* is the set of AS numbers (``AsRange``) the group lets a member have, the assigned
+    one included. ``()`` is a caller error (``ValueError``). A family that holds no such list on a
+    group reads ``None`` and refuses a value per value, naming ``BgpNeighborRange.accepted_as``
+    where the list stands on the range. A family that holds the list only beside an assigned number
+    refuses it per value without one, or where the set lacks that number.
+
+    *follows* names the groups this group takes settings from itself, as a set
+    (``BgpNeighbor.groups``). *interfaces* names the interfaces on which the device accepts
+    neighbours for this group without an address or a range configured, as a set.
+
+    A setting of the group that no field states does not make the read raise. A write that keeps the
+    group keeps it, and the driver's docstring names it (``lossy:``).
+    """
+
+    key: PeerGroupKey
+    remote_as: int | PeerAs | None = None  # None = the group assigns none
+    accepted_as: tuple[AsRange, ...] | None = None  # None = it holds no list
+    enabled: bool | None = None  # None = it holds no switch; False = held off
+    ipv4_unicast: bool | None = None  # as enabled
+    follows: tuple[PeerGroupKey, ...] = ()
+    interfaces: tuple[str, ...] = ()
+
+
 @dataclass
 class BgpNeighbor:
     """A configured BGP neighbor (minimal — timers/auth/multihop grow on
     evidence).
 
-    ``enabled`` and ``ipv4_unicast`` are settings, and each states the one that applies to the
-    neighbour: its own where it holds one, else that of its peer group or template, else the
-    device's default. ``enabled`` is the session switch: ``False`` means that the session is held
-    switched off. ``ipv4_unicast`` is the switch of the exchange of IPv4 unicast routes: ``True``
-    means that it is held switched on, also where there is no route to exchange or the session is
-    down. The two are independent. Neither is the session's state (``Bgp.get_bgp_neighbors``), and
-    a switch-off of the whole process is ``BgpConfig.enabled``, not the neighbour's. A family
-    without such a setting reads ``True`` and refuses ``False`` per value. Neither is part of what
-    identifies the neighbour.
+    *remote_as*, *enabled* and *ipv4_unicast* are the settings the neighbour holds itself. ``None``:
+    it holds none, and what its groups, the process (``BgpConfig.ipv4_unicast_default``) or the
+    device's default gives applies. No field states what applies in the end (``BgpPeerGroup``).
+    *enabled* is the session switch, *ipv4_unicast* the switch of the exchange of IPv4 unicast
+    routes; ``False`` is held off, ``True`` is held on by the neighbour's own statement. The two are
+    independent. ``PeerAs`` in *remote_as*: the neighbour states no number, only that it is internal
+    or external. A neighbour that holds both reads the number, and a write of another number changes
+    the word with it where the two would contradict. A family without the word on a neighbour
+    refuses it per value. A new neighbour with ``None`` in *ipv4_unicast* exchanges IPv4 unicast
+    routes only where its group, the process or the device's default switches the exchange on; a
+    caller that needs it states ``True``. Neither is the session's state
+    (``Bgp.get_bgp_neighbors``), and a switch-off of the whole process is ``BgpConfig.enabled``, not
+    the neighbour's. None of the three is part of what identifies the neighbour.
 
-    On a write, a value that applies already writes nothing. Another value is written as the
-    neighbour's own setting, never on its group, and is refused per value where the family has no
-    form for it. "Applies already" is judged against what the whole request leaves: a neighbour
-    stated at the old value, in a request that changes its group through a range
-    (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused per value.
+    *groups* names the peer groups and templates the neighbour is in, as a set: the order has no
+    documented meaning on any reviewed family, so a request that differs only in order sends
+    nothing. A read always gives a tuple.
+
+    *maybe_inherited* names the settings for which the device does not show, or its documentation
+    does not say, whether the value read is the neighbour's own: a value that may come from its
+    group, the process or the device's default, also where the device writes that line itself when
+    the neighbour is made, or a ``None`` beside which the neighbour may hold one. On a write it
+    makes no statement.
+
+    On a write, each setting ends as stated: a value becomes the neighbour's own, also where its
+    group holds the same, and ``None`` takes the neighbour's own away, so that it follows its group
+    again. The value the read gives changes nothing. Refused per value, naming the setting: a value
+    the neighbour could not hold as its own; ``None`` for a held setting where no documented form
+    takes it away, or where that form would also take away a setting that no read reports and that
+    the neighbour would not then have from its group or the process; and ``None`` in *remote_as*
+    where the device cannot hold the neighbour without a number of its own. A family without such a
+    setting reads ``None``.
+
+    One exception to "Reads back". Some families store only the "off", or have no switch at all.
+    There ``True`` on a neighbour that is in no group is accepted, since nothing above it can switch
+    it off: its own "off" is taken away, and ``None`` reads back. In a group ``True`` is refused per
+    value, and ``None`` is the way to follow the group. The mirror holds for *ipv4_unicast* on a
+    family that stores only the "on": ``False`` on a neighbour that is in no group is accepted where
+    the exchange is off without a statement, by the device's default or by the process's own as the
+    request leaves it. The neighbour's own "on" is taken away, and ``None`` reads back: it holds no
+    "off" of its own, so the process's switch, turned on later, can reach it. It is refused per
+    value where no documented form takes a held "on" away, where the exchange would still run, and
+    in a group.
+
+    For a setting that the held neighbour's *maybe_inherited* names: ``None`` sends the documented
+    form that takes the neighbour's own away, and is refused per value, naming the setting, where
+    there is none. One case sends nothing: the family's documentation gives the rule for what
+    applies without a statement of the neighbour's own, which the driver's docstring cites, and the
+    value held is that one. The read may then still give the value and name the setting (a stated
+    exception to "Reads back"). A driver without such a rule never judges it. The value left as read
+    is not written for a neighbour that stays, also where its group changes in the same request:
+    what the neighbour then holds is the device's, and the next read shows it. For a neighbour made
+    anew, a value the request states is written as its own; ``None`` has it follow its group.
+
+    In *groups*, ``None`` and the held value make no statement. Another value moves the neighbour:
+    into the groups stated, ``()`` out of every one. ``()`` is refused per value where the family
+    requires a group, and so are more groups than the family allows. Where the family can move a
+    neighbour only by making it anew, the driver does so in the one call and enters again what the
+    neighbour held, also what no read reports; where it cannot, the move is refused per value. A
+    setting the neighbour had only from the group it leaves, that the device keeps on it and the
+    request does not state, is taken away again. What the move does to the session is the device's
+    reaction. A new neighbour without a statement is in no group, or, where the family requires one,
+    in the group the driver's docstring names, which the driver makes where it is not held, also
+    beside a stated *peer_groups*; the read then lists it, and a later request that states the set
+    names it (a stated exception to "Nothing picked" and "Reads back"). Where the family can change
+    *remote_as* only by moving the neighbour, the held *groups* does not stand in the way; the
+    driver's docstring names the group it ends in (the same exception). The same request sent again
+    leaves it there.
 
     A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
     address twice in one request is a caller error (``ValueError``).
     """
 
     peer_ip: str
-    remote_as: int
-    enabled: bool = field(default=True, kw_only=True)  # the switch that applies; False = held off
-    ipv4_unicast: bool = field(default=True, kw_only=True)  # as enabled; False = held off
+    remote_as: int | PeerAs | None  # its own; None = it holds none
+    enabled: bool | None = field(default=None, kw_only=True)  # its own; False = held off
+    ipv4_unicast: bool | None = field(default=None, kw_only=True)  # its own; False = held off
+    # None in a request = no statement; () = in no group. A read always gives a tuple.
+    groups: tuple[PeerGroupKey, ...] | None = field(default=None, kw_only=True)
+    # the settings above that may not be the neighbour's own; ignored on a write
+    maybe_inherited: tuple[BgpSetting, ...] = field(default=(), kw_only=True)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2293,38 +2433,29 @@ class AdvertisementRule:
 
 
 @dataclass(frozen=True, kw_only=True)
-class AsRange:
-    """AS numbers from *first* to *last*, both included."""
-
-    first: int
-    last: int  # equal to first for one number
-
-
-@dataclass(frozen=True, kw_only=True)
 class BgpNeighborRange:
-    """An address range the device accepts neighbours from, identified by ``(group, prefix)``.
+    """An address range the device accepts neighbours from, identified by ``(groups, prefix)``,
+    *groups* compared as a set. The same key twice in a request is a caller error (``ValueError``);
+    two held ranges of one key are both reported ("Matched by key"). *groups* names the peer groups
+    and templates the range is tied to, ``()`` where there is none.
 
-    *group* is the device's name of its peer group, ``None`` where it has none. The same key twice
-    in a request is a caller error (``ValueError``).
-
+    *accepted_as*, *enabled* and *ipv4_unicast* are what the range holds itself. ``None``: it holds
+    none, and what its groups, the process or the device gives applies (``BgpPeerGroup``).
     *accepted_as* holds the AS numbers a neighbour may have, as a set: the numbers that remain where
-    the device also rejects some, and the device's own number where the range is an internal one.
-    ``None``: the device accepts any number. ``()``: it accepts no neighbour from the range until a
-    number is named. Where no page or device check shows what a family does without a number, a read
-    of such a range raises the no-acknowledgement error naming it, and a write of ``()`` is refused
-    per value.
-
-    *enabled* and *ipv4_unicast* mean what they mean on ``BgpNeighbor``, for the neighbours the
-    device accepts from the range: each states the setting that applies to them, the range's own,
-    else that of its peer group, else the device's default. A family without such a setting reads
-    ``True`` and refuses ``False`` per value.
+    the device also rejects some; or ``PeerAs``, where the range states only that its neighbours are
+    internal or external. A range that states "any number" holds ``1`` to ``4294967295``. What the
+    device does where neither the range nor its group names a number is in the driver's docstring.
+    ``()``: the range holds a filter that accepts none; a family with no form for that refuses it
+    per value, unless the range holds it already. A family whose range has no such setting refuses a
+    value per value, naming the group's field; ``enabled=True`` and ``ipv4_unicast=False`` follow
+    the rules of ``BgpNeighbor``.
     """
 
     prefix: str
-    accepted_as: tuple[AsRange, ...] | None  # None = any number; () = none until one is named
-    group: str | None = None  # the device's peer group; None = the range has none
-    enabled: bool = True  # the switch that applies; False = held off
-    ipv4_unicast: bool = True  # as enabled; False = held off
+    groups: tuple[PeerGroupKey, ...] = ()
+    accepted_as: tuple[AsRange, ...] | PeerAs | None = None  # None = the range names none
+    enabled: bool | None = None  # its own; None = it holds none
+    ipv4_unicast: bool | None = None  # as enabled
 
 
 @dataclass
@@ -2367,18 +2498,40 @@ class BgpConfig:
     *neighbor_ranges* are the ranges the process accepts neighbours from, as a set; a read always
     gives a tuple. On a write, ``None`` makes no statement and keeps what is held
     (``docs/archetypes/README.md``, "``None`` in a request"); a tuple states the whole set, ``()``
-    none. A driver creates no peer group and no filter of AS numbers for a range, except where the
-    range's own command creates or removes its group, which the driver's docstring says. A range is
-    refused per value where it needs a group or a filter that is not held.
+    none. A filter of AS numbers that a range needs and the device does not hold is refused per
+    value. Where the range's own command creates and removes its group, a new range may name a group
+    that is not held, also with *peer_groups* ``None``, and the group goes with its last range. A
+    stated *peer_groups* that keeps such a group without a range, or leaves it out beside one, is
+    refused per value, naming the range.
 
-    Where the AS numbers, or a range's *enabled* or *ipv4_unicast*, stand in a group or a filter
-    that also serves others, they are written there, and the driver's docstring names what changes
-    with them: ``BgpNeighbor.remote_as``, ``enabled`` and ``ipv4_unicast`` of each neighbour of the
-    group that holds no such setting of its own, and the other ranges
-    (``docs/archetypes/README.md``, "Shared-object scope"). A neighbour the request states ends with
-    the values stated for it: where the group's new value is another, the neighbour's is written as
-    its own setting, or refused per value, naming the neighbour, where the family has no form for
-    it. A request that states two different values for one such place is refused per value.
+    *peer_groups* holds the peer groups of the process, also one without a member, as a set paired
+    by key. A read always gives a tuple, ``()`` where there is none or the family has no groups.
+    Where the device holds its groups for all processes together, each process reports them all, and
+    the driver's docstring says so ("Shared-object scope").
+
+    On a write, ``None`` makes no statement and keeps what is held. A tuple states the whole set: a
+    group not held is created, a held one is changed in place, and one left out is removed. The
+    write changes what the group gives to every member, range and group that follows it, also those
+    the request does not name. A removed group takes with it what no field states. The removal is
+    refused per value, naming them, while a neighbour, a range or a group that stays is still in it
+    when the rest of the request is written: state the groups those shall have. So no removal
+    deletes a neighbour the request keeps. Refused per value too: a value the family cannot hold on
+    a group; ``None`` for a setting the group holds, where no documented form takes it away; and
+    every group on a family without groups. ``enabled=True`` follows the rule of ``BgpNeighbor`` for
+    a family that stores only the "off".
+
+    In one request, a key named twice, and a key that a neighbour, a range or a group names and a
+    stated *peer_groups* lacks, are caller errors (``ValueError``). With *peer_groups* ``None``, a
+    key the device does not hold is a ``KeyError``. Excepted from both is a key the same object
+    holds already: a device can hold the name of a group that does not exist, and the read reports
+    it.
+
+    *ipv4_unicast_default* is the switch the process holds for the exchange of IPv4 unicast routes
+    where neither a neighbour nor its group states one. A read gives ``True`` or ``False`` on a
+    family with the setting, also where it stands at the device's default, and ``None`` on a family
+    without it, whose fixed default the driver's docstring names. On a write, ``None`` makes no
+    statement. A family without the setting refuses a value per value. Where the switch counts only
+    for neighbours made after it, the driver's docstring says so.
     """
 
     enabled: bool
@@ -2388,6 +2541,9 @@ class BgpConfig:
     # None in a request = no statement: what is held stays. A read always gives a tuple.
     advertisement_rules: tuple[AdvertisementRule, ...] | None = field(default=None, kw_only=True)
     neighbor_ranges: tuple[BgpNeighborRange, ...] | None = field(default=None, kw_only=True)
+    peer_groups: tuple[BgpPeerGroup, ...] | None = field(default=None, kw_only=True)
+    # a read gives None only on a family without the setting
+    ipv4_unicast_default: bool | None = field(default=None, kw_only=True)
 
 
 class UptimeStart(StrEnum):

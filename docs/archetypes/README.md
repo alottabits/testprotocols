@@ -358,8 +358,8 @@ A rule that a member's docstring cites by name binds for that member as its
 docstring does. For the other rules, a driver may deviate where following one
 on one family costs clearly more than it returns, or gives the caller a worse
 result. The deviation is stated with its reason in the driver's docstring and
-listed in the body of the public pull request, also where the driver stands in
-the companion branch, and the review grades it with the corpus coverage: an unstated deviation
+listed in the body of the public pull request, even where the driver itself is
+in the companion branch, and the review grades it with the corpus coverage: an unstated deviation
 fails, a stated one is accepted or refused there. A rule carries its reason. A
 new rule says which text it replaces, and that text is removed in the same
 change. *Why:* a silent deviation cannot be judged; a stated one can.
@@ -521,8 +521,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   driver can neither read nor carry across), cannot *round trip* (the value
   would not read back: "Reads back"), or has no *way back* (the result cannot
   be taken away through the contract: "Undo"). A refusal another named rule
-  asks for ("Matched by key", "Read and write reach", or *Omission* in proposal
-  question 12) is a ground too. Two more grounds are not about a
+  asks for is a ground too, such as "Matched by key", "Read and write reach",
+  "Ambiguous object" or *Omission* in proposal question 12. Two more grounds are not about a
   condition: no documented form exists, since nothing is invented; or the
   family has no such object. The refusal names the ground and the way out. What
   happens outside the named object is not a ground: it is the device's reaction
@@ -604,7 +604,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   neighbour list would have to hold a neighbour of a section; a section written
   while no process is held, which would create the main table's; and a
   section's write with another AS number, which would renumber every instance
-  and has a write of its own. `Ospf.set_ospf_config` refuses a write or a
+  and has a write of its own; and the removal of a peer group that a neighbour,
+  a range or a group of another instance or process is still in, which the
+  device could answer by deleting them (another process, where the family holds
+  its groups for all processes together: the ground is the same). `Ospf.set_ospf_config` refuses a write or a
   removal that the family could only send by removing the part for another
   address family of an OSPFv3 process. *Why:* the ground of the first: the
   driver's own command would destroy, create or renumber what the caller did
@@ -790,7 +793,13 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   that holds the mode on the ports. No port takes the mode, so any mode is
   accepted and `None` reads back. A second: a request with a burst of
   `None` may read back as the figure the device holds, on the families the
-  docstring of `ShapingRule.limit_burst` describes. An address or a prefix
+  docstring of `ShapingRule.limit_burst` describes. Three more on the settings of a BGP neighbour,
+  each stated on `BgpNeighbor`: `True` on a neighbour in no group reads back as
+  `None` where the family stores only the "off", and `ipv4_unicast=False`
+  where it stores only the "on"; `None` for a setting
+  `maybe_inherited` names may read back as the value that applies; and a stated
+  `BgpConfig.peer_groups` may read back with the group the driver makes on a
+  family that requires one ("Nothing picked"). An address or a prefix
   has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
@@ -1019,10 +1028,14 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   under the key and so picks none (above, "Where two or more held objects
   answer to the key itself"); a figure is never combined from others
   ("Nothing derived"). An interpretation a test needs is a `testoperations`
-  operation that names it. One stated exception: on a family whose form
+  operation that names it. Two stated exceptions. On a family whose form
   requires a burst with a rate limit, and which documents none of its own, the
   driver writes the figure its docstring states where the request gives none
-  (`ShapingRule.limit_burst`).
+  (`ShapingRule.limit_burst`). On a family that has no BGP neighbour without a
+  peer group, a new neighbour for which the request states no group enters the
+  group the driver's docstring names, and a new AS number may move a neighbour
+  to such a group (`BgpNeighbor.groups`). *Why:* the same call then adds a
+  neighbour on every family, and the read names the group.
 - **Named statistic.** A figure is reported only where a recorded source
   names its statistic (an average, a maximum, the latest sample);
   otherwise it is treated as a figure the device does not publish
@@ -1139,7 +1152,9 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   in a record of its own, and `HostFilter.block_host`, which is refused over such a host. Where an
   entry holds no statement of its own for a field, the field reports the default the device
   applies; where that default is a setting of the function's own object, the driver reads it for
-  that purpose. Where a family keeps a statement in its
+  that purpose. Excepted are `BgpNeighbor`, `BgpNeighborRange` and `BgpPeerGroup`, whose settings
+  can stand on several levels: `None` there means that the entry holds no statement of its own, or
+  that the family has no such setting (`docs/proposals/2026-12-28-bgp-peer-groups.md`). Where a family keeps a statement in its
   configuration without applying it, an object so held reads as its own state off, and a setting
   so held inside an object reads as not set: the device itself treats a statement kept and not
   applied as absent from its active configuration. An entry inside an object that the record

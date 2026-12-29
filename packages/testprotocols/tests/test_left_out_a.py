@@ -501,10 +501,10 @@ def test_bgp_record_shapes() -> None:
     assert record.__dataclass_params__.frozen
     assert _fields(record) == {
         "prefix": ("str", "required", True),
-        "accepted_as": ("tuple[AsRange, ...] | None", "required", True),
-        "group": ("str | None", None, True),
-        "enabled": ("bool", True, True),
-        "ipv4_unicast": ("bool", True, True),
+        "groups": ("tuple[PeerGroupKey, ...]", (), True),
+        "accepted_as": ("tuple[AsRange, ...] | PeerAs | None", None, True),
+        "enabled": ("bool | None", None, True),
+        "ipv4_unicast": ("bool | None", None, True),
     }
     config = _fields(_attr("models.sdwan_appliance:BgpConfig"))
     assert config["advertisement_rules"] == ("tuple[AdvertisementRule, ...] | None", None, True)
@@ -523,13 +523,10 @@ def test_bgp_docstrings() -> None:
     )
     _has(
         _doc(_attr(f"{models}:BgpNeighborRange")),
-        "identified by ``(group, prefix)``.",
-        "The same key twice in a request is a caller error (``ValueError``).",
-        "``None``: the device accepts any number. ``()``: it accepts no neighbour from the range"
-        " until a number is named.",
-        "*enabled* and *ipv4_unicast* mean what they mean on ``BgpNeighbor``",
-        "the range's own, else that of its peer group, else the device's default",
-        "A family without such a setting reads ``True`` and refuses ``False`` per value.",
+        "identified by ``(groups, prefix)``, *groups* compared as a set.",
+        "The same key twice in a request is a caller error (``ValueError``);",
+        "*accepted_as*, *enabled* and *ipv4_unicast* are what the range holds itself.",
+        'A range that states "any number" holds ``1`` to ``4294967295``.',
     )
     _has(
         _doc(_attr(f"{models}:BgpConfig")),
@@ -540,8 +537,8 @@ def test_bgp_docstrings() -> None:
         "On a write, ``None`` makes no statement, and the value the read gives changes nothing.",
         "On a write, ``None`` makes no statement and keeps what is held",
         "a tuple states the whole set, ``()`` none.",
-        "A driver creates no peer group and no filter of AS numbers for a range",
-        "A request that states two different values for one such place is refused per value.",
+        "A filter of AS numbers that a range needs and the device does not hold is refused per"
+        " value.",
     )
     read = _doc(_attr("bgp:Bgp:get_bgp_config"))
     assert "A rule of this kind does not make the read raise" in read

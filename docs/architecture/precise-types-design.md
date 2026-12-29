@@ -259,6 +259,19 @@ refused, so nothing is lost silently. The changes have their *Breaking for drive
 *Consumer action* rows in `CHANGELOG.md`; the migration builds the write from the read
 (`dataclasses.replace`).
 
+*Added 2026-12-29* (proposal `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; its `feat!:` PR). Two
+departures of the maintainer on `BgpNeighbor`, neither an instance of the no-period exception:
+
+1. **`remote_as` becomes `int | PeerAs | None` at once** ("Change at once"). Released drivers fill the
+   field with the group's number where the neighbour holds none, so the exception's first condition
+   is not met. The old and the new meaning cannot stand in one field, and a second field would let a
+   request state two numbers for one neighbour. No `testoperations` operation uses the record.
+2. **The defaults of `enabled` and `ipv4_unicast` become `None`**, against item 1 of the note of
+   2026-12-20 (the on value). The on value is now a statement of the neighbour's own; a default that
+   makes it would take every neighbour written by hand out of its group's control. The two fields are
+   not released. *Consumer action*: build the write from the read (`dataclasses.replace`), and state
+   `ipv4_unicast=True` on a new neighbour that has to exchange IPv4 routes.
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of

@@ -5191,6 +5191,8 @@ corrected in the drivers.
   release, so no released member changes. The group itself becomes visible through a proposal of its own (`GAPS.md`,
   2026-12-28). *Accepted by the maintainer on 2026-12-28.* The sentence on a neighbour the request states was added
   later that day, during the review of PR #155; the maintainer's merge of that PR covers it.
+  *Replaced on 2026-12-29* for these two fields: each states the entry's own setting again, and the group's stands on
+  the group (`docs/proposals/2026-12-28-bgp-peer-groups.md`).
 
 ---
 

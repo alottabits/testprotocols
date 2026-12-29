@@ -651,9 +651,11 @@ def test_p6_p7_fields() -> None:
 
     assert _fields(BgpNeighbor) == [
         ("peer_ip", "str", M),
-        ("remote_as", "int", M),
-        ("enabled", "bool", True),
-        ("ipv4_unicast", "bool", True),
+        ("remote_as", "int | PeerAs | None", M),
+        ("enabled", "bool | None", None),
+        ("ipv4_unicast", "bool | None", None),
+        ("groups", "tuple[PeerGroupKey, ...] | None", None),
+        ("maybe_inherited", "tuple[BgpSetting, ...]", ()),
     ]
     assert _fields(OspfInterfaceSettings) == [
         ("interface", "str", M),
@@ -676,7 +678,7 @@ def test_p6_p7_fields() -> None:
     # Rule (g), round 2 (N4): every new state field is keyword-only; the released fields stay
     # positional.
     new_fields = {
-        BgpNeighbor: {"enabled", "ipv4_unicast"},
+        BgpNeighbor: {"enabled", "ipv4_unicast", "groups", "maybe_inherited"},
         OspfInterfaceSettings: {"enabled"},
         OspfConfig: {"disabled_areas", "unplaced_interfaces"},
     }
@@ -685,7 +687,7 @@ def test_p6_p7_fields() -> None:
             assert f.kw_only is (f.name in new), (cls, f.name)
     assert OspfConfig(True, "192.0.2.1").disabled_areas == []
     neighbour = BgpNeighbor("10.0.0.1", 65001)
-    assert neighbour.enabled is True and neighbour.ipv4_unicast is True
+    assert neighbour.enabled is None and neighbour.ipv4_unicast is None
     held = BgpNeighbor("10.0.0.1", 65001, enabled=False, ipv4_unicast=False)
     assert (held.enabled, held.ipv4_unicast) == (False, False)
     assert OspfInterfaceSettings("vlan10", "0", None, False, enabled=False).enabled is False
@@ -711,26 +713,6 @@ def test_p6_sentences() -> None:
     neighbour = _doc(BgpNeighbor)
     assert neighbour.startswith(
         "A configured BGP neighbor (minimal — timers/auth/multihop grow on evidence)."
-    )
-    assert (
-        "``enabled`` and ``ipv4_unicast`` are settings, and each states the one that applies to the"
-        " neighbour: its own where it holds one, else that of its peer group or template, else the"
-        " device's default." in neighbour
-    )
-    assert (
-        "``True`` means that it is held switched on, also where there is no route to exchange or"
-        " the session is down." in neighbour
-    )
-    assert "is not the neighbour's. A" not in neighbour
-    assert (
-        "a value that applies already writes nothing. Another value is written as the neighbour's"
-        " own setting, never on its group" in neighbour
-    )
-    assert (
-        '"Applies already" is judged against what the whole request leaves: a neighbour stated at'
-        " the old value, in a request that changes its group through a range"
-        " (``BgpConfig.neighbor_ranges``), gets that value as its own setting, or is refused"
-        " per value." in neighbour
     )
     assert (
         "Every neighbour the process holds is listed, whatever its own state"

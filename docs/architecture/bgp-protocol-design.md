@@ -371,3 +371,31 @@ On 1 of the 7 families with one process a redistribution names its instance, as 
 There a section is the neighbours and the redistributions of the instance: one with a
 redistribution only is listed and reads without neighbours, its last neighbour can be removed
 while a redistribution stays, and `None` removes both.
+
+**2026-12-29 — peer groups, and each level by itself.** The bgp-peer-groups proposal
+(`docs/proposals/2026-12-28-bgp-peer-groups.md`, P1 to P3; its `feat!:` PR). It replaces the note of
+2026-12-28 above: `enabled` and `ipv4_unicast` no longer state the setting that applies. In the note
+of 2026-12-20 it replaces the default: both fields default to `None`, and a hand-built record
+without them states nothing. `BgpNeighbor`, `BgpNeighborRange` and the new `BgpPeerGroup` each state
+what they hold themselves, `None` where they hold none, and `BgpConfig.ipv4_unicast_default` states
+what the process holds. `BgpNeighbor.remote_as` follows the same rule. No field states what applies
+in the end: the reviewed families decide it by different rules, in part undocumented, and a test has
+every part it needs, with the session in `get_bgp_neighbors`. Where a family does not show whose
+value it prints, `BgpNeighbor.maybe_inherited` names the setting.
+
+The groups can be written: `BgpConfig.peer_groups` states the whole set, and
+`BgpNeighbor.groups` moves a neighbour. A group is not removed while something that stays is in it.
+14 of the 18 families hold groups; the four without (all SD-WAN appliance families) read `()` and
+refuse one per value. Three of the 14 use groups for address ranges or VLAN interfaces only. Eight
+families hold the default of the process, and 13 hold ranges. Three have no neighbour without a
+group: there the driver's own group takes a new neighbour for which the request names none, a stated
+exception (`docs/archetypes/README.md`, "Nothing picked").
+
+`groups` and `follows` are sets, since no reviewed family documents a meaning of their order. If the
+device check on the one family that allows several templates finds an effect, a dated delta here
+replaces this for that family: more than one template that holds a setting is then refused per value.
+
+The 18 families that implement `Bgp` are those of three archetypes: the eight of the managed router
+(`managed-router-protocol-design.md` §1), the five of the managed switch
+(`l3-switch-protocol-design.md`) and the five of the SD-WAN appliance
+(`sdwan-appliance-protocol-design.md`).

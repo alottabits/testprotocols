@@ -485,6 +485,25 @@ neighbour comes up without it, and over a held activation the write is refused w
 changelog names both under *Breaking for driver authors* and *Consumer action*: build the write from the read
 (`dataclasses.replace`), and state `ipv4_unicast=True` on a new neighbour that has to exchange routes.
 
+## Design delta (2026-12-29)
+
+P3, found while the reference drivers were built: a held filter may accept no AS number at all (its
+rules reject every number). `BgpNeighborRange.accepted_as` then reads `()`, and the first text made
+`()` a caller error, so a read could not be written back. `()` on a range now means "a filter that
+accepts none", apart from `None`, "the range names none". A family without a form for it refuses a
+new one per value and leaves a held one as it is. On a group `()` stays a caller error: the list
+there always holds the assigned number.
+
+P2, decided by the maintainer: `ipv4_unicast=False` on a neighbour in no group is accepted on a
+family that stores only the "on", where the exchange is off without a statement; `None` reads back.
+The first text made it a refusal per value, although the neighbour then did what was asked. It
+mirrors the exception for `True`, and holds for a range too (P3). It is refused where no documented
+form takes a held "on" away, where the exchange would still run, and in a group.
+
+The `BgpNeighbor` docstring has one sentence more than the accepted text, where a family changes
+`remote_as` by moving the neighbour: "The same request sent again leaves it there." It follows from
+the Verification: a request written twice sends nothing the second time.
+
 ## Round 2 — response to conditions
 
 | Condition | Resolution | Where |

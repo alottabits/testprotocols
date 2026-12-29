@@ -224,9 +224,9 @@ def test_reads_back_names_the_exception() -> None:
 def test_nothing_picked_names_the_exception() -> None:
     readme = " ".join((_PACKAGE.parents[1] / "docs/archetypes/README.md").read_text().split())
     assert (
-        "One stated exception: on a family whose form requires a burst with a rate limit, and which"
-        " documents none of its own, the driver writes the figure its docstring states where the"
-        " request gives none (`ShapingRule.limit_burst`)." in readme
+        "Two stated exceptions. On a family whose form requires a burst with a rate limit, and"
+        " which documents none of its own, the driver writes the figure its docstring states where"
+        " the request gives none (`ShapingRule.limit_burst`)." in readme
     )
 
 
