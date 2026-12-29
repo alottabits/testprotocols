@@ -1611,6 +1611,13 @@ their tags and PR history.
   neighbour's own number, names it in `maybe_inherited` where the device does not show whose it is,
   and accepts `None` where the neighbour's group gives the number; see *Consumer action*. Proposal
   `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PR #160.
+- **fields** `testprotocols.models:BgpNeighborRange.group`, `BgpNeighborRange.accepted_as`,
+  `BgpNeighborRange.enabled`, `BgpNeighborRange.ipv4_unicast` — the record is unreleased, so no
+  released symbol changes: `group` becomes `groups`, a tuple of `PeerGroupKey`; `accepted_as` also
+  takes `PeerAs`; `enabled` and `ipv4_unicast` become `bool | None`, default `None` (was: `True`).
+  Each states what the range holds itself. Migration: report the group's settings on
+  `BgpConfig.peer_groups`, and `None` where the range holds none. Proposal
+  `docs/proposals/2026-12-28-bgp-peer-groups.md` P3; PR #160.
 - **return types** `testprotocols.bgp:Bgp.get_bgp_config`,
   `testprotocols.ospf:Ospf.get_ospf_config` — `get_bgp_config() -> BgpConfig | None` and
   `get_ospf_config() -> OspfConfig | None`: `None` where the device holds no process of the
@@ -5168,6 +5175,10 @@ their tags and PR history.
   enum were never released and are removed.
   Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6, P7;
   `docs/proposals/2026-12-28-bgp-peer-groups.md` P2; PRs #132, #160.
+- **fields** `testprotocols.models:BgpNeighborRange.group`, `BgpNeighborRange.accepted_as`,
+  `BgpNeighborRange.enabled`, `BgpNeighborRange.ipv4_unicast` — for users of the unreleased record
+  only: name the group in `groups`, and read the settings a range takes from its group on
+  `BgpConfig.peer_groups`. Proposal `docs/proposals/2026-12-28-bgp-peer-groups.md` P3; PR #160.
 - **field** `testprotocols.models:BgpNeighbor.remote_as` — code that reads the number handles `None` and
   `PeerAs` (a comparison such as `remote_as == 65001` is false for a word, and no type checker flags
   it): the number then stands on the neighbour's group (`BgpConfig.peer_groups`), or in the
