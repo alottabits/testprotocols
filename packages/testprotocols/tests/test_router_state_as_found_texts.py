@@ -227,6 +227,12 @@ _ONE_INSTANCE = (
             "A key the device itself holds twice is none (``InterfaceDhcpConfig``).",
         ),
         (
+            22,
+            "nat_rules:NatRules.set_outbound_rules",
+            "A key the device itself holds twice is none: the found list written back is refused "
+            "per value (``NotSupportedError``), naming the entries.",
+        ),
+        (
             23,
             "traffic_shaping:TrafficShaping.get_uplink_limits",
             "A family that marks no uplinks reports every routed interface.",

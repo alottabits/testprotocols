@@ -274,10 +274,12 @@ class NatRules(Protocol):
         prefixes compared as sets and by value. ``None`` is an uplink value of its own: a rule for
         every uplink and a rule that names one are two rules. Several rules may share an uplink. A
         request holding two entries of one key is a caller error (``ValueError``), naming the key
-        (``docs/archetypes/README.md``, "Matched by key"). Where a rule translates, ports are always
-        rewritten (port overload), and ``translated_address`` is a pool of one address, ``None``
-        meaning the uplink's own. The rule's inside is every routed interface other than ``uplink``;
-        with ``None`` the rule is not limited by an interface.
+        (``docs/archetypes/README.md``, "Matched by key"). A key the device itself holds twice is
+        none: the found list written back is refused per value (``NotSupportedError``), naming the
+        entries. Where a rule translates, ports are always rewritten (port overload), and
+        ``translated_address`` is a pool of one address, ``None`` meaning the uplink's own. The
+        rule's inside is every routed interface other than ``uplink``; with ``None`` the rule is
+        not limited by an interface.
 
         Traffic from a source outside a non-empty ``source_cidrs`` is not translated by the rule;
         what the device then does with it is its own policy, and a family that drops it states
