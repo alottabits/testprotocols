@@ -222,6 +222,10 @@ class InterfaceDhcpConfig:
     *dns_servers* is ordered, the first preferred. *relay_targets* and *reserved_ranges* are sets:
     their order has no meaning.
 
+    A key the device itself holds twice is no caller error when the found record is written back:
+    the write is refused per value (``NotSupportedError``), naming the entries, as "Matched by key"
+    of ``docs/archetypes/README.md`` says.
+
     In relay mode *relay_targets* holds the relay server addresses, at least one:
     ``DhcpMode.RELAY`` with an empty list is a caller error, ``ValueError`` before any
     write (``docs/archetypes/README.md``, "Caller error").
@@ -445,10 +449,11 @@ class RedundancyGroup:
 
     The key is ``(interface, group_id, kind, family)``.
 
-    ``""`` in *virtual_ip* or *interface* is "none": on a read, a group that prints no
-    virtual address (or no interface), or a pair whose standby member holds none; on a write
-    (``GatewayRedundancy.set_group``), a group holding none where the family can hold one,
-    refused per value elsewhere (``docs/archetypes/README.md``, "Per-value refusal").
+    ``""`` in *virtual_ip* or *interface* is "none": on a read, a group that prints no virtual
+    address (or no interface), or a pair whose standby member holds none; on a write
+    (``GatewayRedundancy.set_group``), a group holding none where the family can hold one, refused
+    per value elsewhere (``docs/archetypes/README.md``, "Per-value refusal"). A virtual address the
+    group learns is not configured and reads the same.
 
     Deprecated: ``""`` as "none" in *virtual_ip* and *interface*; the fields become
     ``str | None``, with ``None`` meaning none: on a write (``GatewayRedundancy.set_group``),

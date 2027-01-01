@@ -33,6 +33,11 @@ class PcapCapture(Protocol):
         driver lowers it to the device's own capture filter and refuses, per value and before
         any device I/O, a field the device cannot express.
 
+        *output_file* is a place the test run can read. A family or test bed without one refuses it
+        per value. A copy the driver made on the device for the transfer is removed by the driver. A
+        filter that the family can only hold for one address family is refused per value unless the
+        filter names an address of that family.
+
         *duration_s* is the time after which the device ends the capture by itself. ``None``: no
         time limit; the capture runs until ``stop_capture``. Below 1 is a ``ValueError``. A family
         whose capture always ends by itself refuses ``None`` per value, naming the range it takes. A

@@ -666,6 +666,12 @@ One text was made exact beside these: P12, row 22 names the refusal that "Matche
 
 ## Outcome — the implementation (2027-01-01)
 
+Implemented on 2027-01-01 by the `feat!:` PR of this proposal: P1 to P11, and P12 but for row 19, which was withdrawn.
+The design documents of the touched capabilities hold a delta of this date, and `CHANGELOG.md` the entries of "Release
+and migration". N4: `docs/architecture/cpe-gateway-protocol-design.md` states for each family whether an activation
+asks for a commit. N7 is in `GAPS.md`, with two entries more: the captures an operation starts by itself give no
+duration (P9), and a DHCP release can be a change of the configuration (row 19).
+
 Texts the implementation states beyond the accepted ones, each with its reason. No field, type or default differs from
 the items above.
 
@@ -676,3 +682,9 @@ the items above.
 | P3 | `ServerById`: an identifier no server has is a `KeyError` first, on every family; for a server of the other protocol or of another instance it follows the rules of a name; one with *held_in* is refused in a server order | The error was stated for a name only |
 | P8 | `NO_ACCOUNTING` leaves only the accounting port of an entry without one as it is; the other arguments of the call are written as always | "An entry without one is not changed" could be read as dropping them |
 | P11 | `factory_reset` and `upgrade_firmware` say that they record the baseline | `wait_for_boot` compares with the latest restart any member caused |
+| P3 | `ServerById`: a name that two held servers carry is refused per value on a write, naming each *server_id* | A caller of an order has to know which form to use; every other member that takes a name says the same ("Nothing picked") |
+| P11 | `rollback_image`: how a test sees whether the device restarted, by `wait_for_boot` and then the uptime | A family may say that the device "may restart", so the call alone does not tell |
+| P12, row 7 | `tcp_can_connect`: the rest of the old sentence ("so it is safe to call against arbitrary targets without side effects on the destination") goes too. `udp_can_reach` gets the second and third sentence, not the first | The far end can see a client connect, so the rest no longer holds. A UDP probe sends a datagram, so the first sentence would be false there |
+| P12, row 13 | The sentence on the zone switch stands on the read and on the write | The read raises as the write does |
+| P12, row 17 | "may differ in that read" becomes "may differ in the read after such a write" | "That read" was the read the old sentence spoke of |
+| P12, row 22 | `set_interface_dhcp` points to the sentence on a key held twice | It calls a key given twice a caller error |

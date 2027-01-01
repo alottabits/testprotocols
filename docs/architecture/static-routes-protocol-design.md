@@ -332,3 +332,9 @@ value but `GatewayVrf.SAME_AS_ROUTE`. *probe_owner* is filled on 3 router famili
 on 2; neither is part of the route's key. On 3 router families a tracking object stands between
 the route and the probe: the driver uses the one that follows the probe and creates one where
 there is none (`docs/archetypes/README.md`, "No side effects", 4, the stated exception).
+
+**2027-01-01 — what keeps a tracking object.** The router-state-as-found proposal
+(`docs/proposals/2027-01-01-router-state-as-found.md`, P12, row 5; its `feat!:` PR): a tracking
+object the driver created goes with its probe (`ReachabilityProbe.remove_probe`) unless a static
+route names it. Another line that names it no longer keeps it: what the device then does is its
+reaction ("Undo", `docs/archetypes/README.md`).

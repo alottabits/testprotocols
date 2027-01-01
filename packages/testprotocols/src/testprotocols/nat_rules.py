@@ -300,9 +300,10 @@ class NatRules(Protocol):
         On a device that holds an exemption as a line of a translation rule's list
         (``get_outbound_rules``), a write puts the line in the list of every later rule of that
         uplink. An exemption with no later rule has no list to stand in and is refused per value. An
-        exemption that the device holds as a line in several lists is written in one commit where
-        the family has one. Elsewhere the driver's docstring states the moment between the steps as
-        a loss (``lossy:``), with its source.
+        exemption the device already holds alone may be written back. An exemption that the device
+        holds as a line in several lists is written in one commit where the family has one.
+        Elsewhere the driver's docstring states the moment between the steps as a loss (``lossy:``),
+        with its source.
 
         For a device whose outbound source translation is a table of rules. The list is every
         outbound source-NAT rule the device holds, whoever made it, in evaluation order; the first

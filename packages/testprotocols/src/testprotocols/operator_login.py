@@ -333,11 +333,12 @@ class OperatorLogin(Protocol):
         write sends nothing for that line. A read-back written back maps each
         ``RemoteLoginAuthKind`` member to the ``RemoteLoginAuth`` member of the same name and
         ``OWN_ORDER`` and ``UNKNOWN`` to ``AS_HELD``, so writing back the found modes sends nothing.
-        ``PASSWORD`` switches a line to the password it holds; a line that holds none is refused per
-        value, since the contract writes no line password. A mode is written only where the family's
-        cited pages show its form, otherwise refused per value. A family whose cited pages do not
-        show the setting refuses this member (``NotSupportedError``) until it is established whether
-        it holds such lines.
+        Another mode over a line that reads ``OWN_ORDER`` is refused per value: no value writes the
+        own order back. ``PASSWORD`` switches a line to the password it holds; a line that holds
+        none is refused per value, since the contract writes no line password. A mode is written
+        only where the family's cited pages show its form, otherwise refused per value. A family
+        whose cited pages do not show the setting refuses this member (``NotSupportedError``) until
+        it is established whether it holds such lines.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found modes where the family commits atomically, otherwise the steps

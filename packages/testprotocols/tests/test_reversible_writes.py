@@ -501,7 +501,7 @@ def test_p3_docstrings() -> None:
     for phrase in (
         "holds no primary address, and the driver removes a held one",
         "One of the two empty and the other not is malformed (``ValueError``)",
-        "does not stop the client",
+        "the interface goes on taking its address",
         "a form that removes every address of the interface at once is not used",
     ):
         assert phrase in write, phrase

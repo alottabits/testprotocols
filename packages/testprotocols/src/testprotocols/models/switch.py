@@ -86,7 +86,8 @@ class AggregationMode(StrEnum):
     ``STATIC``: the group does not negotiate. ``LACP`` and ``PAGP``: it negotiates with that
     protocol, whether this side starts the negotiation or only answers. A write of ``PAGP`` keeps
     the side the group holds; for a group that holds none, the driver's docstring states which side
-    it writes. A family without the protocol refuses the value.
+    it writes. A write of ``LACP`` keeps the held side of the negotiation, as ``PAGP`` does. A
+    family without the protocol refuses the value.
     """
 
     LACP = "lacp"
@@ -374,9 +375,9 @@ class LinkAggregationGroup:
     ports. A driver never returns ``None`` because it could not read the mode: that read raises.
 
     A family that holds the mode on the ports gives *mode* to each listed port. With no port listed
-    there is none to give it to: any *mode* is accepted, the group is written without a port, and it
-    reads back ``None``. ``None`` with a member port is a ``ValueError``. A family that holds the
-    mode on the group refuses ``None`` per value.
+    there is none to give it to: any *mode* the family has is accepted, the group is written without
+    a port, and it reads back ``None``. ``None`` with a member port is a ``ValueError``. A family
+    that holds the mode on the group refuses ``None`` per value.
     """
 
     name: str  # the period: the released selector; after it: the description

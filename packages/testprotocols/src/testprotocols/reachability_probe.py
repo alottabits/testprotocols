@@ -64,8 +64,10 @@ class ReachabilityProbe(Protocol):
         one can be written back only with a name.
 
         No other probe is changed or removed, not even one that looks like the rest of a write that
-        was cut off. Such a rest is listed, and ``remove_probe`` takes it away. Writing back exactly
-        what is held sends nothing, also where no tracking object follows the probe.
+        was cut off. Such a rest is listed where the device's entry is already a probe of this
+        record, and ``remove_probe`` then takes it away. The driver's docstring names a rest that is
+        not. Writing back exactly what is held sends nothing, also where no tracking object follows
+        the probe.
 
         A family that replaces a probe by delete-and-re-create, or stops it to change it, records,
         in a ``lossy:`` line with its source, the window in which a route bound to the probe is
@@ -113,8 +115,8 @@ class ReachabilityProbe(Protocol):
         where the family cannot remove the object, or where the result would not read back. A static
         route that follows the probe (``StaticRoute.probe``) does not block it: what the device then
         does is its reaction, and a rejection is reported as one. It also takes away a tracking
-        object the driver created for that probe (``StaticRoutes.add_static_route``), unless a route
-        or another line names it. The driver's docstring states how it recognises one.
+        object the driver created for that probe (``StaticRoutes.add_static_route``), unless a
+        static route names it. The driver's docstring states how it recognises one.
         """
         ...
 
@@ -124,14 +126,15 @@ class ReachabilityProbe(Protocol):
         """Return the current result of one probe, selected as for ``get_probe``. Raises
         ``KeyError`` where no probe answers.
 
-        ``verdict`` is the plane's own current verdict for the probe
-        (``ProbeVerdict.NO_RESULT`` while the device reports no result, where the family's read
-        shows that; see ``ProbeVerdict.NOT_REACHED``). ``None`` has one meaning: the family
-        publishes no verdict of its own for this probe; the driver never derives one (not from
-        loss, a threshold or any other field). A family that prints figures but no verdict returns
-        them with ``verdict=None``, so a test that needs a verdict fails at once instead of
-        waiting. The number of lost echoes before it flips is the family's and is not set by this
-        member; a test waits for the verdict, which is a ``testoperations`` concern.
+        ``verdict`` is the plane's own current verdict for the probe (``ProbeVerdict.NO_RESULT``
+        while the device reports no result, where the family's read shows that; see
+        ``ProbeVerdict.NOT_REACHED``). ``None`` has one meaning: the family publishes no verdict of
+        its own for this probe; the driver never derives one (not from loss, a threshold or any
+        other field). The result code of the latest run is a verdict of the family's own. A family
+        that prints figures but no verdict returns them with ``verdict=None``, so a test that needs
+        a verdict fails at once instead of waiting. The number of lost echoes before it flips is the
+        family's and is not set by this member; a test waits for the verdict, which is a
+        ``testoperations`` concern.
 
         ``UNREACHABLE`` means the probe ran and found the target unreachable; ``NO_RESULT``: the
         device reports no current result for the probe, whether it has not produced its first one or

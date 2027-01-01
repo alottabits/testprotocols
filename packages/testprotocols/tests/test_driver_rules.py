@@ -607,7 +607,7 @@ def test_p6_set_acl() -> None:
         "naming ``ManagementBinding()`` (with the same *line*, where one was given) with rules that"
         " select the service by protocol and port",
         "a write that keeps the rule keeps its time range",
-        "Writing back a deny-all list the binding holds, as ``get_acl`` returned it, sends nothing",
+        "Writing that read back sends nothing",
     ):
         assert sentence in doc, sentence
 

@@ -55,6 +55,10 @@ class FirewallZones(Protocol):
         duplicate *name*. A family whose zones cannot hold a default-action value refuses it per
         value, before any change.
 
+        Where the family holds its zones in a named container, the member does not create one. The
+        zone goes into the container that holds the zones; where none holds any, into the only one
+        the device has. None, or several without a zone: refused per value.
+
         ``DefaultAction.ACCEPT`` covers every protocol, as in ``set_forwarding``. A family that
         cannot accept every protocol there refuses it per value.
 
@@ -296,7 +300,8 @@ class FirewallZones(Protocol):
     def remove_forwarding(self, src_zone: str, dst_zone: str) -> None:
         """Remove the policy the pair *src_zone* to *dst_zone* holds.
 
-        Raises ``KeyError`` where either zone is unknown or the pair holds no policy. A pair absent
+        Raises ``KeyError`` where either zone is unknown or the pair holds no policy. The pair of
+        zones is the object. A policy that other pairs can name is another object. A pair absent
         from ``list_forwarding`` means, on every family, that it holds no policy and the device's
         default for traffic between zones with no policy applies; the driver's docstring states that
         default with its source. On a family that holds a pair as one device object for both
@@ -332,6 +337,9 @@ class FirewallZones(Protocol):
         the zone pairs it raises naming the profiles, whatever is activated, as a write of ``True``
         does there: it reports ``True`` only where exactly one held profile holds them, so a found
         ``True`` can always be written back.
+
+        Where the family holds its zones in a named container (``add_zone``), the switch covers the
+        default instance, and raises where the same container is active in another instance too.
         """
         ...
 
@@ -352,6 +360,9 @@ class FirewallZones(Protocol):
         than one does, ``True`` raises the no-acknowledgement error the read raises there, naming
         the profiles, and nothing is sent. No member creates the profile, and the driver never picks
         one.
+
+        Where the family holds its zones in a named container (``add_zone``), the switch covers the
+        default instance, and raises where the same container is active in another instance too.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found switch where the family commits atomically, otherwise the

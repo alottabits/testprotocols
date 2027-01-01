@@ -89,7 +89,8 @@ their tags and PR history.
   image source as `upgrade_firmware`; `list_images() -> list[SoftwareImage]` is the read that
   shows the image writes' effect; with no activation pending, what `rollback_image` does is
   per family, as each archetype design records (§8). Migration: implement them, raising
-  `NotSupportedError` from all four where the family upgrades in one action; a family that
+  `NotSupportedError` from all of them, `commit_image` included, where the family upgrades in one
+  action; a family that
   publishes them realises `upgrade_firmware` as `stage_image`, `activate_image` and `reset`. A
   family that publishes no SHA-256 check of a stored image refuses a given `checksum_sha256`
   per value (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
@@ -2369,7 +2370,7 @@ their tags and PR history.
   AggregationMode = AggregationMode.LACP`, a group without a port left out or read as `LACP`; new
   shape: `mode: AggregationMode | None = AggregationMode.LACP`, `None` where the group has no port and
   the family holds the mode on the ports. Migration: report such a group, with `None` only there;
-  accept any *mode* for a group without a port and create the group; raise `ValueError` for `None` with
+  accept any *mode* the family has for a group without a port and create the group; raise `ValueError` for `None` with
   a member port; a family that holds the mode on the group refuses `None` per value. Proposal
   `docs/proposals/2026-12-27-servers-channels-bindings.md` P3; PR #155.
 - **protocol members** `testprotocols.syslog_config:SyslogConfig.get_syslog_servers`,
@@ -2447,6 +2448,74 @@ their tags and PR history.
   `lossy:` line; a burst in the request replaces it. A family whose form requires a burst, and which
   documents none of its own, writes the figure its driver's docstring states, and the read gives it
   as a stated burst. Proposal `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
+- **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.commit_image()` — new
+  mandatory member: keeps the activated image the device runs, on a family that takes it back
+  otherwise. `finalize_boot` does not commit. Migration: a family that asks for a commit moves it
+  here, out of `finalize_boot` where it stood there; every other family raises `NotSupportedError`.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #TBD.
+- **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.activate_image`,
+  `rollback_image` — each takes the keyword-only `restart: bool = False`: `False`, the image takes
+  effect at the next reset, as before; `True`, the call restarts the device at once and records the
+  baseline `wait_for_boot` compares with. Migration: accept the argument; a family with one of the
+  two forms only refuses the other per value (`NotSupportedError`), naming the one it has. A family
+  whose only activation restarts the device realises `upgrade_firmware` as `stage_image` and
+  `activate_image(..., restart=True)`. Proposal `docs/proposals/2027-01-01-router-state-as-found.md`
+  P11; PR #TBD.
+- **protocol member** `testprotocols.operator_login:OperatorLogin.get_login_after_refusal() ->
+  AfterRefusal` — new mandatory member: whether a login goes on to the next entry after a server
+  refused the operator (`ENDS` or `NEXT_ENTRY`). Migration: return what the family's pages say, and
+  raise `NotSupportedError` where they do not. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2; PR #TBD.
+- **type aliases and protocol members** `testprotocols.operator_login:LoginSource`,
+  `testprotocols.operator_login:AccountingServer`,
+  `testprotocols.aaa_client:AaaClient.get_server_order`, `set_server_order` — an order can hold a
+  `ServerById`, and a login or authorization order the sources `LocalAccounts.ALSO_AFTER_REFUSAL`,
+  `LocalAccounts.LOCAL_LOGINS_ONLY` and `DevicePassword.PRIVILEGED`. Old behaviour: an order with a
+  server without a name, or with one of these sources, made the read raise. New behaviour: it is
+  read, and written back. Migration: report a server without a name, and each of two servers that
+  carry one name, as `ServerById(server_id)`; accept one on a write, `KeyError` for an identifier
+  the device does not hold; refuse a source the family does not have per value. On a family where a
+  refusal goes on to the next entry, local accounts behind another entry read `ALSO_AFTER_REFUSAL`,
+  and `LOCAL_ACCOUNTS` there is refused per value. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #TBD.
+- **field** `testprotocols.models:BgpPeerStatus.remote_as` — `int` becomes `int | None`, at once
+  under the no-period exception (`docs/architecture/precise-types-design.md`). Old behaviour: the AS
+  number, `0` invented where the report gave none. New behaviour: the number as reported, `None`
+  where the report gives none, a configured neighbour it leaves out included. Migration: return
+  `None` in place of an invented number. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
+- **model** `testprotocols.models:MemoryUtilization` — `free_bytes`, `cached_bytes` and
+  `shared_bytes` are `None` each by itself, at once (`docs/proposals/README.md`, "Change at once").
+  Old behaviour: the three reported together or not at all. New behaviour: each figure the device
+  prints is reported, and an estimate of what can be allocated is never `free_bytes`. Migration:
+  fill the figures the device prints and leave the others `None`. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #TBD.
+- **parameter** `testprotocols.pcap_capture:PcapCapture.start_capture(duration_s)` — keyword-only,
+  `int | None = None`: the time after which the device ends the capture by itself. Migration: accept
+  it; refuse a value per value where the family's capture has no time limit, and `None` where it
+  always ends by itself; a value below 1 is a `ValueError`. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #TBD.
+- **parameter** `testprotocols.aaa_client:AaaClient.update_server(acct_port)` — takes
+  `NO_ACCOUNTING` beside a number and `None`: the server's accounting port is taken away. Migration:
+  send the family's removal form, or refuse the value per value where its entry always has an
+  accounting port. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #TBD.
+- **models** `testprotocols.models:SnmpCommunity`, `ManagementBinding`, `FlowExportConfig`,
+  `PortLinkConfig` — a defaulted field more on the first three (`view` and `sources_cover`; `line`;
+  `source_interface`), and a port with negotiation off and no speed or duplex on the last.
+  Migration: report each where the device holds it, and refuse a value the family cannot hold per
+  value; read `auto_negotiate=False` alone in place of raising. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P1, P4, P5, P7; PR #TBD.
+- **docstrings** `testprotocols.static_routes:StaticRoutes.remove_static_route`,
+  `testprotocols.reachability_probe:ReachabilityProbe.remove_probe`,
+  `testprotocols.access_lists:AccessLists.get_acl`, `set_acl`,
+  `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
+  `testprotocols.port_status:PortStatus.get_port_status` — texts that change what some drivers do.
+  Migration: `remove_probe` keeps the driver's tracking object only while a static route names it;
+  an open access list written back sends nothing, and a missing or empty list reads as open only
+  where the family documents, or a device shows, that the traffic passes, else the read raises; a
+  DHCP change that would start or stop serving another interface is refused per value;
+  `get_port_status` takes a logical interface, or refuses it per value. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
 
 #### Added
 
@@ -3061,10 +3130,11 @@ their tags and PR history.
 - **model** `testprotocols.models:PortLinkConfig` — defined in `testprotocols.models.router`:
   `auto_negotiate`, `speeds_mbps` (`frozenset[int]`, the speeds the port advertises, empty = not
   restricted) and `duplex` (`Duplex.FULL` or `Duplex.HALF`; `Duplex.AUTO` is refused with
-  `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` needs exactly one speed
-  and a duplex. A family that can restrict negotiation to one speed only refuses several per
+  `ValueError`; `None` = not restricted), frozen. `auto_negotiate=False` fixes one speed
+  and a duplex, one of the two, or neither (two or more speeds: `ValueError`). A family that can restrict negotiation to one speed only refuses several per
   value. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P5; PRs #115, #144.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P5; PRs #115, #144. The combinations
+  with negotiation off: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P5; PR #TBD.
 - **capability protocol** `testprotocols.control_plane_protection:ControlPlaneProtection` — a
   read of the device's own control-plane counters: `get_control_plane_counters` returns the
   passed and dropped packets per class, the class named in the device's own word; a counter the
@@ -3100,7 +3170,7 @@ their tags and PR history.
 - **enum and model** `testprotocols.models:SnmpAccess`, `SnmpCommunity` — defined in
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
   (`name`, a `Secret` left out of `repr`; `access`; `allowed_sources`, CIDRs,
-  `()` = any source; `enabled`, keyword-only, default `True`: the community's own
+  `()` = the device holds no list for it; `enabled`, keyword-only, default `True`: the community's own
   administrative state), frozen.
   Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10, `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #115, #124, #132.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
@@ -3787,6 +3857,28 @@ their tags and PR history.
   keyword-only. `limit_burst` is `LimitBurst | None = None`, keyword-only: `None` is "none stated",
   never "no burst". It is not part of the rule's key. Proposal
   `docs/proposals/2026-12-27-burst-size.md` P1; PR #156.
+- **enum and fields** `testprotocols.models:SourcesCover`, `SnmpCommunity.view`,
+  `SnmpCommunity.sources_cover` — the MIB view a community is limited to (`None`: limited to none),
+  and whether its sources decide every request or those of their own address family alone. Both are
+  keyword-only and default to `None`. Proposal `docs/proposals/2027-01-01-router-state-as-found.md`
+  P1; PR #TBD.
+- **enums** `testprotocols.operator_login:DevicePassword`, `AfterRefusal`,
+  `LocalAccounts.ALSO_AFTER_REFUSAL`, `LocalAccounts.LOCAL_LOGINS_ONLY` — the shared password of the
+  privileged level as a login source, what follows a server's refusal, and the local accounts asked
+  also after a refusal or for local logins only. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2; PR #TBD.
+- **model** `testprotocols.models:ServerById` — a held AAA server named by its
+  `AaaServerConfig.server_id` in an order; a type of its own, never taken for a name. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #TBD.
+- **field** `testprotocols.models:ManagementBinding.line` — `str | None = None`, keyword-only: one
+  range of remote-login lines, in the words of `RemoteLoginLine.line`; `None` is all of them.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #TBD.
+- **field** `testprotocols.models:FlowExportConfig.source_interface` — `str | None = None`,
+  keyword-only: the interface the export is sent from, on a family that names one. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR #TBD.
+- **enum** `testprotocols.aaa_client:NoAccounting` — with the constant `NO_ACCOUNTING`, exported
+  from `testprotocols`: the request to take a server's accounting port away. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #TBD.
 
 #### Changed
 
@@ -4644,6 +4736,37 @@ their tags and PR history.
   grounds" points to the refusals other named rules ask for; "Stated deviations" says which pull
   request lists them. Text only; no signature changes. Migration: none.
   Proposal `docs/proposals/2026-12-24-driver-rules.md` P1; PR #159.
+- **behaviour** driver-facing rules — `docs/archetypes/README.md`: "Acknowledged calls" says what a
+  driver does with a message the device prints into a session and with a warning beside an applied
+  line; "Undo", on removals, that one sentence of the documentation for the whole command line is a
+  cited removal form; "Secrets", that the same clear secret may be sent again. Text only; no
+  signature changes. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
+- **docstrings** `testprotocols.reachability_probe:ReachabilityProbe.get_probe_state`, `set_probe`,
+  `testprotocols.network_probe:NetworkProbe.tcp_can_connect`, `udp_can_reach`,
+  `testprotocols.firewall_zones:FirewallZones.remove_forwarding`, `add_zone`,
+  `get_zone_firewall_enabled`, `set_zone_firewall_enabled`,
+  `testprotocols.site_to_site_vpn:SiteToSiteVpn.set_vpn_config`,
+  `testprotocols.operator_login:OperatorLogin.set_remote_login_auth`,
+  `testprotocols.aaa_client:AaaClient.test_server_reachable`, `add_server`,
+  `testprotocols.pcap_capture:PcapCapture.start_capture`,
+  `testprotocols.snmp_agent:SnmpAgent.set_communities`,
+  `testprotocols.nat_rules:NatRules.set_outbound_rules`, `testprotocols.ospf:Ospf.set_ospf_config`,
+  `testprotocols.traffic_shaping:TrafficShaping.get_uplink_limits`, `set_shaping_rules`,
+  `set_uplink_bandwidth`, `testprotocols.routed_interfaces:RoutedInterfaces.set_interface` — each
+  answers a question its text left open, or stops contradicting another. A reachability check may
+  configure an object for its duration, and an address the interface takes at run time, a negotiated
+  one included, reads `""`. Text only. Proposal `docs/proposals/2027-01-01-router-state-as-found.md`
+  P12; PR #TBD.
+- **docstrings** `testprotocols.models:LinkAggregationGroup`, `AggregationMode`, `CellularState`,
+  `InterfaceDhcpConfig`, `RedundancyGroup` — any *mode* the family has is accepted for a group
+  without a port; a write of `LACP` keeps the held side of the negotiation; a printed "not
+  registered" is `False`; a key the device itself holds twice is refused per value when written
+  back; a virtual address the group learns is not configured. Text only. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
+- **docstrings** `testprotocols.device_lifecycle:DeviceLifecycle.wait_for_boot`, `verify_booting`,
+  `factory_reset`, `upgrade_firmware` — the baseline is that of the most recent restart any member
+  of the protocol caused, and the members that cause one say that they record it. Text only.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #TBD.
 
 #### Deprecated
 
@@ -5864,6 +5987,24 @@ their tags and PR history.
       up_burst=held.up_burst,
   )
   ```
+- **field** `testprotocols.models:BgpPeerStatus.remote_as` — handle `None`: a configured neighbour
+  the device's report leaves out has no number. No `testoperations` operation reads the field.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
+- **fields** `testprotocols.models:MemoryUtilization.free_bytes`, `cached_bytes`, `shared_bytes` —
+  check each figure you use: one that is given no longer says that the other two are. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #TBD.
+- **type aliases** `testprotocols.operator_login:LoginSource`,
+  `testprotocols.operator_login:AccountingServer` — an order that was read can hold a `ServerById`,
+  and a login or authorization order a `DevicePassword` and two more `LocalAccounts` members; so can
+  the lists of `testprotocols.aaa_client:AaaClient.get_server_order` and
+  `OperatorLogin.get_accounting` hold a `ServerById`. Code that matches on every kind of entry
+  handles them. On a family where a refusal goes on to the next entry (`get_login_after_refusal`
+  gives `NEXT_ENTRY`; two reviewed families), write `LocalAccounts.ALSO_AFTER_REFUSAL` for local
+  accounts behind a server: `LOCAL_ACCOUNTS` is refused per value there. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #TBD.
+- **parameter** `testprotocols.pcap_capture:PcapCapture.start_capture(duration_s)` — on a family
+  whose capture always ends by itself (one reviewed family), a call without *duration_s* is refused
+  per value: pass one. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #TBD.
 
 ### testoperations
 
@@ -5943,6 +6084,11 @@ their tags and PR history.
   that port, or every port, is a match; `None` asks for a block of every port. It requires
   *protocol* `TCP` or `UDP` and a port number from 1 to 65535 (`ValueError` otherwise).
   Migration: none. no proposal; PR #152.
+- **parameter** `testoperations.pcap_capture:tcpdump(duration_s)` — keyword-only, `int | None =
+  None`: the time after which the device ends the capture by itself, passed on to
+  `PcapCapture.start_capture`. Without it a driver that does not take the argument yet works as
+  before. Migration: none. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR
+  #TBD.
 
 #### Changed
 

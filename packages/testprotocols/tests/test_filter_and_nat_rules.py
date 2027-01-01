@@ -99,8 +99,8 @@ def test_p1_the_write_and_the_rules_of_others() -> None:
         " right on the device.",
         "The lists of two bindings are not judged one after the other: traffic this list blocks"
         " may pass by an allow rule of another. ``get_rule_table`` shows which rule comes first.",
-        "each open part written as the explicit allow rule the read gave (the driver's closing"
-        " deny-all then follows), save as ``get_acl`` states for a family with one rule table;",
+        "the allow rule is written as the rule it is, and the driver's closing deny-all follows,"
+        " save as ``get_acl`` states for a family with one rule table;",
     )
 
 

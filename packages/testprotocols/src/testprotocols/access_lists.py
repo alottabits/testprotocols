@@ -137,16 +137,16 @@ class AccessLists(Protocol):
         rules have no such switch refuses ``enabled=False`` per value (``NotSupportedError``) before
         anything is sent. The driver's closing element is always written on. An open binding, one
         that lets unmatched traffic through, reads back as its rules followed by an allow rule for
-        each part left open (``get_acl``). Writing that read back gives the same read and the same
-        traffic treatment, each open part written as the explicit allow rule the read gave (the
-        driver's closing deny-all then follows), save as ``get_acl`` states for a family with one
-        rule table; a rule that is off is written back off, in its place, and opens nothing. Only
-        the order between an IPv4 rule and an IPv6 rule may differ in that read, which decides no
-        packet: an allow rule for one address family, once written, is read among that family's
-        rules. Writing back a deny-all list the binding holds, as ``get_acl`` returned it, sends
-        nothing. A rule
-        tied to a time range is read with the time range named in
-        ``SwitchAclRule.unreported_matches``, and a write that keeps the rule keeps its time range.
+        each part left open (``get_acl``). Writing that read back sends nothing, and the open part
+        stays as the device holds it. In a list that differs from the read, the allow rule is
+        written as the rule it is, and the driver's closing deny-all follows, save as ``get_acl``
+        states for a family with one rule table; a rule that is off is written back off, in its
+        place, and opens nothing. Only the order between an IPv4 rule and an IPv6 rule may differ in
+        the read after such a write, which decides no packet: an allow rule for one address family,
+        once written, is read among that family's rules. A found list with conditions no field
+        states is put back by ``set_bound_list``. A rule tied to a time range is read with the time
+        range named in ``SwitchAclRule.unreported_matches``, and a write that keeps the rule keeps
+        its time range.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found ACL bound to *binding* in *direction* where the family commits
@@ -171,17 +171,19 @@ class AccessLists(Protocol):
         rule for its protocol and port; for IPv6 neighbour discovery that the device lets through at
         the end of a list without a deny-all rule, a rule for ``RuleProtocol.ICMP6`` whose
         ``unreported_matches`` name the ICMPv6 types; an allow-any rule only where everything is
-        open. Of remote-login lines, a missing list is an open part only where no line of the
-        binding holds one; where some hold one and others none, the read raises
-        (``ManagementBinding``). A single allow-any rule would be false for a closed part, and
-        writing it back would open that part. So a read after a write that left a part open does not
-        match the rules written. Only the rules that are on count for this: a rule that is off
-        neither opens nor closes the binding, and no allow rule is appended because of it. A rule
-        tied to a time range, or that matches on anything else the record has no field for, is
-        returned with that condition named in ``SwitchAclRule.unreported_matches``
-        (``docs/archetypes/README.md``, "Read and write reach"). A rule whose action lets traffic
-        pass in a way ``RuleAction`` has no member for, a faster path for instance, reads ``ALLOW``
-        with that action as a word there. A binding with no filter reads back empty.
+        open. For a missing or empty list this holds where the family documents, or a device shows,
+        that the traffic passes; else the read raises, naming the slot. Of remote-login lines, a
+        missing list is an open part only where no line of the binding holds one; where some hold
+        one and others none, the read raises (``ManagementBinding``). A single allow-any rule would
+        be false for a closed part, and writing it back would open that part. So a read after a
+        write that left a part open does not match the rules written. Only the rules that are on
+        count for this: a rule that is off neither opens nor closes the binding, and no allow rule
+        is appended because of it. A rule tied to a time range, or that matches on anything else the
+        record has no field for, is returned with that condition named in
+        ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``, "Read and write
+        reach"). A rule whose action lets traffic pass in a way ``RuleAction`` has no member for, a
+        faster path for instance, reads ``ALLOW`` with that action as a word there. A binding with
+        no filter reads back empty.
 
         On a family that holds the rules of all interfaces in one table, the read reports every rule
         that names the binding's interface and no other, whoever made it, and every rule that names

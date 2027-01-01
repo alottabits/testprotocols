@@ -210,7 +210,9 @@ class DeviceLifecycle(Protocol):
         *restart* as in ``activate_image``. Before the commit of an activated image it ends that
         activation; after it, it returns to the image that ran before. Where a family says that the
         device may restart, *restart* ``True`` is the value to give, and the member records the
-        baseline only where the device's answer announces the restart.
+        baseline only where the device's answer announces the restart. A test calls
+        ``wait_for_boot``, which waits for the new start where the baseline was recorded, and then
+        sees by the uptime (``DeviceHealth.get_seconds_uptime``) whether the device restarted.
 
         On a family that saves the running configuration to the startup configuration when it
         sets the boot image, the member also saves every pending configuration change; the

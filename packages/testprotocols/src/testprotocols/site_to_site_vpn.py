@@ -93,8 +93,10 @@ class SiteToSiteVpn(Protocol):
         member put inside the participation. A removed entry goes whole, the settings no read
         reports included; a setting outside those entries stays as held. Writing back ``None`` where
         none is held sends nothing. A family on which a device always holds a role refuses it per
-        value. The sentence that removes an absent reported object holds for ``hubs``; the subnets
-        follow the paragraphs below.
+        value. ``None`` is not reversible on a family that marks the participation by a value no
+        field states; the driver's docstring names it. A configuration may be written over a
+        participation that states no role. The sentence that removes an absent reported object holds
+        for ``hubs``; the subnets follow the paragraphs below.
 
         ``subnets`` lists the local subnets the family can advertise into the overlay, each with
         whether it is advertised. The read reports every such subnet, advertised or not. The write

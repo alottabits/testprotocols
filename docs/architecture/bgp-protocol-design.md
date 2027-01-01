@@ -84,7 +84,7 @@ class BgpPeerStatus:
     """
 
     peer_ip: str
-    remote_as: int
+    remote_as: int          # int | None from 0.14.0: the 2027-01-01 delta below
     state: BgpSessionState
     prefixes_received: int | None = None
 ```
@@ -399,3 +399,15 @@ The 18 families that implement `Bgp` are those of three archetypes: the eight of
 (`managed-router-protocol-design.md` §1), the five of the managed switch
 (`l3-switch-protocol-design.md`) and the five of the SD-WAN appliance
 (`sdwan-appliance-protocol-design.md`).
+
+**2027-01-01 — a neighbour the device does not report.** The router-state-as-found proposal
+(`docs/proposals/2027-01-01-router-state-as-found.md`, P6; its `feat!:` PR) replaces the field
+above, which stands as first written. `get_bgp_neighbors` lists every configured neighbour, and a
+device's report can leave one out. Its entry has `state` `UNKNOWN`, and `remote_as` and
+`admin_stopped` are `None`. `remote_as` is the number as the report gives it, never the configured
+one (`BgpNeighbor.remote_as`). On the eight router families, 1 documents that a disabled neighbour
+leaves the report, 2 list one that is shut down, and all print an AS column; whether a neighbour
+without IPv4 unicast is listed was not found on any. The five routing-switch and five appliance
+families report through a neighbour list too, and the change only widens what their read may give.
+The retype is an instance of the no-period exception (`precise-types-design.md`, the note of this
+date).

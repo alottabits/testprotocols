@@ -593,6 +593,10 @@ class CellularState:
     family does not publish the mode in a read. A configured mode setting is not a read of the
     mode: the driver does not derive the field from it. *sinr_db* is what some families label
     SNR. *apn* is that of the profile the session uses.
+
+    A status the device prints as not registered is ``False``. *plmn* is ``None`` where the printed
+    digits do not show their number. Where several sessions are active, the one of the interface
+    asked for is reported.
     """
 
     registered: bool | None

@@ -76,9 +76,11 @@ class AaaClient(Protocol):
         (``operator_login.LocalAccounts`` never equals a server name); a device that reserves a
         name, such as ``local``, refuses it as a value it cannot carry.
 
-        *address* is an IP address or a host name (``docs/archetypes/README.md``, "Reads
-        back"); malformed text is a ``ValueError``. A family whose device form takes only an
-        IP address refuses a host name per value (``NotSupportedError``) before any write.
+        *address* is an IP address or a host name (``docs/archetypes/README.md``, "Reads back");
+        malformed text is a ``ValueError``. A family whose device form takes only an IP address
+        refuses a host name per value (``NotSupportedError``) before any write. An address and port
+        that a held server of the protocol already has, in the same instance, is refused per value,
+        naming that server, on a family that cannot hold both.
 
         *enabled* ``False`` registers the server switched off; a family that cannot switch a
         server off refuses it per value.
@@ -260,9 +262,9 @@ class AaaClient(Protocol):
         """Probe the registered server: return True if it answers an authentication
         request within *timeout* seconds.
 
-        Drivers typically send a request for a sentinel user; any protocol reply
-        (accept, reject, or any other response) counts as reachable. No reply
-        within timeout returns False.
+        Drivers typically send a request for a sentinel user; any protocol reply (accept, reject, or
+        any other reply the device attributes to the server) counts as reachable. No reply within
+        timeout returns False.
 
         Exactly one of *name* and *server_id* is given (``ValueError`` otherwise). *server_id* is
         taken from ``list_servers``; one the device does not hold raises ``KeyError``. *name*

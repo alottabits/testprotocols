@@ -265,6 +265,15 @@ them and a design that makes them impossible is wrong:
   read whose output does not parse fails; it never returns an empty
   result. A rejection partway through a multi-step write raises naming
   the step and writes nothing more.
+
+  *Messages and warnings.* A device can print messages of its own into a
+  session. A read whose command echo, reply or prompt such a message
+  interrupted is sent again, a bounded number of times, or raises; it is never
+  parsed. A configuration line is never sent again for that reason: where the
+  reply no longer shows whether the device took it, the write raises the
+  no-acknowledgement error. A warning beside a line the device applied is an
+  acceptance. A driver lets a warning it does not know pass only where the
+  family's form tells a warning from a refusal.
 - **Precise types.** Vendor responses are parsed into typed records at the
   session boundary; `Any` appears only where a third-party signature forces
   it and is narrowed at once; a closed set the driver compares on is an
@@ -1066,9 +1075,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   removal is sent, what the device then does is its reaction ("No side effects", 1), and a
   rejection is reported as one. Where a family cannot remove an object, creating it through the
   paired write is refused too, since there would be no way back. Every refusal of a removal
-  names the way out, or says that there is none through the contract. *Why:* the loss is inside
-  the object the caller asked to be gone; the contract's part is that the object is fully
-  visible before it goes (`docs/proposals/README.md`, question 12, "Visibility").
+  names the way out, or says that there is none through the contract. A sentence of the family's
+  documentation that covers the whole command line (one word in front of a command takes it away)
+  is a cited removal form. The driver marks it `unverified:` until a device check. This holds for
+  every member that asks for a cited form. *Why:* the loss is inside the object the caller asked
+  to be gone; the contract's part is that the object is fully visible before it goes
+  (`docs/proposals/README.md`, question 12, "Visibility").
 
   *An object that is always present.* For an object the device always holds, `None` means that
   the record's fields are at their never-configured values, as the family's documentation prints
@@ -1093,9 +1105,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   with no documented input form reads `UNREADABLE`. A write accepts the clear or the
   device-stored form; an `UNREADABLE` secret carries no text and is malformed on a write
   (`ValueError`). The secret stays out of `repr`. A write that would replace a held secret the
-  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo"). An
-  error may carry a secret the caller passed or the device returned ("Error text"); keeping it
-  out of run logs that are shared is the concern of the test execution.
+  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo"). Where
+  the device stores a secret in a form the driver cannot compare with the clear one, writing the
+  same clear secret again may send it again. An error may carry a secret the caller passed or the
+  device returned ("Error text"); keeping it out of run logs that are shared is the concern of
+  the test execution.
 - **No side effects.**
   1. A write changes only what its own read reports. It changes no other setting of the device
      as a side effect, whether device-wide or not. It binds what the driver sends: what the

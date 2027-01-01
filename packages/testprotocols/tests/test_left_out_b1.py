@@ -209,9 +209,9 @@ GAINED: list[tuple[str, str, str, str]] = [
         "models.switch",
         "LinkAggregationGroup",
         "A family that holds the mode on the ports gives *mode* to each listed port. With no port "
-        "listed there is none to give it to: any *mode* is accepted, the group is written without "
-        "a port, and it reads back ``None``. ``None`` with a member port is a ``ValueError``. A "
-        "family that holds the mode on the group refuses ``None`` per value.",
+        "listed there is none to give it to: any *mode* the family has is accepted, the group is "
+        "written without a port, and it reads back ``None``. ``None`` with a member port is a "
+        "``ValueError``. A family that holds the mode on the group refuses ``None`` per value.",
     ),
     (
         "P3",
@@ -510,8 +510,7 @@ _NO_NETWORK_WITHOUT_AN_ID = (
         (
             "reachability_probe",
             "ReachabilityProbe.remove_probe",
-            "unless a route or another line names it. The driver's docstring states how it"
-            " recognises one.",
+            "unless a static route names it. The driver's docstring states how it recognises one.",
         ),
         (
             "static_routes",
