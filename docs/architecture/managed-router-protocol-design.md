@@ -6966,7 +6966,11 @@ stay open, each with the behaviour it states until it is made.
   traffic passes; 1 family admits every host by a missing list on one service
   and none on another, 1 is not restricted by an empty list, and 1 does not
   say. Writing back an open list sends nothing and leaves the open part as
-  held. *Zones* (row 13): 1 family holds its zones in a named container, which
+  held.
+  `set_acl` writes a non-empty list over such a slot also where the read
+  raises (the maintainer, 2026-12-24 and 2027-01-01): a refusal would leave
+  only the removal first, which opens the binding until the next write.
+  *Zones* (row 13): 1 family holds its zones in a named container, which
   no member creates. Rows 4 to 12, 14, 15, 18 and 21 to 26 also change texts of
   members this archetype composes; the table of P12 and the proposal's
   "Outcome — the implementation" hold them. No row is added to §12:

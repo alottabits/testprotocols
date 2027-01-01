@@ -165,7 +165,8 @@ _ONE_INSTANCE = (
             "*output_file* is a place the test run can read. A family or test bed without one "
             "refuses it per value. A copy the driver made on the device for the transfer is "
             "removed by the driver. A filter that the family can only hold for one address family "
-            "is refused per value unless the filter names an address of that family.",
+            "is refused per value unless the filter names that family, by an address or by its "
+            "protocol.",
         ),
         (
             15,
@@ -368,3 +369,20 @@ def test_p11_a_test_sees_whether_a_rollback_restarted() -> None:
         "recorded, and then sees by the uptime (``DeviceHealth.get_seconds_uptime``) whether the "
         "device restarted."
     ) in _doc("device_lifecycle:DeviceLifecycle.rollback_image")
+
+
+def test_p12_a_list_is_written_over_a_missing_or_empty_one() -> None:
+    doc = _doc("access_lists:AccessLists.set_acl")
+    assert (
+        "Where a slot of *binding* names a missing or empty list and ``get_acl`` raises over it, a"
+        " non-empty *rules* is written all the same and takes the place of that list in the slot"
+        in doc
+    )
+    readme = " ".join(_README.read_text("utf-8").split())
+    assert "`AccessLists.set_acl` over a missing or empty list" in readme
+
+
+def test_p12_an_update_to_an_address_another_server_holds_is_refused() -> None:
+    assert "an address and port that another held server has are refused as there" in _doc(
+        "aaa_client:AaaClient.update_server"
+    )

@@ -74,6 +74,12 @@ class AccessLists(Protocol):
         back. The empty *rules* are refused only where the driver cannot unbind the list, or where
         the result would not read back empty.
 
+        Where a slot of *binding* names a missing or empty list and ``get_acl`` raises over it, a
+        non-empty *rules* is written all the same and takes the place of that list in the slot (a
+        stated exception to "Which error", ``docs/archetypes/README.md``). To refuse it would leave
+        the caller only the removal first, and the binding is open from then until the next write.
+        The driver states in a ``lossy:`` line what of the found binding cannot be put back.
+
         Where the device holds one list per address family, a rule belongs to the family that its
         addresses or its protocol (``RuleProtocol.ICMP``, ``RuleProtocol.ICMP6``) name. The order
         between an IPv4 rule and an IPv6 rule decides no packet, so any is accepted. A rule that

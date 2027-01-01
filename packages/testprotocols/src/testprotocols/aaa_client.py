@@ -129,8 +129,8 @@ class AaaClient(Protocol):
         Only fields passed (non-None) are changed, except the ports on a protocol change.
         *secret* is as in ``add_server``.
         Raises KeyError if *name* is not registered.
-        *address* is as in ``add_server``. *enabled* switches the server on or off; ``None``
-        changes nothing.
+        *address* is as in ``add_server``; an address and port that another held server has are
+        refused as there. *enabled* switches the server on or off; ``None`` changes nothing.
 
         *acct_secret* ``None`` changes nothing of its own: a new *secret* also becomes the
         accounting secret where the entry's ``acct_secret`` reads ``None``, and leaves a separate

@@ -3035,7 +3035,7 @@ def test_addendum_p8_gateway_wan_admin_comment() -> None:
             "testprotocols.aaa_client",
             "AaaClient",
             "update_server",
-            "*address* is as in ``add_server``.",
+            "*address* is as in ``add_server``;",
         ),
         (
             "testprotocols.models",

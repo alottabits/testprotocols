@@ -2525,8 +2525,9 @@ their tags and PR history.
   `testprotocols.port_status:PortStatus.get_port_status` — texts that change what some drivers do.
   Migration: `remove_probe` keeps the driver's tracking object only while a static route names it;
   an open access list written back sends nothing, and a missing or empty list reads as open only
-  where the family documents, or a device shows, that the traffic passes, else the read raises; a
-  DHCP change that would start or stop serving another interface is refused per value;
+  where the family documents, or a device shows, that the traffic passes, else the read raises,
+  and a non-empty list is written over it all the same; a DHCP change that would start or stop
+  serving another interface is refused per value;
   `get_port_status` takes a logical interface, or refuses it per value. Proposal
   `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
 
