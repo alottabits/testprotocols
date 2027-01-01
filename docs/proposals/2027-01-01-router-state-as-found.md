@@ -5,7 +5,7 @@
 | Date | 2027-01-01 |
 | Use case | `router-state-as-found` — maintainer-originated: a test reads the state a router is found in, changes it, and puts it back, also where the router holds a common setting that no field states today |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -21,11 +21,11 @@ contradict how a family works.
 | P3 | A server without a name in an order | `extend` |
 | P4 | `ManagementBinding.line`: one range of remote-login lines | defaulted field |
 | P5 | `PortLinkConfig`: negotiation off, and no speed or duplex stated | `extend` |
-| P6 | `BgpPeerStatus.remote_as` may be `None`; neighbours the device does not report | `extend` |
+| P6 | `BgpPeerStatus.remote_as` may be `None`; neighbours the device does not report | `deprecate`, changed at once |
 | P7 | `FlowExportConfig.source_interface` | defaulted field |
 | P8 | `AaaClient.update_server`: take the accounting port away | `extend` |
 | P9 | `PcapCapture.start_capture`: a duration | `extend` |
-| P10 | `MemoryUtilization`: each optional figure by itself | `extend` |
+| P10 | `MemoryUtilization`: each optional figure by itself | `deprecate`, changed at once |
 | P11 | `DeviceLifecycle`: an activation that restarts the device, and `commit_image` | `extend` |
 | P12 | Texts | `extend` |
 
@@ -86,9 +86,8 @@ Taken on 2027-01-01, before the first round:
   > sources states it. ``ALL_REQUESTS``: one list decides all requests, so a request from an address family without a
   > source is refused. ``OWN_ADDRESS_FAMILY``: a list decides the requests of its own address family alone. Where the
   > sources name one address family, the device holds no list for the other, and they say nothing of its requests.
-  > ``None``: there are no sources or, in a request, the caller does not say. A request that states the other one is
-  > refused per value, so a test that needs one of the two asks for it. A comparison of a request with the read does not
-  > count a difference from ``None`` here.
+  > ``None``: there are no sources or, in a request, the caller asks for neither form and takes the family's. A request
+  > that states the other one is refused per value, so a test that needs one of the two asks for it.
 
 - **Mechanism**: `defaulted field`
   No existing field states a view, or what the sources cover (`reuse`).
@@ -322,7 +321,10 @@ Taken on 2027-01-01, before the first round:
   > *remote_as* is the number the device reports for the session, ``None`` where its report gives none. The configured
   > number is ``BgpNeighbor.remote_as``, or the group's; neither is read from the other.
   >
-  > *admin_stopped* is ``None`` also for a neighbour the device's report leaves out.
+  > *admin_stopped* is ``None`` where the report gives no value for this session: the family does not publish it, or the
+  > report leaves the neighbour out.
+
+  The field comment of *admin_stopped* says the same.
 
   *Docstring of `get_bgp_neighbors`*, **added**:
 
@@ -331,8 +333,8 @@ Taken on 2027-01-01, before the first round:
 
   *Docstring of `BgpSessionState`*: the cases of ``UNKNOWN`` gain "or its report leaves the configured neighbour out".
 
-- **Mechanism**: `extend`
-  A released field is retyped at once, under "The no-period exception" of
+- **Mechanism**: `deprecate`
+  Changed at once: a released field is retyped under "The no-period exception" of
   `docs/architecture/precise-types-design.md`. Both conditions hold. A reviewed family's report leaves a configured
   neighbour out, so its driver can only invent a number. A twin field would leave the released `int` required and
   unfillable. The `feat:` PR adds the instance to that list. Consumer check: no `testoperations` operation reads the
@@ -442,10 +444,11 @@ Taken on 2027-01-01, before the first round:
   > device can take back is *available_bytes* and never *free_bytes*. Memory in no use is *free_bytes*, whatever word
   > the device has for it. A family that prints only such an estimate has no free figure, and its read raises.
 
-- **Mechanism**: `extend`
-  A released guarantee ("reported together or not at all") changes at once. Ground: the old result was silently wrong,
-  as the Need shows. Consumer check: no `testoperations` operation reads the three figures. A consumer that checks one
-  of them and uses another checks each.
+- **Mechanism**: `deprecate`
+  Changed at once: a released guarantee ("reported together or not at all"). Ground: the old result was silently wrong,
+  as the Need shows. The old guarantee still allowed an honest report, all three figures ``None``; what makes the change
+  at once harmless is the consumer check: no `testoperations` operation reads the three figures. A consumer that checks
+  one of them and uses another checks each.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `MemoryUtilization`; one reference driver.
 - **Neutrality evidence**: OneOS 6 prints total, free, cached, buffers and the estimate. SR OS prints the memory in no
@@ -480,7 +483,8 @@ Taken on 2027-01-01, before the first round:
   *`rollback_image`*, **added**:
 
   > *restart* as in ``activate_image``. Before the commit of an activated image it ends that activation; after it, it
-  > returns to the image that ran before.
+  > returns to the image that ran before. Where a family says that the device may restart, *restart* ``True`` is the
+  > value to give, and the member records the baseline only where the device's answer announces the restart.
 
   *`commit_image`*, **new**:
 
@@ -565,7 +569,7 @@ Taken on 2027-01-01, before the first round:
   | 19 | – | Withdrawn in round 2. A release that switches the client off needs a read of the client's line, which is an item of its own |
   | 20 | "Secrets" | **Added**: "Where the device stores a secret in a form the driver cannot compare with the clear one, writing the same clear secret again may send it again." |
   | 21 | `SnmpAgent.set_communities` | **Added**: "A community written back has the sources it had; which list holds them may differ." |
-  | 22 | `NatRules.set_outbound_rules`, `Ospf.set_ospf_config`, `InterfaceDhcpConfig` | An exemption the device already holds alone may be written back. An area left out goes whole, with settings no field states. A key the device itself holds twice is no caller error when the found record is written back |
+  | 22 | `NatRules.set_outbound_rules`, `Ospf.set_ospf_config`, `InterfaceDhcpConfig` | An exemption the device already holds alone may be written back. An area left out goes whole, with settings no field states. A key the device itself holds twice is no caller error when the found record is written back: the write is refused per value (`NotSupportedError`), naming the entries, as "Matched by key" of `docs/archetypes/README.md` says |
   | 23 | `TrafficShaping` | `get_uplink_limits` on a family that marks no uplinks reports every routed interface. `set_shaping_rules` on a family whose rules act only beside a limit: the docstring says so. `set_uplink_bandwidth` over a policy that is no limit raises the no-acknowledgement error |
   | 24 | `RoutedInterfaces.set_interface`, `RedundancyGroup` | "an address the interface leases as a DHCP client (``DhcpClient``) is not a configured primary address and reads ``""``; writing ``""`` does not stop the client" becomes "an address the interface takes at run time (as a DHCP client, or negotiated by its session) is not a configured primary address and reads ``""``; writing ``""`` sends nothing for it, and the interface goes on taking its address". ``""`` keeps its one meaning, "no configured primary address". For a group: a virtual address the group learns is not configured and reads the same |
   | 25 | `PortStatus.get_port_status` | **Added**: "*name* may also be a logical interface (for example a loopback, a bridge or VLAN interface, a sub-interface, a tunnel or a bundle). A family that publishes no status for a logical interface refuses it per value. ``list_port_status`` lists the ports, and only a port it lists is a key of ``PortLink``." `list_port_status` stays as released |
@@ -642,3 +646,20 @@ All items are in 0.14.0.
 | N5 | Kept whole: the call asks one question, and a family with a command for it configures nothing. A composed operation stays possible beside it |
 | N6 | A device check, in P1 |
 | N9 | Out of scope, as a later tag |
+
+## Outcome — the review of round 2
+
+Accepted with conditions. What the review asked for and how it stands:
+
+| Point | Resolution | Where |
+| --- | --- | --- |
+| C1 | `deprecate`, changed at once, on the Mechanism lines and in the Summary | P6, P10 |
+| N1 | Taken: ``None`` in a request asks for neither form; the sentence on comparing goes | P1 |
+| N2 | Taken: one meaning, in the docstring and the field comment | P6 |
+| N3 | The default stays, as on `import_configuration` | P11 |
+| N4 | The `feat:` PR records, for each CPE gateway family, whether an activation asks for a commit | P11 |
+| N5 | Taken: *restart* ``True``, and no baseline for a restart that does not come | P11 |
+| N6 | Taken: the consumer check is what makes the change harmless | P10 |
+| N7 | The `feat:` PR adds the `GAPS.md` entry: no member writes the setting that decides the login after a refusal | P2 |
+
+One text was made exact beside these: P12, row 22 names the refusal that "Matched by key" already states.
