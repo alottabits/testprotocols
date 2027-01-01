@@ -14,6 +14,7 @@ against the contracts with the type checkers.
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Sequence
 from typing import Protocol, cast
 
@@ -256,7 +257,12 @@ class StartCapture(Protocol):
     """``PcapCapture.start_capture``: the new name's shape."""
 
     def __call__(
-        self, interface: str, output_file: str = ..., capture_filter: CaptureFilter | None = ...
+        self,
+        interface: str,
+        output_file: str = ...,
+        capture_filter: CaptureFilter | None = ...,
+        *,
+        duration_s: int | None = ...,
     ) -> str: ...
 
 
@@ -329,6 +335,18 @@ def tshark_read_pcap_of(driver: object) -> TsharkReadPcap:
     return cast(TsharkReadPcap, _callable_member(driver, "tshark_read_pcap"))
 
 
+def _takes_duration(start: StartCapture) -> bool:
+    """Whether a driver's ``start_capture`` takes *duration_s*; ``True`` where its signature
+    cannot be read."""
+    try:
+        parameters = inspect.signature(start).parameters
+    except (TypeError, ValueError):
+        return True
+    return "duration_s" in parameters or any(
+        p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()
+    )
+
+
 def start_session(
     driver: object,
     interface: str,
@@ -336,6 +354,7 @@ def start_session(
     *,
     capture_filter: CaptureFilter | None = None,
     bpf: str | None = None,
+    duration_s: int | None = None,
 ) -> str:
     """Start a capture on *driver* and return the session id to stop.
 
@@ -343,12 +362,29 @@ def start_session(
     deprecated form) goes to the released ``start_tcpdump``, which every driver keeps until its
     removal. A *capture_filter* for a driver without ``start_capture``, or both forms, raise
     ``ValueError`` before anything starts.
+
+    *duration_s* is passed on only where it is given, so a driver whose ``start_capture`` does not
+    know it keeps working without one. Given to a driver that cannot take it, or beside *bpf*, it
+    raises ``ValueError`` before anything starts.
     """
     if capture_filter is not None and bpf:
         raise ValueError("pass capture_filter or the deprecated BPF filters, not both")
+    if duration_s is not None and bpf:
+        raise ValueError("pass duration_s with capture_filter, not with the deprecated BPF filters")
     start = start_capture_of(driver)
     if start is not None and not bpf:
-        return start(interface, output_file=output_file, capture_filter=capture_filter)
+        if duration_s is None:
+            return start(interface, output_file=output_file, capture_filter=capture_filter)
+        if not _takes_duration(start):
+            raise ValueError(f"{type(driver).__name__}.start_capture takes no duration_s")
+        return start(
+            interface,
+            output_file=output_file,
+            capture_filter=capture_filter,
+            duration_s=duration_s,
+        )
+    if duration_s is not None:
+        raise ValueError(f"{type(driver).__name__} has no start_capture: duration_s needs it")
     if capture_filter is not None:
         raise ValueError(f"{type(driver).__name__} has no start_capture: capture_filter needs it")
     return start_tcpdump_of(driver)(

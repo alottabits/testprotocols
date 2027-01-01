@@ -1,13 +1,13 @@
 """Operator login template — how operators log in to the device.
 
 Login order with a local fallback, command authorization and accounting, each expressed as an
-ordered list of sources: server names registered on the device's ``AaaClient`` registry, or a whole
-protocol (the ``WifiBss`` reference-by-name pattern), with ``LOCAL_ACCOUNTS`` naming the device's
-own accounts; ``[LOCAL_ACCOUNTS]`` is the local-only order of both order members (a login source;
-the mode of a remote-login line that checks the local user table itself is
-``RemoteLoginAuth.LOCAL_ACCOUNTS``, another member). The driver builds the device's method list or
-server group from the names. The registry itself — which servers exist — is ``AaaClient``'s; this
-protocol never holds a server.
+ordered list of sources: servers registered on the device's ``AaaClient`` registry, by name
+(``ServerById`` for one a name does not single out), or a whole protocol (the ``WifiBss``
+reference-by-name pattern), with ``LocalAccounts`` naming the device's own accounts;
+``[LOCAL_ACCOUNTS]`` is the local-only order of both order members (a login source; the mode of a
+remote-login line that checks the local user table itself is ``RemoteLoginAuth.LOCAL_ACCOUNTS``,
+another member). The driver builds the device's method list or server group from them. The registry
+itself — which servers exist — is ``AaaClient``'s; this protocol never holds a server.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from __future__ import annotations
 from enum import Enum, StrEnum
 from typing import Final, Protocol, runtime_checkable
 
-from testprotocols.models.radius import AaaProtocol
+from testprotocols.models.radius import AaaProtocol, ServerById
 from testprotocols.models.router import RemoteLoginAuth, RemoteLoginLine
 
 
@@ -24,13 +24,38 @@ class LocalAccounts(Enum):
 
     Deliberately a plain ``Enum``, not a ``StrEnum``: it never compares equal
     to a server name, so a source is unambiguous.
+
+    ``LOCAL`` is an ordinary entry: it is asked when the entries before it cannot be reached.
+    ``ALSO_AFTER_REFUSAL``: the local accounts are asked also when an entry before them was reached
+    and did not admit the operator, so a local account gets in while the servers work. In which
+    attempt of a login that happens is the family's; the driver's docstring says it. Only in a login
+    order, and not as its first entry (``ValueError``). On a family where one setting decides this
+    for every entry of the order, a read gives the member that setting means, and a write of the
+    other is refused per value. This applies to the local accounts behind another entry. As the
+    first or only entry they are always ``LOCAL``. ``LOCAL_LOGINS_ONLY``: the local accounts
+    authorize an operator who logged in with one of them, and nobody else. Only in a
+    command-authorization order; in a login order it is a ``ValueError``, as nobody has logged in
+    yet. A family without one of them refuses it per value.
     """
 
     LOCAL = "local"
+    ALSO_AFTER_REFUSAL = "also_after_refusal"
+    LOCAL_LOGINS_ONLY = "local_logins_only"
 
 
 #: The local accounts as a source (an enum member, not the string ``"local"``).
 LOCAL_ACCOUNTS: Final = LocalAccounts.LOCAL
+
+
+class DevicePassword(Enum):
+    """A password of the device that belongs to no operator, as a source. ``PRIVILEGED``: the shared
+    password that guards the privileged level. An operator it admits has no name of their own. The
+    contract does not read or write the password. Only in a login order; in a command-authorization
+    order it is a ``ValueError``, as it names no operator to authorize. A plain ``Enum``: it never
+    compares equal to a server name.
+    """
+
+    PRIVILEGED = "privileged"
 
 
 class NoCheck(Enum):
@@ -44,9 +69,18 @@ class NoCheck(Enum):
 #: The entry that admits without a check (an enum member, not a string).
 NO_CHECK: Final = NoCheck.NO_CHECK
 
-#: A login or authorization source: a registered ``AaaClient`` server name, the device's own
-#: accounts, every server of a protocol, or no check.
-LoginSource = str | LocalAccounts | AaaProtocol | NoCheck
+#: A login or authorization source: a registered ``AaaClient`` server, by name or by identifier,
+#: the device's own accounts, a password of the device, every server of a protocol, or no check.
+LoginSource = str | ServerById | LocalAccounts | DevicePassword | AaaProtocol | NoCheck
+
+
+class AfterRefusal(Enum):
+    """What follows a server's refusal in a login order
+    (``OperatorLogin.get_login_after_refusal``). A plain ``Enum``, as the sources are.
+    """
+
+    ENDS = "ends"
+    NEXT_ENTRY = "next_entry"
 
 
 class AccountingScope(StrEnum):
@@ -58,9 +92,9 @@ class AccountingScope(StrEnum):
     COMMANDS = "commands"
 
 
-#: An accounting destination: a registered ``AaaClient`` server name, or every server of a
-#: protocol.
-AccountingServer = str | AaaProtocol
+#: An accounting destination: a registered ``AaaClient`` server, by name or by identifier, or every
+#: server of a protocol.
+AccountingServer = str | ServerById | AaaProtocol
 
 
 @runtime_checkable
@@ -92,9 +126,8 @@ class OperatorLogin(Protocol):
     registered server, the read reports the server's name, and an ``AaaProtocol`` is refused per
     value, the message asking for server names. A family that stores both forms takes both. This
     holds for each order by itself: the login order, command authorization and accounting of one
-    family can differ in form. An order that holds a server without a name
-    (``AaaServerConfig.name`` ``None``), or one whose name another held server also carries, cannot
-    be stated by names: its read raises the no-acknowledgement error, naming the *server_id*.
+    family can differ in form. A server without a name, and each of two held servers that carry one
+    name, is stated as a ``ServerById``.
     """
 
     def get_login_order(self) -> list[LoginSource] | None:
@@ -114,14 +147,16 @@ class OperatorLogin(Protocol):
     def set_login_order(self, order: list[LoginSource] | None) -> None:
         """Replace the login order; ``None`` removes it and returns to "nothing configured".
 
-        Each entry is a ``LoginSource``: a server name registered on ``AaaClient``,
-        ``LOCAL_ACCOUNTS``, an ``AaaProtocol`` or ``NO_CHECK``; a later entry is tried only when the
-        earlier ones cannot be reached. On a family whose order names servers, raises KeyError for a
-        name that is not registered. ``[]`` stays a ``ValueError`` before any device I/O;
-        ``[LOCAL_ACCOUNTS]`` stays an explicit local-only order. A family on which the device
-        applies a default order when none is configured refuses ``None`` per value: the default
-        order is written back explicitly, which reads the same. Where it is not yet established that
-        "nothing configured" is a state of its own on the family, ``None`` is refused per value.
+        Each entry is a ``LoginSource``: a server registered on ``AaaClient`` (its name or a
+        ``ServerById``), a ``LocalAccounts``, a ``DevicePassword``, an ``AaaProtocol`` or
+        ``NO_CHECK``; a later entry is tried when the earlier ones cannot be reached;
+        ``get_login_after_refusal`` says whether also after a server's refusal. On a family whose
+        order names servers, raises KeyError for a name that is not registered. ``[]`` stays a
+        ``ValueError`` before any device I/O; ``[LOCAL_ACCOUNTS]`` stays an explicit local-only
+        order. A family on which the device applies a default order when none is configured refuses
+        ``None`` per value: the default order is written back explicitly, which reads the same.
+        Where it is not yet established that "nothing configured" is a state of its own on the
+        family, ``None`` is refused per value.
 
         The write does not switch the remote-login lines.
 
@@ -142,6 +177,16 @@ class OperatorLogin(Protocol):
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found login order where the family commits atomically, otherwise the steps
         applied before the rejection.
+        """
+        ...
+
+    def get_login_after_refusal(self) -> AfterRefusal:
+        """What the device does when a server in the login order is reached and does not admit the
+        operator. ``ENDS``: no later entry is asked, except local accounts that the order states as
+        ``ALSO_AFTER_REFUSAL``. ``NEXT_ENTRY``: the next entry is asked, a server as well as the
+        local accounts, and local accounts behind another entry read ``ALSO_AFTER_REFUSAL``. What
+        happens after local accounts that stand first is not stated here. Where the family's pages
+        do not say, ``NotSupportedError``.
         """
         ...
 
@@ -205,13 +250,14 @@ class OperatorLogin(Protocol):
     def set_accounting(
         self, servers: list[AccountingServer], *, scope: AccountingScope, level: int | None
     ) -> None:
-        """Replace the servers *scope* is accounted to: registered server names, or a whole
-        protocol. A family that stores one form only refuses the other per value, naming the form it
-        takes. With ``COMMANDS``, ``level=None`` writes every privilege level the family accounts
-        separately. ``[]`` ends the accounting of *scope* and leaves the other scope as held.
-        ``LOCAL_ACCOUNTS`` and ``NO_CHECK`` are no accounting servers and are malformed
-        (``ValueError``). Which of several servers get a record, the first that answers or each, is
-        the family's, and the driver's docstring states it.
+        """Replace the servers *scope* is accounted to: registered servers (by name, or as a
+        ``ServerById``), or a whole protocol. A family that stores one form only refuses the other
+        per value, naming the form it takes. With ``COMMANDS``, ``level=None`` writes every
+        privilege level the family accounts separately. ``[]`` ends the accounting of *scope* and
+        leaves the other scope as held. A ``LocalAccounts``, a ``DevicePassword`` and ``NO_CHECK``
+        are no accounting servers and are malformed (``ValueError``). Which of several servers get a
+        record, the first that answers or each, is the family's, and the driver's docstring states
+        it.
 
         A family that does not account *scope* refuses a non-empty list per value; its read gives
         ``[]``. Where the cited pages do not show whether the family accounts *scope*, both members

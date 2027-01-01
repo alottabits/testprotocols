@@ -21,6 +21,7 @@ class _Old:
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, object]] = []
+        self.durations: list[int | None] = []
 
     def start_tcpdump(
         self,
@@ -55,8 +56,11 @@ class _Both(_Old):
         interface: str,
         output_file: str = "pkt_capture.pcap",
         capture_filter: CaptureFilter | None = None,
+        *,
+        duration_s: int | None = None,
     ) -> str:
         self.calls.append(("start_capture", (interface, output_file, capture_filter)))
+        self.durations.append(duration_s)
         return "s1"
 
     def stop_capture(self, process_id: str) -> None:
@@ -122,6 +126,68 @@ def test_tcpdump_refuses_both_filter_forms_and_a_filter_the_driver_cannot_take()
     with pytest.raises(ValueError, match="start_capture"):
         with tcpdump(cast(PcapCapture, _Old()), "x.pcap", "eth0", capture_filter=CaptureFilter()):
             pass
+
+
+class _BeforeDuration(_Old):
+    """A migrated driver from before ``start_capture`` took a duration."""
+
+    def start_capture(
+        self,
+        interface: str,
+        output_file: str = "pkt_capture.pcap",
+        capture_filter: CaptureFilter | None = None,
+    ) -> str:
+        self.calls.append(("start_capture", (interface, output_file, capture_filter)))
+        return "s1"
+
+
+class _AnyKeyword(_Old):
+    """A driver that forwards every keyword."""
+
+    def start_capture(self, interface: str, **kwargs: object) -> str:
+        self.calls.append(("start_capture", (interface, kwargs.get("duration_s"))))
+        return "s1"
+
+
+def test_tcpdump_passes_the_duration_on() -> None:
+    driver = _Both()
+    with tcpdump(driver, "x.pcap", "eth0", duration_s=30):
+        pass
+    assert driver.durations == [30]
+    assert driver.calls == [("start_capture", ("eth0", "x.pcap", None)), ("stop_capture", "s1")]
+    forwards = _AnyKeyword()
+    with tcpdump(cast(PcapCapture, forwards), "x.pcap", "eth0", duration_s=30):
+        pass
+    assert forwards.calls[0] == ("start_capture", ("eth0", 30))
+
+
+def test_tcpdump_without_a_duration_calls_a_driver_that_does_not_know_it_as_before() -> None:
+    driver = _BeforeDuration()
+    with tcpdump(cast(PcapCapture, driver), "x.pcap", "eth0"):
+        pass
+    assert driver.calls == [("start_capture", ("eth0", "x.pcap", None)), ("stop_tcpdump", "s1")]
+
+
+@pytest.mark.parametrize(
+    ("driver", "message"),
+    [
+        (_BeforeDuration(), "_BeforeDuration.start_capture takes no duration_s"),
+        (_Old(), "_Old has no start_capture: duration_s needs it"),
+    ],
+)
+def test_tcpdump_names_the_driver_that_cannot_take_the_duration(driver: _Old, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        with tcpdump(cast(PcapCapture, driver), "x.pcap", "eth0", duration_s=30):
+            pass
+    assert driver.calls == []
+
+
+def test_tcpdump_refuses_a_duration_beside_the_deprecated_filters() -> None:
+    driver = _Both()
+    with pytest.warns(DeprecationWarning), pytest.raises(ValueError, match="duration_s"):
+        with tcpdump(driver, "x.pcap", "eth0", "port 1", duration_s=30):
+            pass
+    assert driver.calls == []
 
 
 def test_read_tcpdump_reads_with_the_new_name_or_the_released_arguments() -> None:

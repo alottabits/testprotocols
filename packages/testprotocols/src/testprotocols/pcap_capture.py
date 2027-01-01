@@ -25,11 +25,21 @@ class PcapCapture(Protocol):
         interface: str,
         output_file: str = "pkt_capture.pcap",
         capture_filter: CaptureFilter | None = None,
+        *,
+        duration_s: int | None = None,
     ) -> str:
         """Start a capture on *interface* into *output_file* and return the session
         identifier. *capture_filter* is what the capture keeps (``None``: every packet); the
         driver lowers it to the device's own capture filter and refuses, per value and before
         any device I/O, a field the device cannot express.
+
+        *duration_s* is the time after which the device ends the capture by itself. ``None``: no
+        time limit; the capture runs until ``stop_capture``. Below 1 is a ``ValueError``. A family
+        whose capture always ends by itself refuses ``None`` per value, naming the range it takes. A
+        family whose capture has no time limit refuses a value per value: the driver never ends the
+        capture in the device's place. A limit in packets that the family applies is named in the
+        driver's docstring. ``stop_capture`` is accepted after the capture has ended by itself and
+        gives the same file.
         """
         ...
 

@@ -241,22 +241,23 @@ class AccessLists(Protocol):
     ) -> str | None:
         """Return the device's own name of the list one slot of *binding* holds in *direction*.
 
-        One call names exactly one slot of the device: *binding* (a ``ManagementBinding`` with
-        its ``service``), *direction* and the address family *family*. *family* ``None`` means
-        that on this family the slot is not divided by address family (one filter covers both);
-        neither means "every slot". ``ManagementBinding(service=X)`` names the slot that filters
-        service X; where several services share that slot, any one of them names it: the read
-        through either returns the same list, and the write through one changes the filter of
-        every service sharing the slot. ``ManagementBinding()`` names the slot only where one
-        filter covers every management service; where the family holds several management
-        slots it is refused per value (``NotSupportedError``), the message saying how the slots
-        are divided. *family* given where the slot is not divided by address family, or
-        ``None`` where it is, is refused per value (``NotSupportedError``), the message saying
-        how the family divides its slots, so a test learns the division from the refusal
+        One call names exactly one slot of the device: *binding* (a ``ManagementBinding`` with its
+        ``service``), *direction* and the address family *family*. *family* ``None`` means that on
+        this family the slot is not divided by address family (one filter covers both); neither
+        means "every slot". ``ManagementBinding(service=X)`` names the slot that filters service X;
+        where several services share that slot, any one of them names it: the read through either
+        returns the same list, and the write through one changes the filter of every service sharing
+        the slot. ``ManagementBinding()`` names the slot only where one filter covers every
+        management service; where the family holds several management slots it is refused per value
+        (``NotSupportedError``), the message saying how the slots are divided. Lines of remote
+        logins can hold different lists: ``ManagementBinding.line`` says what a call without a
+        *line* then reads and writes. *family* given where the slot is not divided by address
+        family, or ``None`` where it is, is refused per value (``NotSupportedError``), the message
+        saying how the family divides its slots, so a test learns the division from the refusal
         (``docs/archetypes/README.md``, "Per-value refusal"). ``set_acl`` differs: it refuses a
-        single-service binding on a shared slot, since its rules select a service by protocol
-        and port, so filtering the other services would be a side effect of a rule the caller
-        did not write; this pair binds a whole existing list to a slot and writes no rule.
+        single-service binding on a shared slot, since its rules select a service by protocol and
+        port, so filtering the other services would be a side effect of a rule the caller did not
+        write; this pair binds a whole existing list to a slot and writes no rule.
 
         The name is that of the list the slot holds, whoever bound it; ``None`` where the slot holds
         no list. Lists in different slots of one binding are separate answers, one call each. Two
@@ -310,7 +311,9 @@ class AccessLists(Protocol):
         caller asked for the slot to be empty, which needs nothing the read could not state. Binding
         a name to such a slot raises the no-acknowledgement error ``get_bound_list`` raises over it,
         naming what it holds, and nothing is sent (``docs/archetypes/README.md``, "Which error");
-        the way out is to unbind the slot with ``None`` first.
+        the way out is to unbind the slot with ``None`` first. Lines of remote logins that hold
+        different lists are no such slot: a write without ``ManagementBinding.line`` writes every
+        line.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The
         state is then the as-found list of the slot where the family commits atomically,

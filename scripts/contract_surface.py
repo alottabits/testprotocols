@@ -127,6 +127,10 @@ OPEN_VOCABULARY: dict[str, str] = {
         "docs/architecture/precise-types-design.md, Host-tier records: an answer can hold a "
         "record type DnsRecordType does not name, so resolve takes DnsRecordType | str"
     ),
+    "testprotocols.aaa_client:AaaClient.update_server(acct_port)": (
+        "docs/proposals/2027-01-01-router-state-as-found.md, P8: the int is a port number, not "
+        "another form of the enum, whose one member asks to take the port away"
+    ),
 }
 
 _ENUM_BASES = frozenset({"Enum", "StrEnum", "IntEnum", "Flag", "IntFlag", "ReprEnum"})

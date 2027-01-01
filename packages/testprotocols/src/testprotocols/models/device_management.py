@@ -74,11 +74,13 @@ class LoadAverage:
 class MemoryUtilization:
     """A device's memory figures, in bytes.
 
-    *total_bytes*, *used_bytes* and *free_bytes* are always reported; *shared_bytes*,
-    *cache_bytes* (buffers and page cache) and *available_bytes* (an estimate of what can be
-    allocated without swapping) are reported together or not at all (``None``), as ``free``
-    reports them. Every figure is not negative, and *used_bytes* and *free_bytes* are at
-    most *total_bytes*.
+    *total_bytes*, *used_bytes* and *free_bytes* are always reported. *shared_bytes*, *cache_bytes*
+    (buffers and page cache) and *available_bytes* (an estimate of what can be allocated without
+    swapping) are each ``None`` where the device prints no such figure. An estimate that counts
+    memory the device can take back is *available_bytes* and never *free_bytes*. Memory in no use is
+    *free_bytes*, whatever word the device has for it. A family that prints only such an estimate
+    has no free figure, and its read raises. Every figure is not negative, and *used_bytes* and
+    *free_bytes* are at most *total_bytes*.
     """
 
     total_bytes: int

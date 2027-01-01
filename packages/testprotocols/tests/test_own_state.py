@@ -864,9 +864,10 @@ def test_p9_fields() -> None:
         "source",
         "sampling_rate",
         "enabled",
+        "source_interface",
     ]
-    assert export[-1][1] == "bool"
-    assert export[-1][2] is True
+    assert export[6][1] == "bool"
+    assert export[6][2] is True
     assert _frozen(FlowExportConfig)
     assert ProbeConfig("p", "192.0.2.1").enabled is True
     # Rule (g), round 2 (N4): every new state field is keyword-only.

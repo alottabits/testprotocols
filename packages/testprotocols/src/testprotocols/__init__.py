@@ -2,7 +2,7 @@
 
 __version__ = "0.13.0"
 
-from testprotocols.aaa_client import AaaClient
+from testprotocols.aaa_client import NO_ACCOUNTING, AaaClient, NoAccounting
 from testprotocols.access_lists import AccessLists
 from testprotocols.admin_credential import AdminCredential
 from testprotocols.aftr_gateway import AftrGateway
@@ -100,6 +100,8 @@ from testprotocols.operator_login import (
     NO_CHECK,
     AccountingScope,
     AccountingServer,
+    AfterRefusal,
+    DevicePassword,
     LocalAccounts,
     LoginSource,
     NoCheck,
@@ -163,6 +165,7 @@ from testprotocols.wifi_transitions import WifiTransitions
 
 __all__ = [
     "LOCAL_ACCOUNTS",
+    "NO_ACCOUNTING",
     "NO_CHECK",
     "AaaClient",
     "AccessLists",
@@ -170,6 +173,7 @@ __all__ = [
     "AccountingServer",
     "AcsDevice",
     "AdminCredential",
+    "AfterRefusal",
     "AftrGateway",
     "ApplianceNat",
     "ApplianceUplinks",
@@ -196,6 +200,7 @@ __all__ = [
     "DeviceInfo",
     "DeviceLifecycle",
     "DeviceManagement",
+    "DevicePassword",
     "DhcpClient",
     "DhcpServer",
     "Discovery",
@@ -242,6 +247,7 @@ __all__ = [
     "NetemController",
     "NetworkAttachment",
     "NmapScanner",
+    "NoAccounting",
     "NoCheck",
     "NtpClient",
     "NtpConfig",

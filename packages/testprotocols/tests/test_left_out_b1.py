@@ -58,8 +58,8 @@ GAINED: list[tuple[str, str, str, str]] = [
         "*server_id* is the device's own identifier of the server, as text, and the server's key; "
         "the driver's docstring states its form. It holds every part that makes the server unique, "
         "the protocol, the instance and *held_in* included. A read always fills it; it is ``None`` "
-        "only on a record a caller builds. A caller never writes one, and a test compares it only "
-        "within one device.",
+        "only on a record a caller builds. A caller never writes one into this record, and "
+        "a test compares it only within one device.",
     ),
     (
         "P1",
@@ -150,16 +150,14 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P1",
         "aaa_client",
         "AaaClient.get_server_order",
-        "A server with *held_in* has no place of its own in this order. Any other server of "
-        "*protocol* without a name, and two that carry one name, make the read raise the "
-        "no-acknowledgement error, naming their *server_id*.",
+        "A server with *held_in* has no place of its own in this order.",
     ),
     (
         "P1",
         "aaa_client",
         "AaaClient.set_server_order",
-        "Where ``get_server_order`` raises over a server without a name, or over two that carry "
-        "one name, the request is refused per value, naming their *server_id*.",
+        "A server with *held_in* has no place of its own in this order, so *names* does not hold "
+        "it.",
     ),
     (
         "P2",

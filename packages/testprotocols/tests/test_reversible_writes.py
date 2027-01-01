@@ -162,7 +162,7 @@ def test_p1_flow_export_takes_its_leftovers_away() -> None:
 
     doc = _doc(FlowExport.set_flow_export)
     assert "``None`` takes away" in doc
-    assert "the collector port and source address" in doc
+    assert "the collector port and source an earlier write set" in doc
     assert "returns them to the device's documented default" in doc
 
 
@@ -231,10 +231,10 @@ def test_p10_aaa_client_members() -> None:
     assert list(get_sig.parameters) == ["self", "protocol"]
     assert str(get_sig.parameters["protocol"].annotation) == "AaaProtocol"
     assert get_sig.parameters["protocol"].default is inspect.Parameter.empty
-    assert str(get_sig.return_annotation) == "list[str] | None"
+    assert str(get_sig.return_annotation) == "list[str | ServerById] | None"
     assert list(set_sig.parameters) == ["self", "protocol", "names"]
     assert str(set_sig.parameters["protocol"].annotation) == "AaaProtocol"
-    assert str(set_sig.parameters["names"].annotation) == "list[str]"
+    assert str(set_sig.parameters["names"].annotation) == "list[str | ServerById]"
     setter = _doc(AaaClient.set_server_order)
     assert "*names* holds every held server of *protocol* once" in setter
     assert "a held server of it left out is refused per value" in setter
@@ -1020,6 +1020,7 @@ def test_p8_signatures() -> None:
     assert protocol_attrs(O) == {
         "get_login_order",
         "set_login_order",
+        "get_login_after_refusal",
         "get_command_authorization",
         "set_command_authorization",
         "get_accounting",

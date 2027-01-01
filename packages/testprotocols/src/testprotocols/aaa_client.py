@@ -4,21 +4,33 @@ Defines the abstract contract for a device that authenticates upstream to one
 or more RADIUS or TACACS+ servers (e.g. a WiFi AP doing 802.1X, a wired switch
 doing port-based authentication, a router authenticating its operators).
 
-The device maintains a registry of known servers, each with the device's own
-identifier and, where it has one, a logical *name* (``AaaServerConfig``).
-Consumers (e.g. ``WifiBss``, ``OperatorLogin``) reference servers by name
-only — the underlying address/port/secret resolution is the driver's
-responsibility. A device keeps one registry: where one device object backs
-several consumers, the driver reads, merges and writes it back (SPLITS.md).
+The device maintains a registry of known servers, each with the device's own identifier and, where
+it has one, a logical *name* (``AaaServerConfig``). Consumers (e.g. ``WifiBss``, ``OperatorLogin``)
+reference servers by name, and an order of servers also by ``ServerById`` — the underlying
+address/port/secret resolution is the driver's responsibility. A device keeps one registry: where
+one device object backs several consumers, the driver reads, merges and writes it back (SPLITS.md).
 Formerly ``RadiusClient``.
 """
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from enum import Enum
+from typing import Final, Protocol, runtime_checkable
 
 from testprotocols.models.networking import Secret
-from testprotocols.models.radius import AaaProtocol, AaaServerConfig
+from testprotocols.models.radius import AaaProtocol, AaaServerConfig, ServerById
+
+
+class NoAccounting(Enum):
+    """The request of ``AaaClient.update_server`` to take a server's accounting port away. A plain
+    ``Enum``: it never compares equal to a port, and it is not ``None``, which changes nothing.
+    """
+
+    NO_ACCOUNTING = "no_accounting"
+
+
+#: Take the accounting port away (an enum member, not a port).
+NO_ACCOUNTING: Final = NoAccounting.NO_ACCOUNTING
 
 
 @runtime_checkable
@@ -93,7 +105,7 @@ class AaaClient(Protocol):
         address: str | None = None,
         secret: str | Secret | None = None,
         port: int | None = None,
-        acct_port: int | None = None,
+        acct_port: int | NoAccounting | None = None,
         protocol: AaaProtocol | None = None,
         acct_secret: str | Secret | None = None,
         enabled: bool | None = None,
@@ -121,6 +133,11 @@ class AaaClient(Protocol):
         *acct_secret* ``None`` changes nothing of its own: a new *secret* also becomes the
         accounting secret where the entry's ``acct_secret`` reads ``None``, and leaves a separate
         one as held.
+
+        *acct_port* ``NO_ACCOUNTING`` takes the accounting port of the entry away: it then reads
+        ``None``. An entry without one is not changed, and so a TACACS+ entry never is: the
+        ``ValueError`` of an *acct_port* there is for a number. A family whose entry always has an
+        accounting port refuses it per value.
 
         A *protocol* equal to the held one is no change. A *protocol* change without *port* sets the
         new protocol's default port (``AaaProtocol.default_port``), not the held one. An entry
@@ -190,10 +207,9 @@ class AaaClient(Protocol):
         """
         ...
 
-    def get_server_order(self, protocol: AaaProtocol) -> list[str] | None:
-        """Return the names of the held servers of *protocol*, as ``list_servers`` reports them,
-        in the order in which the device tries them, where the family holds one order for this
-        protocol.
+    def get_server_order(self, protocol: AaaProtocol) -> list[str | ServerById] | None:
+        """Return the held servers of *protocol*, as ``list_servers`` reports them, in the order in
+        which the device tries them, where the family holds one order for this protocol.
 
         ``[]`` where the family holds such an order and no server of this protocol is held;
         ``None`` where the family holds servers of this protocol but no order of its own across
@@ -207,13 +223,11 @@ class AaaClient(Protocol):
         are unaffected. Where ``OperatorLogin.get_login_order`` reports its servers of this protocol
         in this order, the two read one device list.
 
-        A server with *held_in* has no place of its own in this order. Any other server of
-        *protocol* without a name, and two that carry one name, make the read raise the
-        no-acknowledgement error, naming their *server_id*.
+        A server with *held_in* has no place of its own in this order.
         """
         ...
 
-    def set_server_order(self, protocol: AaaProtocol, names: list[str]) -> None:
+    def set_server_order(self, protocol: AaaProtocol, names: list[str | ServerById]) -> None:
         """Write the order in which the device tries its held servers of *protocol*.
 
         *names* holds every held server of *protocol* once: a held server of it left out is refused
@@ -231,8 +245,6 @@ class AaaClient(Protocol):
         (``docs/archetypes/README.md``, "Shared-object scope").
 
         A server with *held_in* has no place of its own in this order, so *names* does not hold it.
-        Where ``get_server_order`` raises over a server without a name, or over two that carry one
-        name, the request is refused per value, naming their *server_id*.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server order of *protocol* where the family commits atomically,

@@ -1042,8 +1042,9 @@ def test_p8_admin_stopped() -> None:
     doc = _doc(BgpPeerStatus)
     for sentence in (
         "``admin_stopped`` is ``True`` where the family reports the session stopped by"
-        " configuration (the neighbour shut down), ``False`` where it reports that it is not,"
-        " and ``None`` where the family does not publish it",
+        " configuration (the neighbour shut down), and ``False`` where it reports that it is not",
+        "*admin_stopped* is ``None`` where the report gives no value for this session: the family"
+        " does not publish it, or the report leaves the neighbour out",
         "from the device's operational report for the session (a state word or a flag)",
         "never from the FSM state",
         "``state is IDLE`` and ``admin_stopped is True``",

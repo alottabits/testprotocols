@@ -132,6 +132,7 @@ from testprotocols.models.radius import (
     RadiusServerConfig,
     RadiusSession,
     RadiusUser,
+    ServerById,
     ServiceStatus,
 )
 from testprotocols.models.router import (
@@ -164,6 +165,7 @@ from testprotocols.models.router import (
     RemoteLoginLine,
     SnmpAccess,
     SnmpCommunity,
+    SourcesCover,
     UplinkTranslation,
     UplinkTranslationState,
 )
@@ -650,6 +652,7 @@ __all__ = [
     "SecretForm",
     "SecurityAction",
     "SecurityEvent",
+    "ServerById",
     "ServiceStatus",
     "ShapingPriority",
     "ShapingRule",
@@ -659,6 +662,7 @@ __all__ = [
     "SnmpValueType",
     # lifecycle
     "SoftwareImage",
+    "SourcesCover",
     "StaticAddressing",
     "StaticRoute",
     "SteeringScope",

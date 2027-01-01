@@ -197,9 +197,18 @@ class ManagementBinding:
     single-service binding rather than filter the other services as a side effect.
     ``get_bound_list`` and ``set_bound_list`` take a single-service binding on a
     shared slot: any one service of the slot names it.
+
+    *line* names one line, line range or line class of remote logins, in the words of
+    ``RemoteLoginLine.line``. ``None``: all of them. A read with ``None`` where the lines hold
+    different lists raises, naming the lines; a write with ``None`` writes every line. So a caller
+    that does not know of lines gets no wrong answer. A *line* without a *service* is the one list
+    that guards those lines, whatever service comes in on them. A *line* the device does not hold
+    raises ``KeyError``. A *service* that is not served by those lines, beside a *line*, is refused
+    per value. So is every *line* on a family that binds its lists for the whole device.
     """
 
     service: ManagementService | None = None
+    line: str | None = field(default=None, kw_only=True)  # remote-login lines; None = all of them
 
 
 AclBinding = InterfaceBinding | VlanBinding | ManagementBinding
