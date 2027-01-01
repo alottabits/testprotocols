@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2027-01-01 |
 | Use case | `router-state-as-found` — maintainer-originated: a test reads the state a router is found in, changes it, and puts it back, also where the router holds a common setting that no field states today |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -16,8 +16,8 @@ contradict how a family works.
 
 | Item | Subject | Mechanism |
 | --- | --- | --- |
-| P1 | `SnmpCommunity.view`; sources of both address families | defaulted field |
-| P2 | Three sources of a login or authorization order | `extend` |
+| P1 | `SnmpCommunity.view` and `sources_cover` | defaulted field |
+| P2 | Three sources of a login or authorization order; what a refusal does to a login order | `extend` |
 | P3 | A server without a name in an order | `extend` |
 | P4 | `ManagementBinding.line`: one range of remote-login lines | defaulted field |
 | P5 | `PortLinkConfig`: negotiation off, and no speed or duplex stated | `extend` |
@@ -26,12 +26,12 @@ contradict how a family works.
 | P8 | `AaaClient.update_server`: take the accounting port away | `extend` |
 | P9 | `PcapCapture.start_capture`: a duration | `extend` |
 | P10 | `MemoryUtilization`: each optional figure by itself | `extend` |
-| P11 | `DeviceLifecycle`: an activation that restarts the device, and one that must be committed | `extend` |
+| P11 | `DeviceLifecycle`: an activation that restarts the device, and `commit_image` | `extend` |
 | P12 | Texts | `extend` |
 
 Names in quotes such as "Undo" are rules of `docs/archetypes/README.md`. The *reviewed families* are the eight of the
-managed router: Cisco IOS XE, OneOS 6, Huawei VRP, H3C Comware 7, Junos, Nokia SR OS, FortiOS, RouterOS 7. "Not found"
-means that the saved vendor pages do not say, not that the device cannot.
+managed router (`docs/architecture/managed-router-protocol-design.md`, "Reviewed-family list"). "Not found" means that
+the saved vendor pages do not say, not that the device cannot.
 
 ## Decisions of the maintainer
 
@@ -46,25 +46,28 @@ Taken on 2027-01-01, before the first round:
 
 ## Items
 
-### P1 — model `SnmpCommunity`: the view, and sources of both address families
+### P1 — model `SnmpCommunity`: the view, and what its sources cover
 
-- **Item**: P1, model (`SnmpCommunity`, one field more; *allowed_sources*, text).
+- **Item**: P1, model (`SnmpCommunity`, two fields more; *allowed_sources*, text; `SourcesCover`, new).
 - **Need**: a community can be limited to a part of the MIB. No field states it, so a limited community reads like an
   unlimited one, or the read raises. *allowed_sources* does not say what it holds on a family with one list per address
   family. Checked: `SnmpAccess` has the access level only; no other member names a view.
 - **Proposed design**:
 
   ```python
-  class SnmpCommunity:                      # models/router.py, one field more
+  class SourcesCover(StrEnum):              # models/router.py
+      ALL_REQUESTS = "all_requests"
+      OWN_ADDRESS_FAMILY = "own_address_family"
+
+  class SnmpCommunity:                      # models/router.py, two fields more
       view: str | None = field(default=None, kw_only=True)
+      sources_cover: SourcesCover | None = field(default=None, kw_only=True)
   ```
 
   *Docstring of `SnmpCommunity`*. The sentence on *allowed_sources* becomes:
 
   > *allowed_sources* are the CIDRs of both address families that may use the community. ``()``: the device holds no
-  > list for it. Where a family holds one list per address family, sources of one family alone mean that the device
-  > holds no list for the other. What the device then does with requests of the other family is not stated here; the
-  > driver's docstring says it where the family documents it.
+  > list for it.
 
   **Added**:
 
@@ -78,9 +81,17 @@ Taken on 2027-01-01, before the first round:
   > sources change. Any other community with *view* ``None`` names no group, a new one included. Any other with a view
   > names the held group that gives that view; where none does, or several do, it is refused per value, naming them. No
   > write changes or creates a group, since others can use it.
+  >
+  > *sources_cover* says which requests *allowed_sources* decides; the family's form fixes it, and every read with
+  > sources states it. ``ALL_REQUESTS``: one list decides all requests, so a request from an address family without a
+  > source is refused. ``OWN_ADDRESS_FAMILY``: a list decides the requests of its own address family alone. Where the
+  > sources name one address family, the device holds no list for the other, and they say nothing of its requests.
+  > ``None``: there are no sources or, in a request, the caller does not say. A request that states the other one is
+  > refused per value, so a test that needs one of the two asks for it. A comparison of a request with the read does not
+  > count a difference from ``None`` here.
 
 - **Mechanism**: `defaulted field`
-  No existing field states a view (`reuse`).
+  No existing field states a view, or what the sources cover (`reuse`).
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `SnmpCommunity`; the 8 reference drivers of `SnmpAgent`, three of which raise over a view today.
 - **Neutrality evidence**:
@@ -96,12 +107,16 @@ Taken on 2027-01-01, before the first round:
   | Nokia SR OS | none | one list of both |
   | RouterOS | none; a list of excluded objects | one list of both |
 
-  No page of a family with two lists says what an IPv4 list alone does to IPv6 requests. Hence the field says what is
-  held, not what passes.
+  No page of a family with two lists says what an IPv4 list alone does to IPv6 requests. Hence a tag says what the
+  sources decide, and no field says that the other requests pass.
+
+  On VRP and Comware a community without a view uses `ViewDefault`. Whether the configuration then prints that name is a
+  device check: the driver reads a printed name as *view*, and ``None`` where none is printed.
 
 ### P2 — model `LoginSource`: three sources
 
-- **Item**: P2, model (`LocalAccounts`, two members more; `DevicePassword`, new; `LoginSource`).
+- **Item**: P2, model (`LocalAccounts`, two members more; `DevicePassword` and `AfterRefusal`, new; `LoginSource`) and
+  capability protocol (`OperatorLogin.get_login_after_refusal`, new).
 - **Need**: the login order of two families, as found on a device, ends in a source no member states. The read raises,
   so the found order cannot be put back. Checked: `LOCAL_ACCOUNTS` says something else in each case; `NO_CHECK` admits
   anybody.
@@ -136,14 +151,36 @@ Taken on 2027-01-01, before the first round:
 
   > A password of the device that belongs to no operator, as a source. ``PRIVILEGED``: the shared password that guards
   > the privileged level. An operator it admits has no name of their own. The contract does not read or write the
-  > password. A plain ``Enum``: it never compares equal to a server name.
+  > password. Only in a login order; in a command-authorization order it is a ``ValueError``, as it names no operator to
+  > authorize. A plain ``Enum``: it never compares equal to a server name.
+
+  *What a refusal does to the order*, a read of its own:
+
+  ```python
+  class AfterRefusal(Enum):                 # operator_login.py
+      ENDS = "ends"
+      NEXT_ENTRY = "next_entry"
+
+  def get_login_after_refusal(self) -> AfterRefusal: ...
+  ```
+
+  > What the device does when a server in the login order is reached and does not admit the operator. ``ENDS``: no
+  > later entry is asked, except local accounts that the order states as ``ALSO_AFTER_REFUSAL``. ``NEXT_ENTRY``: the
+  > next entry is asked, a server as well as the local accounts, and local accounts behind another entry read
+  > ``ALSO_AFTER_REFUSAL``. What happens after local accounts that stand first is not stated here. Where the family's
+  > pages do not say, ``NotSupportedError``.
+
+  *`set_login_order`*: "a later entry is tried only when the earlier ones cannot be reached" becomes "a later entry is
+  tried when the earlier ones cannot be reached; `get_login_after_refusal` says whether also after a
+  server's refusal".
 
 - **Mechanism**: `extend`
   The union gains members. A test that matches on every kind of source meets three more. No lower rung fits: the order
   is a list of this union.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `LoginSource`, `OperatorLogin` (login and command-authorization orders); 8 reference drivers. Callers
-  on Junos and SR OS that write `LOCAL_ACCOUNTS` behind a server write `LocalAccounts.ALSO_AFTER_REFUSAL`.
+- **Affected**: `LoginSource`, `OperatorLogin` (login and command-authorization orders); 8 reference drivers, which
+  all implement the new read. On two reviewed families a caller that writes `LOCAL_ACCOUNTS` behind a server writes
+  `LocalAccounts.ALSO_AFTER_REFUSAL`.
 - **Neutrality evidence**:
 
   | Family | Shared privileged password | Local also after a refusal | Local for local logins only |
@@ -158,10 +195,9 @@ Taken on 2027-01-01, before the first round:
   Each of the first and third is documented by one family. They are here because a test meets them in the found state
   ("A condition a test needs has a field").
 
-  Junos, and SR OS unless `exit-on-reject` is set, therefore read the local accounts behind another entry as
-  ``ALSO_AFTER_REFUSAL``. There a server later in the order can be asked after a refusal too. `set_login_order` says "a
-  later entry is tried only when the earlier ones cannot be reached"; **added** to it: "On a family that also asks a
-  later server after a refusal, the driver's docstring says so."
+  Junos, and SR OS unless `exit-on-reject` is set, therefore read `NEXT_ENTRY`, and the local accounts behind another
+  entry as ``ALSO_AFTER_REFUSAL``. IOS XE, OneOS 6, VRP, Comware and SR OS with `exit-on-reject` read `ENDS`. FortiOS
+  and RouterOS: not found.
 
 ### P3 — a server without a name in an order
 
@@ -169,6 +205,9 @@ Taken on 2027-01-01, before the first round:
 - **Need**: a router holds two servers, each known by its address only. It has one order across them, and
   `get_server_order` must raise. Checked: `get_server`, `update_server` and `remove_server` take a *server_id*; the
   order members and `LoginSource` do not.
+- **Decision replaced**: P1 of `docs/proposals/2026-12-27-servers-channels-bindings.md` and its Design delta
+  (2026-12-27), by which such an order raises. New evidence: routers as they are normally configured make the read
+  raise. What stands of it: a server without a name cannot be registered again after it was removed.
 - **Proposed design**:
 
   ```python
@@ -188,7 +227,8 @@ Taken on 2027-01-01, before the first round:
   > its own, so that it is never taken for a name. A read gives it for a server without a name, and for each of two
   > servers that carry one name; every other server reads as its name. On a write it may name any held server; one the
   > device does not hold raises ``KeyError``. A server named twice, by name and by identifier, is a caller error
-  > (``ValueError``).
+  > (``ValueError``). A server's form can thus change when another server takes its name: a test that compares two reads
+  > compares the identifiers.
 
   *Docstrings of `get_server_order` and `set_server_order`*: the sentences that raise or refuse over a server without a
   name, or over two that carry one name, go.
@@ -208,8 +248,8 @@ Taken on 2027-01-01, before the first round:
 ### P4 — model `ManagementBinding`: one range of remote-login lines
 
 - **Item**: P4, model (`ManagementBinding`, one field more).
-- **Need**: a list guards `line vty 0 4` and none guards `line vty 5 14`. The binding names all lines at once, so
-  `get_acl` and `get_bound_list` raise, and the found state of one range cannot be written. Checked:
+- **Need**: a list guards one range of remote-login lines and none guards another. The binding names all lines at
+  once, so `get_acl` and `get_bound_list` raise, and the found state of one range cannot be written. Checked:
   `RemoteLoginLine.line` names a range, for the login mode only.
 - **Proposed design**:
 
@@ -222,10 +262,10 @@ Taken on 2027-01-01, before the first round:
 
   > *line* names one line, line range or line class of remote logins, in the words of ``RemoteLoginLine.line``.
   > ``None``: all of them. A read with ``None`` where the lines hold different lists raises, naming the lines; a write
-  > with ``None`` writes every line. A *line* without a *service* is the one list that guards those lines, whatever
-  > service comes in on them. A *line* the device does not hold raises ``KeyError``. A *service* that is not served by
-  > those lines, beside a *line*, is refused per value. So is every *line* on a family that binds its lists for the
-  > whole device.
+  > with ``None`` writes every line. So a caller that does not know of lines gets no wrong answer. A *line* without a
+  > *service* is the one list that guards those lines, whatever service comes in on them. A *line* the device does not
+  > hold raises ``KeyError``. A *service* that is not served by those lines, beside a *line*, is refused per value. So
+  > is every *line* on a family that binds its lists for the whole device.
 
 - **Mechanism**: `defaulted field`
 - **Placement**: promote to `testprotocols`; carried patch.
@@ -248,7 +288,7 @@ Taken on 2027-01-01, before the first round:
   > duplex mode, refuses that per value, naming the one it needs.
 
 - **Mechanism**: `extend`
-  A combination that was a caller error becomes a value. No field changes.
+  Text of an unreleased record: a combination that was a caller error becomes a value. No field changes.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `PortLinkConfig`; 13 reference drivers.
 - **Neutrality evidence**:
@@ -279,21 +319,30 @@ Taken on 2027-01-01, before the first round:
 
   *Docstring of `BgpPeerStatus`*, **added**:
 
-  > *remote_as* is the number the device reports for the session, else the one its configuration assigns to the
-  > neighbour, its own or its group's. ``None``: neither gives a number.
+  > *remote_as* is the number the device reports for the session, ``None`` where its report gives none. The configured
+  > number is ``BgpNeighbor.remote_as``, or the group's; neither is read from the other.
+  >
+  > *admin_stopped* is ``None`` also for a neighbour the device's report leaves out.
 
   *Docstring of `get_bgp_neighbors`*, **added**:
 
-  > A configured neighbour that the device's report leaves out is listed with ``state`` ``UNKNOWN`` and ``None`` for
-  > every figure. This is the one use of ``UNKNOWN`` besides a word the driver does not recognise.
+  > A configured neighbour that the device's report leaves out is listed with its *peer_ip*, ``state`` ``UNKNOWN`` and
+  > ``None`` in every other field.
+
+  *Docstring of `BgpSessionState`*: the cases of ``UNKNOWN`` gain "or its report leaves the configured neighbour out".
 
 - **Mechanism**: `extend`
-  A consumer that calculates with *remote_as* has to handle `None`.
+  A released field is retyped at once, under "The no-period exception" of
+  `docs/architecture/precise-types-design.md`. Both conditions hold. A reviewed family's report leaves a configured
+  neighbour out, so its driver can only invent a number. A twin field would leave the released `int` required and
+  unfillable. The `feat:` PR adds the instance to that list. Consumer check: no `testoperations` operation reads the
+  field. A consumer that calculates with it handles `None`.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `BgpPeerStatus`, `Bgp`; 18 reference drivers; consumers of *remote_as*.
 - **Neutrality evidence**: RouterOS documents that a disabled connection leaves the list. IOS XE and VRP list a
   neighbour that is shut down. Whether a neighbour without IPv4 unicast is listed: not found on any family. All eight
-  print an AS column; none says that it is always filled.
+  print an AS column; none says that it is always filled. The SD-WAN appliance and L3 switch families that have the
+  member report through a neighbour list too; the change only widens what their read may give.
 
 ### P7 — model `FlowExportConfig`: the source as an interface
 
@@ -362,15 +411,20 @@ Taken on 2027-01-01, before the first round:
                     capture_filter: CaptureFilter | None = None, *, duration_s: int | None = None) -> str: ...
   ```
 
-  > *duration_s* is the time after which the device ends the capture by itself. ``None``: the caller states no limit;
-  > a limit the family then applies is named in the driver's docstring. Below 1 is a ``ValueError``. A family whose
-  > capture has no time limit refuses a value per value: the driver never ends the capture in the device's place.
+  > *duration_s* is the time after which the device ends the capture by itself. ``None``: no time limit; the capture
+  > runs until ``stop_capture``. Below 1 is a ``ValueError``. A family whose capture always ends by itself refuses
+  > ``None`` per value, naming the range it takes. A family whose capture has no time limit refuses a value per value:
+  > the driver never ends the capture in the device's place. A limit in packets that the family applies is named in the
+  > driver's docstring.
   > ``stop_capture`` is accepted after the capture has ended by itself and gives the same file.
+
+  The operation `testoperations.pcap_capture.tcpdump` takes an optional keyword *duration_s* and passes it on, so that
+  it works on a family that refuses ``None``.
 
 - **Mechanism**: `extend`
   Every implementer of the protocol gets the argument.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `PcapCapture` and all its implementers, servers and clients included.
+- **Affected**: `PcapCapture` and all its implementers, servers and clients included; the operation `tcpdump`.
 - **Neutrality evidence**: IOS XE `limit duration`, OneOS 6 `limit duration` (0: none), VRP `time-out` (1 to 300 s; 60
   s and 100 packets where not given), Comware `autostop duration`. RouterOS has one only for its interactive form.
   Junos and SR OS: none. FortiOS: not found.
@@ -385,60 +439,73 @@ Taken on 2027-01-01, before the first round:
 
   > *shared_bytes*, *cache_bytes* (buffers and page cache) and *available_bytes* (an estimate of what can be allocated
   > without swapping) are each ``None`` where the device prints no such figure. An estimate that counts memory the
-  > device can take back is *available_bytes*, never *free_bytes*, where the device also prints the free memory.
+  > device can take back is *available_bytes* and never *free_bytes*. Memory in no use is *free_bytes*, whatever word
+  > the device has for it. A family that prints only such an estimate has no free figure, and its read raises.
 
 - **Mechanism**: `extend`
-  A consumer that checks one of the three and uses another has to check each.
+  A released guarantee ("reported together or not at all") changes at once. Ground: the old result was silently wrong,
+  as the Need shows. Consumer check: no `testoperations` operation reads the three figures. A consumer that checks one
+  of them and uses another checks each.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `MemoryUtilization`; the OneOS 6 and SR OS reference drivers.
-- **Neutrality evidence**: OneOS 6 prints total, free, cached, buffers and the estimate. SR OS prints an available
-  figure alone. Comware prints all. IOS XE, VRP, FortiOS and RouterOS print none of an estimate by that name.
+- **Affected**: `MemoryUtilization`; one reference driver.
+- **Neutrality evidence**: OneOS 6 prints total, free, cached, buffers and the estimate. SR OS prints the memory in no
+  pool, under the word "available": it is *free_bytes*, as its driver reports today. Comware prints all. IOS XE, VRP,
+  FortiOS and RouterOS print none of an estimate by that name.
 
 ### P11 — `DeviceLifecycle`: an activation that restarts, and one that must be committed
 
-- **Item**: P11, capability protocol (texts of seven members) and model (`SoftwareImage`, text).
+- **Item**: P11, capability protocol (`commit_image`, new; `activate_image` and `rollback_image`, one argument more;
+  texts) and model (`SoftwareImage`, text).
 - **Need**: `activate_image` "takes effect at the next reset", and `upgrade_firmware` resets after it. On one family, in
   the mode its devices ship in, the activation restarts the device itself, and the device goes back to the old image
-  unless the new one is committed within two hours. A driver for it cannot follow the text, and a test cannot tell which
-  member commits.
+  unless the new one is committed within two hours. A driver for it cannot follow the text, and no member commits.
 - **Proposed design**.
 
-  *`activate_image`*: the first line, "Make the staged image *image_id* the one the device boots next", becomes
-  "Activate the staged image *image_id*, so that the device runs it after its next start". "Takes effect at the next
-  reset; ``KeyError`` if …" becomes:
+  ```python
+  def activate_image(self, image_id: str, *, restart: bool = False) -> None: ...
+  def rollback_image(self, *, restart: bool = False) -> None: ...
+  def commit_image(self) -> None: ...
+  ```
 
-  > ``KeyError`` if *image_id* is not staged. It takes effect at the next reset or, on a family whose activation
-  > restarts the device, at once: the driver's docstring says which. A member that restarts the device records the
-  > baseline that ``wait_for_boot`` and ``verify_booting`` compare with, as ``reset`` does.
-  >
-  > On a family that takes an activated image back unless it is committed, this member never commits, and the docstring
-  > names the time the family gives. ``finalize_boot`` commits.
+  The caller asks for the form, so that a test never learns from a restart which one it got.
+
+  *`activate_image`*, **added**:
+
+  > *restart* ``False``: the image takes effect at the next reset, and the device keeps running. ``True``: the
+  > activation restarts the device at once, and the member records the baseline that ``wait_for_boot`` and
+  > ``verify_booting`` compare with, as ``reset`` does. A family that has one form only refuses the other per value,
+  > naming the one it has. On a family that takes an activated image back unless it is committed, the docstring names
+  > the time the family gives; this member never commits (``commit_image``).
 
   *`rollback_image`*, **added**:
 
-  > As ``activate_image``, it takes effect at the next reset or restarts the device at once, and then records the
-  > baseline. Before the commit of an activated image it ends that activation; after it, it returns to the image that
-  > ran before.
+  > *restart* as in ``activate_image``. Before the commit of an activated image it ends that activation; after it, it
+  > returns to the image that ran before.
+
+  *`commit_image`*, **new**:
+
+  > Keep the activated image the device runs: without this, a family that asks for a commit goes back to the image it
+  > ran before, after a time or at the next restart. Confirmed by ``list_images``: the running image is then
+  > ``next_boot``. With nothing to commit, nothing is sent. A family that keeps an activated image without a commit
+  > raises ``NotSupportedError``. ``finalize_boot`` does not commit.
 
   *`upgrade_firmware`*, **added** after "``activate_image`` and ``reset`` in that order":
 
-  > On a family whose activation restarts the device there is no ``reset`` step. The member never commits: call
-  > ``wait_for_boot``, then ``finalize_boot``.
+  > On a family whose only activation restarts the device it is ``stage_image`` and ``activate_image`` with *restart*.
+  > The member never commits. Call ``wait_for_boot``; where ``list_images`` then shows that the running image is not
+  > ``next_boot``, call ``commit_image``.
 
   In its paragraph on the way back, "is ``activate_image`` with the previously running image, then ``reset``" gets the
-  addition: "; on a family whose activation restarts the device, it is ``rollback_image`` or ``activate_image`` without
-  a ``reset``, then ``wait_for_boot``, and ``finalize_boot`` where the family asks for a commit".
+  addition: "; on a family whose only activation restarts the device, it is ``rollback_image`` with *restart*, or
+  ``activate_image`` with *restart*, and ``commit_image`` where ``list_images`` shows the same".
 
-  *`list_images`*: "after ``activate_image`` that image is ``next_boot``" becomes:
+  *Class docstring of `DeviceLifecycle`*: the members that a family without staged images refuses become five, with
+  ``commit_image``.
 
-  > after ``activate_image`` that image is ``next_boot`` or, on a family whose activation restarts the device,
-  > ``running``; where that family asks for a commit, it is ``next_boot`` only after it (``finalize_boot``)
+  *`list_images`*: "after ``activate_image`` that image is ``next_boot``" gets the addition: "; after one with
+  *restart* it is ``running``, and where the family asks for a commit it is ``next_boot`` only after ``commit_image``".
 
-  *`finalize_boot`*:
-
-  > Finish the start of the device and return ``True`` if it is ready. On a family that takes an activated image back
-  > unless it is committed, this member commits it, and is the only one that does. A test that wants the device to go
-  > back by itself leaves the call out.
+  *`finalize_boot`* stays as released.
 
   *`wait_for_boot`*: "the most recent ``reset()``" becomes "the most recent restart a member of this protocol caused".
   **Added**:
@@ -454,9 +521,11 @@ Taken on 2027-01-01, before the first round:
   > while *running* is the activated one.
 
 - **Mechanism**: `extend`
-  In the text only. A new member for the commit (rung 6) would stand beside `finalize_boot`, whose purpose it is.
+  A member for the commit, since `finalize_boot` asks whether the device is ready, and a test that asks that must not
+  commit an image by it. The arguments are on unreleased members.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `DeviceLifecycle`, `SoftwareImage`. No reference driver changes its behaviour in the `feat:` PR.
+- **Affected**: `DeviceLifecycle`, `SoftwareImage`; every implementer gets `commit_image`, and all but one refuse it.
+  The one family's driver commits in `finalize_boot` today; its commit moves to `commit_image`.
 - **Neutrality evidence**:
 
   | Family | Activation restarts | Commit |
@@ -493,17 +562,17 @@ Taken on 2027-01-01, before the first round:
   | 16 | `AccessLists.get_acl` | the allow rule for "a missing or empty list" holds "where the family documents, or a device shows, that the traffic passes; else the read raises, naming the slot" |
   | 17 | `AccessLists.set_acl` | "Writing that read back gives the same read and the same traffic treatment, each open part written as the explicit allow rule the read gave (the driver's closing deny-all then follows)" becomes "Writing that read back sends nothing, and the open part stays as the device holds it. In a list that differs from the read, the allow rule is written as the rule it is, and the driver's closing deny-all follows". The sentence "Writing back a deny-all list the binding holds … sends nothing" is then covered and goes. **Added**: "A found list with conditions no field states is put back by ``set_bound_list``." |
   | 18 | `InterfaceDhcp.set_interface_dhcp` | **Added**: "A change after which the server would start or stop serving another interface is refused per value, naming it, as the removal is." |
-  | 19 | `DhcpClient` release and renew | **Added**: "Either may be a change of the configuration. The driver's docstring names what a release takes with it." |
+  | 19 | – | Withdrawn in round 2. A release that switches the client off needs a read of the client's line, which is an item of its own |
   | 20 | "Secrets" | **Added**: "Where the device stores a secret in a form the driver cannot compare with the clear one, writing the same clear secret again may send it again." |
   | 21 | `SnmpAgent.set_communities` | **Added**: "A community written back has the sources it had; which list holds them may differ." |
   | 22 | `NatRules.set_outbound_rules`, `Ospf.set_ospf_config`, `InterfaceDhcpConfig` | An exemption the device already holds alone may be written back. An area left out goes whole, with settings no field states. A key the device itself holds twice is no caller error when the found record is written back |
   | 23 | `TrafficShaping` | `get_uplink_limits` on a family that marks no uplinks reports every routed interface. `set_shaping_rules` on a family whose rules act only beside a limit: the docstring says so. `set_uplink_bandwidth` over a policy that is no limit raises the no-acknowledgement error |
-  | 24 | `RoutedInterface`, `RedundancyGroup` | ``""`` also covers an address the interface takes at run time, and a virtual address the group learns |
-  | 25 | `PortStatus` | `get_port_status`: "Return the status of interface *name*, a physical port or a logical interface (for example a loopback, a bridge or VLAN interface, a sub-interface, a tunnel or a bundle). Raises ``KeyError`` if absent. A family that publishes no status for a logical interface refuses it per value." `list_port_status`: "Return the status of every physical port. A logical interface is not listed." |
+  | 24 | `RoutedInterfaces.set_interface`, `RedundancyGroup` | "an address the interface leases as a DHCP client (``DhcpClient``) is not a configured primary address and reads ``""``; writing ``""`` does not stop the client" becomes "an address the interface takes at run time (as a DHCP client, or negotiated by its session) is not a configured primary address and reads ``""``; writing ``""`` sends nothing for it, and the interface goes on taking its address". ``""`` keeps its one meaning, "no configured primary address". For a group: a virtual address the group learns is not configured and reads the same |
+  | 25 | `PortStatus.get_port_status` | **Added**: "*name* may also be a logical interface (for example a loopback, a bridge or VLAN interface, a sub-interface, a tunnel or a bundle). A family that publishes no status for a logical interface refuses it per value. ``list_port_status`` lists the ports, and only a port it lists is a key of ``PortLink``." `list_port_status` stays as released |
   | 26 | `AaaClient.add_server` | **Added**: "An address and port that a held server of the protocol already has, in the same instance, is refused per value, naming that server, on a family that cannot hold both." |
 
 - **Mechanism**: `extend`
-  Texts only. Rows 5, 16, 17, 18 and 25 change what some drivers have to do.
+  Text only. Rows 5, 16, 17, 18 and 25 change what some drivers have to do.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: the members named; the reference drivers that state the old text.
 - **Neutrality evidence**: rows 1 and 2: IOS XE and OneOS 6, seen on devices. Row 3: OneOS 6 states it for its command
@@ -528,13 +597,48 @@ Taken on 2027-01-01, before the first round:
   second proposal.
 - Members that create a view, a TLS profile, a local account or a container of zones: no test asks for one.
 - The image procedure of the family of P11 in its reference driver: after 0.14.0, by the text of P11.
+- The DHCP client's line of an interface, and what a release takes with it: no record states it today.
+- A tag that says whether a family marks uplinks (P12, row 23).
 
 ## Release and migration
 
-All items are in 0.14.0. Callers meet: *remote_as* may be `None` (P6); more kinds of `LoginSource` and of entries in a
-server order (P2, P3); the three memory figures each by itself (P10). Implementers add one argument to `start_capture`
-(P9) and one value to `update_server` (P8).
+All items are in 0.14.0.
 
-Two changes show in what a caller writes or reads. On Junos and SR OS, local accounts behind a server are written as
-`LocalAccounts.ALSO_AFTER_REFUSAL`; `LOCAL_ACCOUNTS` there is refused per value, unless `exit-on-reject` is set on
-SR OS (P2). A list of accounting servers can hold a `ServerById` (P3).
+- *Breaking for driver authors*, each with its migration line: `BgpPeerStatus.remote_as` may be `None` (P6); the three
+  optional memory figures each by itself (P10); `OperatorLogin.get_login_after_refusal` (P2) and
+  `DeviceLifecycle.commit_image` (P11) to implement or refuse; one argument more on `start_capture` (P9),
+  `activate_image` and `rollback_image` (P11); one more value of *acct_port* on `update_server` (P8).
+- *Consumer action*: a check for `None` on *remote_as* and on each memory figure; more kinds of `LoginSource` and of
+  entries in a server order, a list of accounting servers included, which can hold a `ServerById` (P2, P3).
+- On two reviewed families a refusal passes to the next entry of the login order. There, local accounts behind a server
+  are written as `LocalAccounts.ALSO_AFTER_REFUSAL`, and `LOCAL_ACCOUNTS` is refused per value (P2).
+- On one reviewed family every capture ends by itself: a call of `start_capture` without *duration_s* is refused there
+  (P9).
+
+## Round 2 — response to conditions
+
+| Condition | Resolution | Where |
+| --- | --- | --- |
+| C1 | Vendor and product names stand inside Neutrality evidence only | Summary; P2; Release and migration |
+| C2 | The tag: `SnmpCommunity.sources_cover`. Two source fields would make a family with one list refuse what it can hold | P1 |
+| C3 | A read of its own, `OperatorLogin.get_login_after_refusal`, for the refusal of a server, whatever entry comes next; the docstring sentence goes | P2 |
+| C4 | A login order only; a `ValueError` in a command-authorization order | P2 |
+| C5 | "The no-period exception", both conditions argued, with the consumer check | P6 |
+| C6 | Taken: the reported number only | P6 |
+| C7 | Taken: one more case in the list of `BgpSessionState`; *admin_stopped* is `None` | P6 |
+| C8 | `None` is "no time limit"; a family whose capture always ends refuses it. `tcpdump` passes a duration on | P9 |
+| C9 | "Change at once", second ground: the old result was silently wrong; with the consumer check | P10 |
+| C10 | *free_bytes* never holds the estimate. The family with one figure prints memory in no use under another word, which is a free figure; a family with the estimate alone raises | P10 |
+| C11 | `finalize_boot` stays as released; `commit_image` is new, rung 5 | P11 |
+| C12 | The caller asks for the form by *restart*, and a family refuses the form it lacks: one member, and no answer left to a docstring. Two more members would differ by that one word | P11 |
+| C13 | No second meaning: `set_interface` already states the leased address this way, and a write of `""` leaves the client on. The sentence now covers a negotiated address too, so writing a read back changes nothing | P12 row 24 |
+| C14 | `list_port_status` stays as released; only a port it lists is a key of `PortLink` | P12 row 25 |
+| C15 | Withdrawn | P12 row 19; Out of scope |
+
+| Note | Resolution |
+| --- | --- |
+| N1, N2, N4, N7, N8, N10 | Taken in P4, P3, P5 and P12, P3, P4, P9 |
+| N3 | One sentence in P6. For P10 the change only widens what a read may give |
+| N5 | Kept whole: the call asks one question, and a family with a command for it configures nothing. A composed operation stays possible beside it |
+| N6 | A device check, in P1 |
+| N9 | Out of scope, as a later tag |
