@@ -127,7 +127,8 @@ class OperatorLogin(Protocol):
     value, the message asking for server names. A family that stores both forms takes both. This
     holds for each order by itself: the login order, command authorization and accounting of one
     family can differ in form. A server without a name, and each of two held servers that carry one
-    name, is stated as a ``ServerById``.
+    name, is stated as a ``ServerById``. Where the order names protocols and never servers, one of a
+    held server is refused per value, as a name is.
     """
 
     def get_login_order(self) -> list[LoginSource] | None:

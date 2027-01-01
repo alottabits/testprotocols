@@ -231,8 +231,10 @@ def test_p4_a_management_binding_names_a_range_of_lines() -> None:
 
 
 def test_p4_the_slot_members_leave_differing_lines_to_the_binding() -> None:
-    for member in (AccessLists.get_bound_list, AccessLists.set_bound_list):
-        assert "``ManagementBinding.line``" in _doc(member)
+    assert "``ManagementBinding(line=X)``" in _doc(AccessLists.get_bound_list)
+    doc = _doc(AccessLists.set_bound_list)
+    assert "Lines of remote logins that hold different lists are no such slot" in doc
+    assert "a write without ``ManagementBinding.line`` writes every line" in doc
 
 
 # --- P5 --------------------------------------------------------------------------------
@@ -391,3 +393,74 @@ def test_p11_the_way_back_and_the_list_state_the_commit() -> None:
     assert _doc(DeviceLifecycle.finalize_boot) == (
         "Finalize the boot sequence and return True if the device is ready."
     )
+
+
+# --- the review of the records ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("member", "sentence"),
+    [
+        (
+            AccessLists.get_bound_list,
+            "On a family that binds a list to each range of remote-login lines, "
+            "``ManagementBinding(line=X)`` names the slot of those lines and needs no *service*; "
+            "without a *line* the call is for all of them, as ``ManagementBinding`` states.",
+        ),
+        (
+            AccessLists.get_bound_list,
+            "Lines that hold different lists are no such slot (``set_bound_list``).",
+        ),
+        (
+            AccessLists.set_acl,
+            "naming ``ManagementBinding()`` (with the same *line*, where one was given)",
+        ),
+        (
+            ManagementBinding,
+            "A read with ``None`` where the lines hold different lists, or some hold one and "
+            "others none, raises, naming the lines;",
+        ),
+        (
+            AccessLists.get_acl,
+            "Of remote-login lines, a missing list is an open part only where no line of the "
+            "binding holds one; where some hold one and others none, the read raises "
+            "(``ManagementBinding``).",
+        ),
+        (
+            ServerById,
+            "For a server of the other protocol, or of another instance, it follows the same "
+            "rules as a name.",
+        ),
+        (
+            ServerById,
+            "one the device does not hold raises ``KeyError`` first, on every family",
+        ),
+        (
+            AaaClient.set_server_order,
+            "so *names* does not hold it. A ``ServerById`` of one is refused per value, naming it.",
+        ),
+        (
+            OperatorLogin,
+            "Where the order names protocols and never servers, one of a held server is refused "
+            "per value, as a name is.",
+        ),
+        (
+            AaaClient.update_server,
+            "The accounting port of an entry without one is not changed, and so that of a TACACS+ "
+            "entry never is: the ``ValueError`` of an *acct_port* there is for a number. The other "
+            "arguments of the call are written as always.",
+        ),
+        (
+            DeviceLifecycle.factory_reset,
+            "The member records the baseline that ``wait_for_boot`` and ``verify_booting`` compare "
+            "with, as ``reset`` does.",
+        ),
+        (
+            DeviceLifecycle.upgrade_firmware,
+            "The member records the baseline that ``wait_for_boot`` and ``verify_booting`` compare "
+            "with, as ``reset`` does.",
+        ),
+    ],
+)
+def test_the_review_of_the_records(member: object, sentence: str) -> None:
+    assert sentence in _doc(member)

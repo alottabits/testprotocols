@@ -120,7 +120,8 @@ _ANNOUNCED = (BREAKING, CONSUMER, DEPRECATED)
 _UNKNOWN = (BREAKING, CONSUMER, DEPRECATED, CHANGED)
 
 # Recorded exceptions to the rule that a new protocol member takes the bare enum: a
-# parameter whose vocabulary vendors extend, so its raw word is part of the contract.
+# parameter whose vocabulary vendors extend, so its raw word is part of the contract, or
+# one whose ``int`` is a quantity and not a form of the enum.
 # Key: ``module:Class.member(parameter)``; value: where the decision is recorded.
 OPEN_VOCABULARY: dict[str, str] = {
     "testprotocols.dns_client:DnsClient.resolve(record_type)": (

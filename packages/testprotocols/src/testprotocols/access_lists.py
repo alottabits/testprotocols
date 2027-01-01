@@ -51,11 +51,12 @@ class AccessLists(Protocol):
         selecting the service it matches; ``ManagementBinding(service)`` binds to one
         ``ManagementService`` alone where the device filters that service on its own. A device that
         filters several services through one shared list refuses a single-service binding
-        (``NotSupportedError``), naming ``ManagementBinding()`` with rules that select the service
-        by protocol and port: every list ends by denying everything else, so a list meant for one
-        service would cut off the others, possibly the test's own connection (a stated exception to
-        "Shared-object scope", ``docs/archetypes/README.md``). A binding the family cannot express
-        is refused per value too. A *direction* the binding cannot take is refused the same way
+        (``NotSupportedError``), naming ``ManagementBinding()`` (with the same *line*, where one was
+        given) with rules that select the service by protocol and port: every list ends by denying
+        everything else, so a list meant for one service would cut off the others, possibly the
+        test's own connection (a stated exception to "Shared-object scope",
+        ``docs/archetypes/README.md``). A binding the family cannot express is refused per value
+        too. A *direction* the binding cannot take is refused the same way
         (``docs/archetypes/README.md``, "Per-value refusal").
 
         The first matching rule decides and traffic no rule matches is denied: a non-empty *rules*
@@ -170,15 +171,17 @@ class AccessLists(Protocol):
         rule for its protocol and port; for IPv6 neighbour discovery that the device lets through at
         the end of a list without a deny-all rule, a rule for ``RuleProtocol.ICMP6`` whose
         ``unreported_matches`` name the ICMPv6 types; an allow-any rule only where everything is
-        open. A single allow-any rule would be false for a closed part, and writing it back would
-        open that part. So a read after a write that left a part open does not match the rules
-        written. Only the rules that are on count for this: a rule that is off neither opens nor
-        closes the binding, and no allow rule is appended because of it. A rule tied to a time
-        range, or that matches on anything else the record has no field for, is returned with that
-        condition named in ``SwitchAclRule.unreported_matches`` (``docs/archetypes/README.md``,
-        "Read and write reach"). A rule whose action lets traffic pass in a way ``RuleAction`` has
-        no member for, a faster path for instance, reads ``ALLOW`` with that action as a word there.
-        A binding with no filter reads back empty.
+        open. Of remote-login lines, a missing list is an open part only where no line of the
+        binding holds one; where some hold one and others none, the read raises
+        (``ManagementBinding``). A single allow-any rule would be false for a closed part, and
+        writing it back would open that part. So a read after a write that left a part open does not
+        match the rules written. Only the rules that are on count for this: a rule that is off
+        neither opens nor closes the binding, and no allow rule is appended because of it. A rule
+        tied to a time range, or that matches on anything else the record has no field for, is
+        returned with that condition named in ``SwitchAclRule.unreported_matches``
+        (``docs/archetypes/README.md``, "Read and write reach"). A rule whose action lets traffic
+        pass in a way ``RuleAction`` has no member for, a faster path for instance, reads ``ALLOW``
+        with that action as a word there. A binding with no filter reads back empty.
 
         On a family that holds the rules of all interfaces in one table, the read reports every rule
         that names the binding's interface and no other, whoever made it, and every rule that names
@@ -249,9 +252,10 @@ class AccessLists(Protocol):
         returns the same list, and the write through one changes the filter of every service sharing
         the slot. ``ManagementBinding()`` names the slot only where one filter covers every
         management service; where the family holds several management slots it is refused per value
-        (``NotSupportedError``), the message saying how the slots are divided. Lines of remote
-        logins can hold different lists: ``ManagementBinding.line`` says what a call without a
-        *line* then reads and writes. *family* given where the slot is not divided by address
+        (``NotSupportedError``), the message saying how the slots are divided. On a family that
+        binds a list to each range of remote-login lines, ``ManagementBinding(line=X)`` names the
+        slot of those lines and needs no *service*; without a *line* the call is for all of them, as
+        ``ManagementBinding`` states. *family* given where the slot is not divided by address
         family, or ``None`` where it is, is refused per value (``NotSupportedError``), the message
         saying how the family divides its slots, so a test learns the division from the refusal
         (``docs/archetypes/README.md``, "Per-value refusal"). ``set_acl`` differs: it refuses a
@@ -267,7 +271,8 @@ class AccessLists(Protocol):
         ``None`` keeps one meaning: no list is bound to the slot. Where the slot holds more than one
         list in *direction*, the read raises the no-acknowledgement error naming them
         (``docs/archetypes/README.md``, "Ambiguous object"); ``set_bound_list`` of a name raises the
-        same error over such a slot, nothing sent, and unbinds it with ``None``.
+        same error over such a slot, nothing sent, and unbinds it with ``None``. Lines that hold
+        different lists are no such slot (``set_bound_list``).
 
         On a family whose file-transfer service over SSH (SCP, SFTP) has a filter slot of its
         own beside the SSH slot, ``ManagementBinding(service=ManagementService.SSH)`` names the

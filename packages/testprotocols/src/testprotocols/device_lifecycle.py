@@ -78,6 +78,9 @@ class DeviceLifecycle(Protocol):
         locations, a boot options file) may stay. *method* is the channel the reset goes
         through, in the implementer's own words (``None``: its default channel).
 
+        The member records the baseline that ``wait_for_boot`` and ``verify_booting`` compare with,
+        as ``reset`` does.
+
         The way back is ``import_configuration`` of an archive ``export_configuration`` returned
         before; what that archive does not hold (keys, logs, other stored data, per family) is
         not restored.
@@ -113,6 +116,9 @@ class DeviceLifecycle(Protocol):
         ``activate_image`` with *restart*. The member never commits. Call ``wait_for_boot``; where
         ``list_images`` then shows that the running image is not ``next_boot``, call
         ``commit_image``. A ``checksum_sha256`` on *image* is treated as ``stage_image`` treats it.
+
+        The member records the baseline that ``wait_for_boot`` and ``verify_booting`` compare with,
+        as ``reset`` does.
 
         The way back, on a family that publishes the staged members, is ``activate_image`` with the
         previously running image, then ``reset``; on a family whose only activation restarts the

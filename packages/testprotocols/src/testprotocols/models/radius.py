@@ -130,9 +130,10 @@ class ServerById:
     login sources. A type of its own, so that it is never taken for a name. A read gives it for a
     server without a name, and for each of two servers that carry one name; every other server reads
     as its name. On a write it may name any held server; one the device does not hold raises
-    ``KeyError``. A server named twice, by name and by identifier, is a caller error
-    (``ValueError``). A server's form can thus change when another server takes its name: a test
-    that compares two reads compares the identifiers.
+    ``KeyError`` first, on every family. For a server of the other protocol, or of another instance,
+    it follows the same rules as a name. A server named twice, by name and by identifier, is a
+    caller error (``ValueError``). A server's form can thus change when another server takes its
+    name: a test that compares two reads compares the identifiers.
     """
 
     server_id: str

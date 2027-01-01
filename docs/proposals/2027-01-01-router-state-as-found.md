@@ -663,3 +663,16 @@ Accepted with conditions. What the review asked for and how it stands:
 | N7 | The `feat:` PR adds the `GAPS.md` entry: no member writes the setting that decides the login after a refusal | P2 |
 
 One text was made exact beside these: P12, row 22 names the refusal that "Matched by key" already states.
+
+## Outcome — the implementation (2027-01-01)
+
+Texts the implementation states beyond the accepted ones, each with its reason. No field, type or default differs from
+the items above.
+
+| Item | Text | Reason |
+| --- | --- | --- |
+| P4 | `ManagementBinding`: a read without a *line* raises also where some lines hold a list and others none. `AccessLists.get_acl` adds an allow rule for a missing list only where no line holds one | The Need of P4 names exactly this case, and the accepted sentence, "different lists", left it open: two drivers could answer it differently, and a half-guarded device could read as a guarded one |
+| P4 | `AccessLists.get_bound_list` and `set_acl` say that a binding with a *line* names a slot and needs no *service* | The text there asked for a *service* and would have a driver refuse the form P4 introduces |
+| P3 | `ServerById`: an identifier no server has is a `KeyError` first, on every family; for a server of the other protocol or of another instance it follows the rules of a name; one with *held_in* is refused in a server order | The error was stated for a name only |
+| P8 | `NO_ACCOUNTING` leaves only the accounting port of an entry without one as it is; the other arguments of the call are written as always | "An entry without one is not changed" could be read as dropping them |
+| P11 | `factory_reset` and `upgrade_firmware` say that they record the baseline | `wait_for_boot` compares with the latest restart any member caused |

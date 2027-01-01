@@ -200,11 +200,12 @@ class ManagementBinding:
 
     *line* names one line, line range or line class of remote logins, in the words of
     ``RemoteLoginLine.line``. ``None``: all of them. A read with ``None`` where the lines hold
-    different lists raises, naming the lines; a write with ``None`` writes every line. So a caller
-    that does not know of lines gets no wrong answer. A *line* without a *service* is the one list
-    that guards those lines, whatever service comes in on them. A *line* the device does not hold
-    raises ``KeyError``. A *service* that is not served by those lines, beside a *line*, is refused
-    per value. So is every *line* on a family that binds its lists for the whole device.
+    different lists, or some hold one and others none, raises, naming the lines; a write with
+    ``None`` writes every line. So a caller that does not know of lines gets no wrong answer. A
+    *line* without a *service* is the one list that guards those lines, whatever service comes in on
+    them. A *line* the device does not hold raises ``KeyError``. A *service* that is not served by
+    those lines, beside a *line*, is refused per value. So is every *line* on a family that binds
+    its lists for the whole device.
     """
 
     service: ManagementService | None = None

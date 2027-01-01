@@ -135,8 +135,9 @@ class AaaClient(Protocol):
         one as held.
 
         *acct_port* ``NO_ACCOUNTING`` takes the accounting port of the entry away: it then reads
-        ``None``. An entry without one is not changed, and so a TACACS+ entry never is: the
-        ``ValueError`` of an *acct_port* there is for a number. A family whose entry always has an
+        ``None``. The accounting port of an entry without one is not changed, and so that of a
+        TACACS+ entry never is: the ``ValueError`` of an *acct_port* there is for a number. The
+        other arguments of the call are written as always. A family whose entry always has an
         accounting port refuses it per value.
 
         A *protocol* equal to the held one is no change. A *protocol* change without *port* sets the
@@ -245,6 +246,7 @@ class AaaClient(Protocol):
         (``docs/archetypes/README.md``, "Shared-object scope").
 
         A server with *held_in* has no place of its own in this order, so *names* does not hold it.
+        A ``ServerById`` of one is refused per value, naming it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server order of *protocol* where the family commits atomically,
