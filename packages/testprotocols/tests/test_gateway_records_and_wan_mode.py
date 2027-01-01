@@ -808,7 +808,8 @@ def test_the_readme_excepts_a_host_block_from_the_mixed_state_rule() -> None:
     assert (
         "a case the function's docstring states as an exception"
         " (`InterfaceDhcp.set_interface_dhcp`, `ApplianceVlans.set_vlan`,"
-        " `HostFilter.block_host`, `AccessLists.set_acl` over a missing or empty list)." in readme
+        " `HostFilter.block_host`, `AccessLists.set_acl` over a missing or empty list, and it and"
+        " `set_bound_list` over login lines that hold different lists)." in readme
     )
 
 

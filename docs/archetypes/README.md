@@ -421,7 +421,7 @@ raises over raises the same no-acknowledgement error, and nothing is sent. Excep
 cut-off write left ("Matched by key"), also where a function's docstring repeats this rule, and a
 case the function's docstring states as an exception (`InterfaceDhcp.set_interface_dhcp`,
 `ApplianceVlans.set_vlan`, `HostFilter.block_host`, `AccessLists.set_acl` over a missing or empty
-list). A held entry that cannot be read may be the
+list, and it and `set_bound_list` over login lines that hold different lists). A held entry that cannot be read may be the
 one a call names: where any readable part of its key differs from the request, it is another
 object, and the write goes ahead; where nothing readable differs, the call raises the
 no-acknowledgement error, naming the entry, and nothing is sent. It never raises `KeyError`,
@@ -603,8 +603,8 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   *Why:* the driver's own command would destroy an object the caller did not
   name. A held policy of the kind `TrafficShaping.set_uplink_bandwidth` itself
   writes, which states no limit, is not such an object: its content cannot be
-  told as a limit, and the write raises the no-acknowledgement error ("Which
-  error"). Second, one management service on a list several services share
+  told as a limit, and a limit asked over it raises the no-acknowledgement
+  error ("Which error"), while `0` is sent as the removal it is. Second, one management service on a list several services share
   (`AccessLists.set_acl`): every list ends by denying everything else, so a
   list meant for one service would cut off the others, possibly the test's own
   connection.

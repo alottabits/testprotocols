@@ -78,7 +78,9 @@ class AccessLists(Protocol):
         non-empty *rules* is written all the same and takes the place of that list in the slot (a
         stated exception to "Which error", ``docs/archetypes/README.md``). To refuse it would leave
         the caller only the removal first, and the binding is open from then until the next write.
-        The driver states in a ``lossy:`` line what of the found binding cannot be put back.
+        The driver states in a ``lossy:`` line what of the found binding cannot be put back. The
+        same holds for lines of remote logins that hold different lists, over which ``get_acl``
+        raises without a line: a write without ``ManagementBinding.line`` writes every line.
 
         Where the device holds one list per address family, a rule belongs to the family that its
         addresses or its protocol (``RuleProtocol.ICMP``, ``RuleProtocol.ICMP6``) name. The order

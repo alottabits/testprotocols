@@ -114,7 +114,7 @@ rule #3).
 
 - `PcapCapture` — lifecycle + read only (no inject).
 - `NmapScanner` — returns scan results.
-- `NetworkProbe` — explicitly read-only ("no data is sent").
+- `NetworkProbe` — a reachability check; it crafts no payload.
 - `ReachabilityResponder` — answers probes.
 - `IperfGenerator` — iperf load, not crafted signatures.
 

@@ -945,8 +945,8 @@ not report.** The router-state-as-found proposal
 texts of these members; the records above and their deltas stand as first written.
 `get_uplink_limits` of a family that marks no uplinks reports every routed interface, a family
 whose shaping rules act only beside a limit says so, and a limit written over a held policy of the
-limit's own kind that states no limit raises the no-acknowledgement error, while a policy of another
-function in the slot stays refused per value (row 23). `set_vpn_config(None)` is not reversible on a
+limit's own kind that states no limit raises the no-acknowledgement error (`0` is sent there, as the
+removal), while a policy of another function in the slot stays refused per value (row 23). `set_vpn_config(None)` is not reversible on a
 family that marks the participation by a value no field states (row 10). An exemption from source
 NAT the device already holds alone may be written back (row 22). P6 is in `bgp-protocol-design.md`,
 the delta of this date.

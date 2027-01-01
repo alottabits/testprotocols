@@ -6914,7 +6914,7 @@ stay open, each with the behaviour it states until it is made.
   its `feat!:` PR) lets a record state common settings a router is found with.
   The records above and their deltas stand as written, and where they say
   otherwise this delta replaces them. Counts are of the eight router families,
-  from the proposal; "not found" means that the cited pages do not say.
+  from the proposal and its Outcome; "not found" means that the cited pages do not say.
 
   *Logins and servers.* P1: 6 families can limit an SNMP community to a MIB
   view (`SnmpCommunity.view`), 1 of them through the group the community
@@ -6925,15 +6925,16 @@ stay open, each with the behaviour it states until it is made.
   `ALSO_AFTER_REFUSAL` (1 by a word of its order, and 2 where a refusal goes
   on to the next entry) and `LOCAL_LOGINS_ONLY` (1).
   `OperatorLogin.get_login_after_refusal` reads `NEXT_ENTRY` on 2, of which 1
-  has a setting that makes it `ENDS`; 4 read `ENDS`; on 2 it was not found and
-  the member is refused. On the 2, local accounts behind a server are
+  has a setting that makes it `ENDS`; 5 read `ENDS`; on 1 it was not found and
+  the member is refused. On the first 2, local accounts behind a server are
   `ALSO_AFTER_REFUSAL`, and `LOCAL_ACCOUNTS` is refused there per value. No
   member writes that setting (`GAPS.md`, 2027-01-01). P3: 5 can hold a server
   without a name; the orders (M109 and the three of `OperatorLogin`) give and
-  take it as a `ServerById`, and no longer raise over it. P8: 3 have a form
-  that takes a server's accounting port away (`NO_ACCOUNTING`); on 1 it was
-  found for the older form of the entry only; 4 have no such setting per
-  server.
+  take it as a `ServerById`, and no longer raise over it. P8: 4 have a form
+  that takes a server's accounting port away (`NO_ACCOUNTING`), 1 of which
+  refuses it where the accounting would go on at the default port; on 1 it was
+  found for the older form of the entry only; on 1 every server has a port and
+  the value is refused; 2 have no such setting per server.
 
   *Bindings, ports, peers, export, memory.* P4: 2 bind an access list to each
   range of remote-login lines (`ManagementBinding.line`), 5 to the whole

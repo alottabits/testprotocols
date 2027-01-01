@@ -245,9 +245,10 @@ _ONE_INSTANCE = (
         (
             23,
             "traffic_shaping:TrafficShaping.set_uplink_bandwidth",
-            "A write over a held policy of the kind this member writes that states no limit (one "
-            "that drops everything, say) raises the no-acknowledgement error: its content cannot "
-            "be told as a limit. A policy of another function in the slot is refused per value, "
+            "A limit asked over a held policy of the kind this member writes that states no limit "
+            "(one that drops everything, say) raises the no-acknowledgement error: its content "
+            "cannot be told as a limit. ``0`` in that direction is sent there, as the removal it "
+            "is. A policy of another function in the slot is refused per value, "
             'naming it (``docs/archetypes/README.md``, "Shared-object scope").',
         ),
         (
@@ -332,7 +333,8 @@ def test_p12_the_port_listing_stays_as_released() -> None:
             "Shared-object scope",
             "A held policy of the kind `TrafficShaping.set_uplink_bandwidth` itself writes, which "
             "states no limit, is not such an object: its content cannot be told as a limit, and "
-            'the write raises the no-acknowledgement error ("Which error").',
+            'a limit asked over it raises the no-acknowledgement error ("Which error"), while `0` '
+            "is sent as the removal it is.",
         ),
         (
             7,

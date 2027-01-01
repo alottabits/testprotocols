@@ -2482,7 +2482,10 @@ their tags and PR history.
   `testprotocols.operator_login:AccountingServer`,
   `testprotocols.aaa_client:AaaClient.get_server_order`, `set_server_order` — an order can hold a
   `ServerById`, and a login or authorization order the sources `LocalAccounts.ALSO_AFTER_REFUSAL`,
-  `LocalAccounts.LOCAL_LOGINS_ONLY` and `DevicePassword.PRIVILEGED`. Old behaviour: an order with a
+  `LocalAccounts.LOCAL_LOGINS_ONLY` and `DevicePassword.PRIVILEGED`. `ALSO_AFTER_REFUSAL` and
+  `PRIVILEGED` belong in a login order only, the first never as its first entry, and
+  `LOCAL_LOGINS_ONLY` in a command-authorization order only; anywhere else each is a `ValueError`,
+  which a driver raises before anything is sent. Old behaviour: an order with a
   server without a name, or with one of these sources, made the read raise. New behaviour: it is
   read, and written back. Migration: report a server without a name, and each of two servers that
   carry one name, as `ServerById(server_id)`; accept one on a write, `KeyError` for an identifier
@@ -2511,7 +2514,8 @@ their tags and PR history.
 - **parameter** `testprotocols.aaa_client:AaaClient.update_server(acct_port)` — takes
   `NO_ACCOUNTING` beside a number and `None`: the server's accounting port is taken away. Migration:
   send the family's removal form, or refuse the value per value where its entry always has an
-  accounting port. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #TBD.
+  accounting port; an entry that holds none is left as it is, and nothing is refused.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #TBD.
 - **models** `testprotocols.models:SnmpCommunity`, `ManagementBinding`, `FlowExportConfig`,
   `PortLinkConfig` — a defaulted field more on the first three (`view` and `sources_cover`; `line`;
   `source_interface`), and a port with negotiation off and no speed or duplex on the last.
@@ -6029,8 +6033,18 @@ their tags and PR history.
   `OperatorLogin.get_accounting` hold a `ServerById`. Code that matches on every kind of entry
   handles them. On a family where a refusal goes on to the next entry (`get_login_after_refusal`
   gives `NEXT_ENTRY`; two reviewed families), write `LocalAccounts.ALSO_AFTER_REFUSAL` for local
-  accounts behind a server: `LOCAL_ACCOUNTS` is refused per value there. Proposal
+  accounts behind a server: `LOCAL_ACCOUNTS` is refused per value there. `ALSO_AFTER_REFUSAL` and
+  `PRIVILEGED` stand in a login order only, `LOCAL_LOGINS_ONLY` in a command-authorization order
+  only. The parameters of `set_server_order` and `set_accounting` are lists of the wider type, so a
+  type checker refuses a variable declared `list[str]`: declare it with the new type, or pass
+  `list(names)`. Proposal
   `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #TBD.
+- **field** `testprotocols.models:SnmpCommunity.sources_cover` — a read of a community with sources
+  states which requests they cover, so it no longer equals a record built without the field, and
+  `view` is stated too. Migration: compare the fields a test is about, or compare with
+  `dataclasses.replace(found, sources_cover=None)`. Writing a record without `sources_cover` is as
+  before; one without `view` takes a held view away, so write back the record that was read.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P1; PR #TBD.
 - **parameter** `testprotocols.pcap_capture:PcapCapture.start_capture(duration_s)` — on a family
   whose capture always ends by itself (one reviewed family), a call without *duration_s* is refused
   per value: pass one. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #TBD.
