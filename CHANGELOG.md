@@ -2112,7 +2112,8 @@ their tags and PR history.
   protocol as its `AaaProtocol` and never as the names of its servers; refuse the form the family
   does not store per value (`NotSupportedError`), naming the form it takes; refuse `NO_CHECK` per
   value where the family has no such entry, and in another place than the last where it takes it
-  only there; raise `ValueError` for `LOCAL_ACCOUNTS` or `NO_CHECK` given to `set_accounting`.
+  only there; raise `ValueError` for a `LocalAccounts` value, a `DevicePassword` or `NO_CHECK` given
+  to `set_accounting`.
   Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PR #144. `ServerById`
   and `DevicePassword`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR
   #TBD. *Temporary row: the release PR removes it.*
@@ -2843,7 +2844,8 @@ their tags and PR history.
   levels, no longer reporting that of the top privilege level. `None` is the order of "nothing
   configured" where that is a state of its own (`get_login_order` and `get_command_authorization`
   return `list[LoginSource] | None`, and the order writes take `None` to return to it; `[]` stays a
-  `ValueError`). Four members are added: `get_aaa_model_enabled`, `set_aaa_model_enabled` (the
+  `ValueError`). Besides `get_login_after_refusal`, which has an entry of its own, four members are
+  added: `get_aaa_model_enabled`, `set_aaa_model_enabled` (the
   device-wide AAA model switch: its state where the family holds it; `None`, the write refusing,
   where the family's cited pages establish that it has none; where they neither show the switch nor
   establish its absence, both members raise `NotSupportedError`; the three order writes neither
