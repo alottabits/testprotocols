@@ -90,19 +90,21 @@ their tags and PR history.
   shows the image writes' effect; with no activation pending, what `rollback_image` does is
   per family, as each archetype design records (§8). Migration: implement them, raising
   `NotSupportedError` from all of them, `commit_image` included, where the family upgrades in one
-  action; a family that
-  publishes them realises `upgrade_firmware` as `stage_image`, `activate_image` and `reset`. A
-  family that publishes no SHA-256 check of a stored image refuses a given `checksum_sha256`
-  per value (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
-  `stage_image` does; `upgrade_firmware` is one of the device-wide operations that never undo.
-  Their docstrings state the way back after `upgrade_firmware` (`activate_image` with the
-  previously running image, then `reset`; on a family with no previous image, staging the
-  previous version again; on a bank family, the other bank until the next staging) and after
-  `factory_reset` (`import_configuration` of an archive `export_configuration` returned before),
-  and that `activate_image` and `rollback_image` also save every pending configuration change on
-  a family that saves the running configuration when it sets the boot image, in a `lossy:` line.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P11; design
-  `docs/architecture/managed-router-protocol-design.md` M26, M73; PRs #66, #124.
+  action; a family that publishes them realises `upgrade_firmware` as `stage_image`,
+  `activate_image` and `reset` (without the `reset` where its activation restarts the device). A
+  family that publishes no SHA-256 check of a stored image refuses a given `checksum_sha256` per
+  value (`NotSupportedError`) before any I/O, and `upgrade_firmware` treats the checksum as
+  `stage_image` does; `upgrade_firmware` is one of the device-wide operations that never undo. Their
+  docstrings state the way back after `upgrade_firmware` (`activate_image` with the previously
+  running image, then `reset`; where the activation restarts the device, `rollback_image` or
+  `activate_image` with *restart*; on a family with no previous image, staging the previous version
+  again; on a bank family, the other bank until the next staging) and after `factory_reset`
+  (`import_configuration` of an archive `export_configuration` returned before), and that
+  `activate_image` and `rollback_image` also save every pending configuration change on a family
+  that saves the running configuration when it sets the boot image, in a `lossy:` line. Proposal
+  `docs/proposals/2026-12-11-reversible-writes.md` P11; design
+  `docs/architecture/managed-router-protocol-design.md` M26, M73; PRs #66, #124. The restart and the
+  commit: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #TBD.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.import_configuration(archive, replace=True)` —
   new keyword `replace`: `True` makes the device's configuration the archive, `False` merges
   the archive into the held configuration. The member returns at the acknowledgement of its
@@ -139,10 +141,12 @@ their tags and PR history.
   `stop_capture(process_id)` and
   `read_capture(fname, *, display_filter=None, fields=(), timeout=30, rm_pcap=False) -> str` —
   new mandatory members, the new names of `start_tcpdump`, `stop_tcpdump` and
-  `tshark_read_pcap`; the new members take no tool filter or argument string. Migration:
-  implement them (lower the `CaptureFilter` to the device's own capture filter and refuse a
-  field it cannot express) and keep the old names, delegating, until their removal.
-  no proposal; design `docs/architecture/managed-router-protocol-design.md` M37; PR #66.
+  `tshark_read_pcap`; the new members take no tool filter or argument string. `start_capture` also
+  takes the keyword-only *duration_s*. Migration: implement them (lower the `CaptureFilter` to the
+  device's own capture filter and refuse a field it cannot express) and keep the old names,
+  delegating, until their removal. no proposal; design
+  `docs/architecture/managed-router-protocol-design.md` M37; PR #66. *duration_s*: Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #TBD.
 - **fields** `testprotocols.models:Zone.default_input`, `default_forward`, `default_output` and `ZonePolicy.action` — now `DefaultAction | str` (the member or its released word, stored as given); the defaults stay `"drop"`, `"drop"` and `"accept"`. A reader sees `DefaultAction | str`. Migration: compare with the members, or the words.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M88; PR #66.
 - **fields** `testprotocols.models:SwitchAclRule.src_port` and `dst_port` — now `str | None`;
@@ -286,28 +290,30 @@ their tags and PR history.
   its source and destination prefixes and its `unreported_matches`; it translates (ports always
   rewritten, the translated address a pool of one, `None` the uplink's own) or leaves the traffic
   untranslated (`leaves_untranslated`; an exemption held as a line of a translation rule's list
-  reads as a rule of its own, and one with no later rule is refused per value). Where one table also
-  holds the rules of other members, the rules are written behind the source side of the 1:1 and
-  1:many mappings and ahead of every zone's masquerade rule. For a device whose outbound source
-  translation is a setting of each uplink, one `UplinkTranslation` per uplink (every uplink the
-  device holds listed with its `UplinkTranslationState`, a default the device holds included, `None`
-  where the device does not publish it), set one uplink at a time, an uplink whose state is `OTHER`,
-  `UNKNOWN` (a translation word the driver does not recognise) or `None` refused per value before
-  any write. A device of the other kind refuses a pair whole with `NotSupportedError`. On a device
-  where `FirewallZones.set_zone_defaults` also writes outbound translation, both members are sent,
-  each of the two its own setting (`get_zone_defaults` reports the zone's *masquerade*, and
-  `get_outbound_rules` leaves it out). `set_outbound_rules` never sets
-  the NAT interface marks, and is not refused over them: a mark is a setting of its own
-  (`set_nat_interface_marks`), and the device's reply decides. Migration: implement the pair that
-  fits the device and the stub `raise NotSupportedError("outbound NAT rules")` in each member of the
-  other, or the stub in all four; list every outbound rule, the name mark no longer limiting the
-  list, pair by the key, read a rule without an uplink as `None` and an exemption as
-  `leaves_untranslated=True`, or refuse them per value; set the marks with `set_nat_interface_marks`
-  where the translation is to apply. Proposal `docs/proposals/2026-12-04-managed-router-scope.md`
-  P1, `docs/proposals/2026-12-11-reversible-writes.md` P14,
+  reads as a rule of its own, and one with no later rule is refused per value, save one the device
+  already holds so). Where one table also holds the rules of other members, the rules are written
+  behind the source side of the 1:1 and 1:many mappings and ahead of every zone's masquerade rule.
+  For a device whose outbound source translation is a setting of each uplink, one
+  `UplinkTranslation` per uplink (every uplink the device holds listed with its
+  `UplinkTranslationState`, a default the device holds included, `None` where the device does not
+  publish it), set one uplink at a time, an uplink whose state is `OTHER`, `UNKNOWN` (a translation
+  word the driver does not recognise) or `None` refused per value before any write. A device of the
+  other kind refuses a pair whole with `NotSupportedError`. On a device where
+  `FirewallZones.set_zone_defaults` also writes outbound translation, both members are sent, each of
+  the two its own setting (`get_zone_defaults` reports the zone's *masquerade*, and
+  `get_outbound_rules` leaves it out). `set_outbound_rules` never sets the NAT interface marks, and
+  is not refused over them: a mark is a setting of its own (`set_nat_interface_marks`), and the
+  device's reply decides. Migration: implement the pair that fits the device and the stub `raise
+  NotSupportedError("outbound NAT rules")` in each member of the other, or the stub in all four;
+  list every outbound rule, the name mark no longer limiting the list, pair by the key, read a rule
+  without an uplink as `None` and an exemption as `leaves_untranslated=True`, or refuse them per
+  value; set the marks with `set_nat_interface_marks` where the translation is to apply. Proposal
+  `docs/proposals/2026-12-04-managed-router-scope.md` P1,
+  `docs/proposals/2026-12-11-reversible-writes.md` P14,
   `docs/proposals/2026-12-18-own-state-per-object.md` P12,
   `docs/proposals/2026-12-24-driver-rules.md` P5; Proposal
-  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PRs #115, #124, #132, #141, #145.
+  `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PRs #115, #124, #132, #141, #145. An
+  exemption held alone: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -1264,26 +1270,28 @@ their tags and PR history.
   holding a shared list is restored with `set_bound_list(binding, direction, family, found_name)`. A
   binding open to unmatched traffic reads as its rules followed by an allow rule for each part left
   open (one address family, or one management service; allow-any only where everything is open), and
-  writing that read back gives the same read; writing back a deny-all list that is held sends
-  nothing; only the rules that are on count for that end, and a rule held switched off keeps its
-  place and is read and written with its state (`SwitchAclRule.enabled`). A family with one rule
-  table lists every rule that applies to the interface and marks a rule that reaches other bindings
-  with `beyond_binding=True`; `set_acl` replaces both kinds, so a shared rule the list leaves out is
-  removed for every binding, one equal to a held rule is kept with the interfaces it names, and one
-  that equals none is written without an interface. The name mark plays no part there. A rule
-  between two interfaces and a zone's default belong to `FirewallZones` and stay as held; a block of
-  either list goes ahead of an allow of the other, save that an allow rule with `replies_only`
-  stands ahead of a pair, or a rule of another binding, that blocks, and an order that cannot give
-  this is refused per value, while the lists of two bindings are never refused and the first match
-  decides. The driver adds no rule for replies: the caller writes one with `replies_only=True`. A
-  held rule whose action lets traffic pass in a way `RuleAction` has no member for reads `ALLOW`
-  with that action as a word in `unreported_matches`, and is never left out. The driver's closing
-  element is also returned where an allow rule of the list that is on comes after it. It denies IPv6 neighbour discovery as well: a driver that let it through stops doing so. Migration:
-  write a list of the binding's own where the family can, else the shared list; implement the two
-  new members, or stub each as `raise NotSupportedError("<what the family lacks>")` where the filter
-  is a block of rules or policies of the binding's own; send an empty `set_acl` whoever bound the
-  list, and delete only a list that carries the mark; on a family with one rule table state in a
-  `lossy:` line how far a shared rule reaches. Design
+  writing that read back sends nothing and leaves the open part as held (a missing or empty list
+  counts as open only where the family documents, or a device shows, that the traffic passes, else
+  the read raises); only the rules that are on count for that end, and a rule held switched off
+  keeps its place and is read and written with its state (`SwitchAclRule.enabled`). A family with
+  one rule table lists every rule that applies to the interface and marks a rule that reaches other
+  bindings with `beyond_binding=True`; `set_acl` replaces both kinds, so a shared rule the list
+  leaves out is removed for every binding, one equal to a held rule is kept with the interfaces it
+  names, and one that equals none is written without an interface. The name mark plays no part
+  there. A rule between two interfaces and a zone's default belong to `FirewallZones` and stay as
+  held; a block of either list goes ahead of an allow of the other, save that an allow rule with
+  `replies_only` stands ahead of a pair, or a rule of another binding, that blocks, and an order
+  that cannot give this is refused per value, while the lists of two bindings are never refused and
+  the first match decides. The driver adds no rule for replies: the caller writes one with
+  `replies_only=True`. A held rule whose action lets traffic pass in a way `RuleAction` has no
+  member for reads `ALLOW` with that action as a word in `unreported_matches`, and is never left
+  out. The driver's closing element is also returned where an allow rule of the list that is on
+  comes after it. It denies IPv6 neighbour discovery as well: a driver that let it through stops
+  doing so. Migration: write a list of the binding's own where the family can, else the shared list;
+  implement the two new members, or stub each as `raise NotSupportedError("<what the family
+  lacks>")` where the filter is a block of rules or policies of the binding's own; send an empty
+  `set_acl` whoever bound the list, and delete only a list that carries the mark; on a family with
+  one rule table state in a `lossy:` line how far a shared rule reaches. Design
   `docs/architecture/managed-router-protocol-design.md` (2026-12-09 delta); Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
@@ -1291,35 +1299,38 @@ their tags and PR history.
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1 (reshaped by its Design delta of
   2026-12-27), P2; PRs #122, #124, #132, #141, #145; *proposed as* a write that never changes, moves
   or removes a rule with `beyond_binding=True`, and is refused for a list that leaves one out.
-  *Temporary row: the release PR removes it.*
+  Writing back, and a missing or empty list: Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD. *Temporary row: the release PR
+  removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`, `set_bound_list` —
   `AccessLists` is unreleased: its unreleased *Added* row is amended in place, and no released
   symbol changes. Both are new mandatory members, and the caller names the slot:
   `get_bound_list(binding, direction, family)` and `set_bound_list(binding, direction, family,
   list_name)`, one call names exactly one slot of the device (the binding, a management binding with
-  its `service`, the direction and the address family). `family` `None` means that on this family
-  the slot is not divided by address family; `ManagementBinding(service=X)` names the slot that
-  filters service X, and where several services share that slot any one of them names it (the read
-  through either returns the same list, and the write through one changes the filter of every
-  service sharing the slot); `ManagementBinding()` names the slot only where one filter covers every
-  management service, and is refused per value where the family holds several management slots; a
-  family given where the slot is not divided by address family, or `None` where it is, is refused
-  per value too, the message saying how the family divides its slots. This differs from `set_acl`,
-  which refuses a single-service binding on a shared slot because its rules select a service by
-  protocol and port, while this pair binds a whole existing list and writes no rule. The read
-  returns the name of the list that slot holds, whoever bound it, `None` where it holds none; the
-  write makes that slot hold the list named, or none, leaves every other slot untouched, and sends
-  nothing for the found name written back. Where the slot holds more than one list, the read raises
-  naming them and `set_bound_list` of a name raises the same error, nothing sent, while `None`
-  unbinds the slot, which is the way out. On a family whose file-transfer service over SSH has a
-  filter slot of its own, the SSH binding names the SSH slot alone, and a list bound to the
+  its `service` or its *line*, the direction and the address family). `family` `None` means that on
+  this family the slot is not divided by address family; `ManagementBinding(service=X)` names the
+  slot that filters service X, and where several services share that slot any one of them names it
+  (the read through either returns the same list, and the write through one changes the filter of
+  every service sharing the slot); `ManagementBinding()` names the slot only where one filter covers
+  every management service, and is refused per value where the family holds several management
+  slots; a family given where the slot is not divided by address family, or `None` where it is, is
+  refused per value too, the message saying how the family divides its slots. This differs from
+  `set_acl`, which refuses a single-service binding on a shared slot because its rules select a
+  service by protocol and port, while this pair binds a whole existing list and writes no rule. The
+  read returns the name of the list that slot holds, whoever bound it, `None` where it holds none;
+  the write makes that slot hold the list named, or none, leaves every other slot untouched, and
+  sends nothing for the found name written back. Where the slot holds more than one list, the read
+  raises naming them and `set_bound_list` of a name raises the same error, nothing sent, while
+  `None` unbinds the slot, which is the way out. On a family whose file-transfer service over SSH
+  has a filter slot of its own, the SSH binding names the SSH slot alone, and a list bound to the
   file-transfer slot is not reported (`GAPS.md`, 2026-12-15). Migration: implement them, or stub
   each as `raise NotSupportedError("<what the family lacks>")` where the filter is a block of rules
   or policies of the binding's own. Proposal `docs/proposals/2026-12-11-reversible-writes.md` P13
   (reshaped by the two notes of 2026-12-15 to item P13: the pair names its slot, and any one service
   of a shared management slot names it), `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #124,
   #141; *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
-  `set_bound_list(binding, direction, list_name)`, the pair without *family*.
+  `set_bound_list(binding, direction, list_name)`, the pair without *family*. *line*: Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #TBD.
 - **protocol member** `testprotocols.access_lists:AccessLists.get_rule_table(binding: AclBinding,
   direction: AclDirection) -> list[TableRule]` — a new mandatory member; `AccessLists` is
   unreleased, so no released symbol changes. On a family that holds the rules of all interfaces in
@@ -1402,14 +1413,13 @@ their tags and PR history.
   `NotSupportedError` where it has no client for the protocol or its cited pages do not show
   whether an order exists, the message saying which; a family whose one list serves every
   service and holds one protocol only answers that protocol and refuses the other).
-  `set_server_order` takes every held server of the protocol once, refuses per value a held
-  server of it left out and a name held under the other protocol, and a name given twice is
-  `ValueError`. Migration: implement both, or stub each as
-  `raise NotSupportedError("AAA server order")`.
-  Proposal `docs/proposals/2026-12-11-reversible-writes.md` P10 (reshaped by the note of
-  2026-12-15 to item P10: the order is per protocol); PR #124;
-  *proposed as* `testprotocols.aaa_client:AaaClient.get_server_order()` /
-  `set_server_order(names)`.
+  `set_server_order` takes every held server of the protocol once, by its name or as a `ServerById`,
+  refuses per value a held server of it left out and one held under the other protocol, and a server
+  given twice is `ValueError`. Migration: implement both, or stub each as `raise
+  NotSupportedError("AAA server order")`. Proposal `docs/proposals/2026-12-11-reversible-writes.md`
+  P10 (reshaped by the note of 2026-12-15 to item P10: the order is per protocol); PR #124;
+  *proposed as* `testprotocols.aaa_client:AaaClient.get_server_order()` / `set_server_order(names)`.
+  `ServerById`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #TBD.
 - **model** `testprotocols.models:StaticRoute` (`destination_cidr`, `next_hop` renamed
   `gateway`, `interface`, `vrf`, `name`, `probe`, `distance`) — one record per next hop,
   effective at once with no deprecation period (a stated departure, the maintainer's decision
@@ -2094,17 +2104,18 @@ their tags and PR history.
 - **type alias and parameters** `testprotocols.operator_login:LoginSource`,
   `OperatorLogin.get_accounting`, `set_accounting` — the entries a driver written against `main`
   reads and takes. Old shape: `LoginSource = str | LocalAccounts`, `get_accounting(...) ->
-  list[str]`, `set_accounting(servers: list[str], ...)`. New shape: `LoginSource = str |
-  LocalAccounts | AaaProtocol | NoCheck`, `get_accounting(...) -> list[AccountingServer]`,
-  `set_accounting(servers: list[AccountingServer], ...)`, with `AccountingServer = str |
-  AaaProtocol`. No released version carries the old shape. Migration, for each order by itself:
-  report each entry in the form the device stores, a whole protocol as its `AaaProtocol` and
-  never as the names of its servers; refuse the form the family does not store per value
-  (`NotSupportedError`), naming the form it takes; refuse `NO_CHECK` per value where the family
-  has no such entry, and in another place than the last where it takes it only there; raise
-  `ValueError` for `LOCAL_ACCOUNTS` or `NO_CHECK` given to `set_accounting`. Proposal
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PR #144. *Temporary row: the
-  release PR removes it.*
+  list[str]`, `set_accounting(servers: list[str], ...)`. New shape: `LoginSource = str | ServerById
+  | LocalAccounts | DevicePassword | AaaProtocol | NoCheck`, `get_accounting(...) ->
+  list[AccountingServer]`, `set_accounting(servers: list[AccountingServer], ...)`, with
+  `AccountingServer = str | ServerById | AaaProtocol`. No released version carries the old shape.
+  Migration, for each order by itself: report each entry in the form the device stores, a whole
+  protocol as its `AaaProtocol` and never as the names of its servers; refuse the form the family
+  does not store per value (`NotSupportedError`), naming the form it takes; refuse `NO_CHECK` per
+  value where the family has no such entry, and in another place than the last where it takes it
+  only there; raise `ValueError` for `LOCAL_ACCOUNTS` or `NO_CHECK` given to `set_accounting`.
+  Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PR #144. `ServerById`
+  and `DevicePassword`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR
+  #TBD. *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.ospf:Ospf.list_ospf_processes`,
   `testprotocols.bgp:Bgp.list_bgp_processes`, `Bgp.set_device_router_id` — three new mandatory
   members: `list_ospf_processes() -> list[OspfProcess]` and `list_bgp_processes() ->
@@ -2348,12 +2359,12 @@ their tags and PR history.
   server has no name of its own, with `server_id`, `held_in`, `vrf` and `group_vrfs` (*Added*); the four
   members take `name: str | None = None` and the keyword-only `server_id: str | None = None`, exactly
   one of them (`ValueError` otherwise); `add_server` takes the keyword-only `vrf: str | None = None`. A
-  *name* two held servers carry is refused per value, naming their *server_id*. `get_server_order`
-  raises over a server of the protocol without a name that is not held in another object, and over two
-  of one name, and `set_server_order` then refuses. Migration: report every server and fill *server_id*
-  on each; select by it; refuse a *vrf* the family's server entry has no form for, and a change or a
-  removal of a server with *held_in* where the family documents no such write. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155.
+  *name* two held servers carry is refused per value, naming their *server_id*. An order holds a
+  server without a name, and each of two of one name, as a `ServerById`. Migration: report every
+  server and fill *server_id* on each; select by it; refuse a *vrf* the family's server entry has no
+  form for, and a change or a removal of a server with *held_in* where the family documents no such
+  write. Proposal `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155. The order:
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #TBD.
 - **field and protocol members** `testprotocols.models:NtpServer.vrf`,
   `testprotocols.ntp_config:NtpConfig.get_ntp_servers`, `set_ntp_servers` — an NTP server is identified
   by *host* and *vrf* together, and both members cover every routing instance, effective at once. Old
@@ -2484,11 +2495,12 @@ their tags and PR history.
   where the report gives none, a configured neighbour it leaves out included. Migration: return
   `None` in place of an invented number. Proposal
   `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
-- **model** `testprotocols.models:MemoryUtilization` — `free_bytes`, `cached_bytes` and
-  `shared_bytes` are `None` each by itself, at once (`docs/proposals/README.md`, "Change at once").
-  Old behaviour: the three reported together or not at all. New behaviour: each figure the device
-  prints is reported, and an estimate of what can be allocated is never `free_bytes`. Migration:
-  fill the figures the device prints and leave the others `None`. Proposal
+- **model** `testprotocols.models:MemoryUtilization` — `shared_bytes`, `cache_bytes` and
+  `available_bytes` are each `None` by itself where the device does not print the figure
+  (`free_bytes` is always a number), at once (`docs/proposals/README.md`, "Change at once"). Old
+  behaviour: the three reported together or not at all. New behaviour: each figure the device prints
+  is reported, and an estimate of what can be allocated is `available_bytes`, never `free_bytes`.
+  Migration: fill the figures the device prints and leave the others `None`. Proposal
   `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #TBD.
 - **parameter** `testprotocols.pcap_capture:PcapCapture.start_capture(duration_s)` — keyword-only,
   `int | None = None`: the time after which the device ends the capture by itself. Migration: accept
@@ -2769,90 +2781,96 @@ their tags and PR history.
   own deny-all element, an empty list removes the filter (whatever list the binding holds is
   unbound, whoever bound it; the objects carrying the driver's name mark are deleted, whoever
   created them; an object without the mark stays), and a binding open to unmatched traffic reads
-  back with a trailing allow rule for each part left open. Every rule the list holds is read in its
-  place with its own state (`SwitchAclRule.enabled`), a rule that is off included, and written with
-  the state given, at its place; the driver's closing element is written on, and read away only
-  while it is on and the binding's lists hold another rule (alone it is returned as the deny-all
-  rule it is); only the rules that are on decide whether the binding lets unmatched traffic through,
-  and a rule that is off neither opens nor closes it; a rule tied to a time range is returned with
-  the time range named in `SwitchAclRule.unreported_matches`, and a write that keeps the rule keeps
-  its time range. On a family with one rule table the list of an interface holds every rule that
-  applies to it, a rule that also filters other bindings marked `beyond_binding` and written like
-  the others, and `get_rule_table` returns every rule of that table that can match a binding's
-  traffic, in the device's order (`TableRule`, `RuleSource`); a family that binds lists refuses that member. The
-  closing element denies IPv6 neighbour discovery too, and the order between an IPv4 and an IPv6
-  rule decides no packet, so any is accepted. The bound list of one slot (the binding, the direction
-  and the address family, named by the caller) is read by `get_bound_list` (the device's own name of
-  the list, whoever bound it; `None` where the slot holds none; it raises naming them where the slot
-  holds more than one list) and written by `set_bound_list` (an existing list, `KeyError` where the
-  device holds none of that name; `None` unbinds whatever list the slot holds and deletes it only
-  where it carries the driver's mark and no binding names it; every other slot untouched); a family
-  whose filter is a block of rules of the binding's own refuses both. `SwitchAcl` keeps the released
-  `str` binding. design `docs/architecture/managed-router-protocol-design.md` M6, M113; Proposal
+  back with a trailing allow rule for each part left open (for a missing or empty list only where
+  the family documents, or a device shows, that the traffic passes, else the read raises). Every
+  rule the list holds is read in its place with its own state (`SwitchAclRule.enabled`), a rule that
+  is off included, and written with the state given, at its place; the driver's closing element is
+  written on, and read away only while it is on and the binding's lists hold another rule (alone it
+  is returned as the deny-all rule it is); only the rules that are on decide whether the binding
+  lets unmatched traffic through, and a rule that is off neither opens nor closes it; a rule tied to
+  a time range is returned with the time range named in `SwitchAclRule.unreported_matches`, and a
+  write that keeps the rule keeps its time range. On a family with one rule table the list of an
+  interface holds every rule that applies to it, a rule that also filters other bindings marked
+  `beyond_binding` and written like the others, and `get_rule_table` returns every rule of that
+  table that can match a binding's traffic, in the device's order (`TableRule`, `RuleSource`); a
+  family that binds lists refuses that member. The closing element denies IPv6 neighbour discovery
+  too, and the order between an IPv4 and an IPv6 rule decides no packet, so any is accepted. The
+  bound list of one slot (the binding, the direction and the address family, named by the caller) is
+  read by `get_bound_list` (the device's own name of the list, whoever bound it; `None` where the
+  slot holds none; it raises naming them where the slot holds more than one list) and written by
+  `set_bound_list` (an existing list, `KeyError` where the device holds none of that name; `None`
+  unbinds whatever list the slot holds and deletes it only where it carries the driver's mark and no
+  binding names it; every other slot untouched); a family whose filter is a block of rules of the
+  binding's own refuses both. `SwitchAcl` keeps the released `str` binding. design
+  `docs/architecture/managed-router-protocol-design.md` M6, M113; Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P10; Proposal
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #66, #115, #124, #132, #141, #145.
+  A missing or empty list: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR
+  #TBD.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
-  filters it on its own (a device with a shared slot refuses it). The constraints (a VLAN id 1
-  to 4094, a non-reserved interface name) are stated; a driver refuses another value.
-  `ManagementService`: `FTP` and `TFTP` added, file services a device may accept; a family with
-  no filter slot for one refuses that binding per value.
-  Design `docs/architecture/managed-router-protocol-design.md` M6;
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P16 (`FTP` and `TFTP` added);
-  PRs #66, #115.
+  filters it on its own (a device with a shared slot refuses it), and `ManagementBinding(line=...)`
+  the remote-login lines named. The constraints (a VLAN id 1 to 4094, a non-reserved interface name)
+  are stated; a driver refuses another value. `ManagementService`: `FTP` and `TFTP` added, file
+  services a device may accept; a family with no filter slot for one refuses that binding per value.
+  Design `docs/architecture/managed-router-protocol-design.md` M6; Proposal
+  `docs/proposals/2026-12-04-managed-router-scope.md` P16 (`FTP` and `TFTP` added); PRs #66, #115.
+  *line*: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #TBD.
 - **capability protocol** `testprotocols.operator_login:OperatorLogin` — login order with local
-  fallback, command authorization and accounting over `AaaClient` server names, whole protocols
-  and the local accounts; a source is a `LoginSource = str | LocalAccounts | AaaProtocol |
-  NoCheck`, whose enums are plain `Enum`s and never equal a server name: `LOCAL_ACCOUNTS`, an
-  `AaaProtocol` for every server of the protocol the device holds switched on, and `NO_CHECK`,
-  which admits without a check. Each entry is reported in the form the device stores; a family
-  whose order names protocols only refuses a server name per value, one whose order names
-  servers only refuses an `AaaProtocol`. `[LOCAL_ACCOUNTS]` is the local-only order of both
-  order members, and an empty order is invalid (`ValueError` before any device I/O). On a family
-  that copies a server's registry entry, a later `AaaClient.update_server` does not reach the
-  copy, and the caller re-issues the write; on a family whose command authorization follows the
-  login order, `set_command_authorization` accepts only the order the held login order implies.
-  The order applies to operators of every privilege level the family authorises separately; the
-  member sets where commands are authorised, never which level, class or profile an operator
-  holds. Accounting is read and written per `AccountingScope` (`SESSIONS` or `COMMANDS`, the
-  required keyword `scope`), over `AccountingServer = str | AaaProtocol`; with `SESSIONS`
-  `level` is `None`, and `[]` ends the accounting of the scope and leaves the other as held. The
-  per-level members take a required keyword-only `level` (`int | None`, no default; `None`
-  states every level and is the only value on a family without levels), and a read with
-  `level=None` where the levels hold different orders raises naming the levels, no longer
-  reporting that of the top privilege level. `None` is the order of "nothing configured" where
-  that is a state of its own (`get_login_order` and `get_command_authorization` return
-  `list[LoginSource] | None`, and the order writes take `None` to return to it; `[]` stays a
+  fallback, command authorization and accounting over `AaaClient` servers, by name or by
+  `ServerById`, whole protocols and the local accounts; a source is a `LoginSource = str |
+  ServerById | LocalAccounts | DevicePassword | AaaProtocol | NoCheck`, whose enums are plain
+  `Enum`s and never equal a server name: `LOCAL_ACCOUNTS` and two more members of `LocalAccounts`,
+  `DevicePassword.PRIVILEGED`, an `AaaProtocol` for every server of the protocol the device holds
+  switched on, and `NO_CHECK`, which admits without a check. Each entry is reported in the form the
+  device stores; a family whose order names protocols only refuses a server name per value, one
+  whose order names servers only refuses an `AaaProtocol`. `[LOCAL_ACCOUNTS]` is the local-only
+  order of both order members, and an empty order is invalid (`ValueError` before any device I/O).
+  On a family that copies a server's registry entry, a later `AaaClient.update_server` does not
+  reach the copy, and the caller re-issues the write; on a family whose command authorization
+  follows the login order, `set_command_authorization` accepts only the order the held login order
+  implies, with the local accounts as `LOCAL`. The order applies to operators of every privilege
+  level the family authorises separately; the member sets where commands are authorised, never which
+  level, class or profile an operator holds. Accounting is read and written per `AccountingScope`
+  (`SESSIONS` or `COMMANDS`, the required keyword `scope`), over `AccountingServer = str |
+  ServerById | AaaProtocol`; with `SESSIONS` `level` is `None`, and `[]` ends the accounting of the
+  scope and leaves the other as held. The per-level members take a required keyword-only `level`
+  (`int | None`, no default; `None` states every level and is the only value on a family without
+  levels), and a read with `level=None` where the levels hold different orders raises naming the
+  levels, no longer reporting that of the top privilege level. `None` is the order of "nothing
+  configured" where that is a state of its own (`get_login_order` and `get_command_authorization`
+  return `list[LoginSource] | None`, and the order writes take `None` to return to it; `[]` stays a
   `ValueError`). Four members are added: `get_aaa_model_enabled`, `set_aaa_model_enabled` (the
   device-wide AAA model switch: its state where the family holds it; `None`, the write refusing,
-  where the family's cited pages establish that it has none; where they neither show the switch
-  nor establish its absence, both members raise `NotSupportedError`; the three order writes
-  neither switch it on nor are refused over it: the switch is a setting of its own; switching it
-  off is allowed whatever orders are held where the cited pages show the form, and refused per
-  value only where they document switching back on as unsupported, the member's own undo),
-  `get_remote_login_auth`, `set_remote_login_auth` (the mode of each remote-login line, a
-  whole-set write keyed by line name; `set_login_order` does not switch the lines, and is not
-  refused while a line does not use the login order: how a line authenticates is the line's own
-  setting). The login order's server flags and switch are written for the servers it names and
-  taken away from a server it leaves out, and where the login order and the server order of a
-  protocol (`AaaClient.set_server_order`) are one device list, both writes are sent, both reads
-  agree afterwards, and the driver states the shared place. Three types are added in
+  where the family's cited pages establish that it has none; where they neither show the switch nor
+  establish its absence, both members raise `NotSupportedError`; the three order writes neither
+  switch it on nor are refused over it: the switch is a setting of its own; switching it off is
+  allowed whatever orders are held where the cited pages show the form, and refused per value only
+  where they document switching back on as unsupported, the member's own undo),
+  `get_remote_login_auth`, `set_remote_login_auth` (the mode of each remote-login line, a whole-set
+  write keyed by line name; `set_login_order` does not switch the lines, and is not refused while a
+  line does not use the login order: how a line authenticates is the line's own setting). The login
+  order's server flags and switch are written for the servers it names and taken away from a server
+  it leaves out, and where the login order and the server order of a protocol
+  (`AaaClient.set_server_order`) are one device list, both writes are sent, both reads agree
+  afterwards, and the driver states the shared place. Three types are added in
   `testprotocols.models.router`, exported from `testprotocols.models`: `RemoteLoginAuth`, the
-  request enum (`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`, `AS_HELD`; `LOCAL_ACCOUNTS`
-  a line that itself checks the device's local user table, whatever the login order holds,
-  `LOGIN_ORDER` a line that follows the login order), `RemoteLoginAuthKind`, the result enum
-  (the same four, `OWN_ORDER`, a line that uses a login order of its own, and `UNKNOWN`), and
+  request enum (`LOGIN_ORDER`, `PASSWORD`, `LOCAL_ACCOUNTS`, `NONE`, `AS_HELD`; `LOCAL_ACCOUNTS` a
+  line that itself checks the device's local user table, whatever the login order holds,
+  `LOGIN_ORDER` a line that follows the login order), `RemoteLoginAuthKind`, the result enum (the
+  same four, `OWN_ORDER`, a line that uses a login order of its own, and `UNKNOWN`), and
   `RemoteLoginLine` (`line`, `auth`), frozen. Design
   `docs/architecture/managed-router-protocol-design.md` M36, M66, M72; Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P11,
   `docs/proposals/2026-12-11-reversible-writes.md` P8,
   `docs/proposals/2026-12-18-own-state-per-object.md` P15,
   `docs/proposals/2026-12-24-driver-rules.md` P5,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10, P11; PRs #66, #115, #124,
-  #132, #141, #144.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10, P11; PRs #66, #115, #124, #132,
+  #141, #144. `ServerById`, `DevicePassword` and the two more local members: Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #TBD.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -3090,32 +3108,35 @@ their tags and PR history.
   it back (`None` when none is configured; an export held switched off is configured and reads
   as its record with `enabled=False`, never `None`). `enabled=False` writes the export held
   switched off, and a family whose export has no such switch refuses it per value.
-  `set_flow_export(None)` also takes away the collector port and source address an earlier write
-  set and returns the device-wide record fields to the device's documented default. `interfaces`
-  are those whose received (ingress) traffic is exported, an empty tuple an export that is held
-  and that no interface feeds (refused per value where the family cannot hold it) and an
-  interface the device does not hold `KeyError` before any write; `source` or `sampling_rate`
-  `None` on a write sets the device's default, and the read reports the rate in effect, `1`
-  where every packet is counted, and `None` only where the family holds the rate on the
+  `set_flow_export(None)` also takes away the collector port and the source, in either form, an
+  earlier write set and returns the device-wide record fields to the device's documented default.
+  `interfaces` are those whose received (ingress) traffic is exported, an empty tuple an export that
+  is held and that no interface feeds (refused per value where the family cannot hold it) and an
+  interface the device does not hold `KeyError` before any write; no source in either form, or
+  `sampling_rate` `None`, on a write sets the device's default, and the read reports the rate in
+  effect, `1` where every packet is counted, and `None` only where the family holds the rate on the
   interface and none feeds the export; a protocol, sampling rate or interface subset the family
   cannot set is refused per value; a rejected step raises naming it, and the driver puts nothing
   back. sFlow is not a member, and there is no flow-cache read. Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P13,
   `docs/proposals/2026-12-11-reversible-writes.md` P1; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9,
-  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #124, #132, #144.
+  `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #124, #132, #144. The
+  source by its interface: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR
+  #TBD.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
-  `source`, `sampling_rate`; `enabled: bool = True`, keyword-only, last, the export's own switch
-  as configured, that of the record's collector: `False` the device holds the export to it
-  switched off by its own setting, `True` otherwise, also on a family whose export has no such
-  setting; a device-wide flow service is not the export's), frozen. An empty `interfaces` is an
-  export no interface feeds, never every interface (removal is `set_flow_export(None)`); a
-  `collector_port` of 0 is a caller error (`ValueError`). Proposal
-  `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
+  `source`, `sampling_rate`, and keyword-only `source_interface`, the interface whose address the
+  packets carry; `enabled: bool = True`, keyword-only, the export's own switch as configured, that
+  of the record's collector: `False` the device holds the export to it switched off by its own
+  setting, `True` otherwise, also on a family whose export has no such setting; a device-wide flow
+  service is not the export's), frozen. An empty `interfaces` is an export no interface feeds, never
+  every interface (removal is `set_flow_export(None)`); a `collector_port` of 0 is a caller error
+  (`ValueError`). Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #132, #144.
+  `source_interface`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR #TBD.
 - **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
   absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
@@ -3171,8 +3192,12 @@ their tags and PR history.
   `testprotocols.models.router`: the access level (`READ_ONLY`, `READ_WRITE`), and one community
   (`name`, a `Secret` left out of `repr`; `access`; `allowed_sources`, CIDRs,
   `()` = the device holds no list for it; `enabled`, keyword-only, default `True`: the community's own
-  administrative state), frozen.
-  Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P17, `docs/proposals/2026-12-11-reversible-writes.md` P10, `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #115, #124, #132.
+  administrative state; `view` and `sources_cover`, keyword-only: the MIB view it is limited to, and
+  which requests the sources cover), frozen. Proposal
+  `docs/proposals/2026-12-04-managed-router-scope.md` P17,
+  `docs/proposals/2026-12-11-reversible-writes.md` P10,
+  `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #115, #124, #132. `view` and
+  `sources_cover`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P1; PR #TBD.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
   data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
   (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
@@ -3270,16 +3295,16 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — `admin_stopped: bool | None = None`,
   after `uptime_start`: `True` where the family reports the session stopped by configuration
-  (the neighbour shut down), `False` where it reports that it is not, `None` where the family
-  does not publish it. Filled from the device's operational report for the session (a state
-  word or a flag), never from a configured setting and never from the FSM state; the neighbour's
-  own administrative setting is `BgpNeighbor.enabled`, and neither is read from the other.
-  "Shut, not failing" is `state is IDLE` and `admin_stopped is True`. The field
+  (the neighbour shut down), `False` where it reports that it is not, `None` where the family does
+  not publish it or the report leaves the neighbour out. Filled from the device's operational report
+  for the session (a state word or a flag), never from a configured setting and never from the FSM
+  state; the neighbour's own administrative setting is `BgpNeighbor.enabled`, and neither is read
+  from the other. "Shut, not failing" is `state is IDLE` and `admin_stopped is True`. The field
   `admin_stopped_basis` and the enum `AdminStopBasis` of earlier drafts of this release are not
-  shipped. Migration: none.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8;
-  Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13;
-  Proposal `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #132.
+  shipped. Migration: none. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; Proposal
+  `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; Proposal
+  `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #132. A neighbour the report
+  leaves out: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
 - **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
   `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
   `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
@@ -3676,10 +3701,11 @@ their tags and PR history.
   decides the notice. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P8; PR
   #144.
 - **enums** `testprotocols.operator_login:NoCheck`, `AccountingScope` — with the constant
-  `NO_CHECK` and the alias `AccountingServer = str | AaaProtocol`, exported from
+  `NO_CHECK` and the alias `AccountingServer = str | ServerById | AaaProtocol`, exported from
   `testprotocols`: the login or authorization entry that admits without a check, and what an
-  accounting record reports. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md`
-  P9, P10; PR #144.
+  accounting record reports. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P9,
+  P10; PR #144. `ServerById`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR
+  #TBD.
 - **field** `testprotocols.models:AaaServerConfig.acct_secret` — `Secret | None = None`,
   keyword-only, left out of `repr`: the accounting secret where it is another one than `secret`;
   `None` means that `secret` serves both. Proposal
@@ -4704,11 +4730,6 @@ their tags and PR history.
   `docs/proposals/2026-12-27-lan-and-routing-records.md` P1; Proposal
   `docs/proposals/2026-12-27-probes-and-routes-shown.md` P2; Proposal
   `docs/proposals/2026-12-27-servers-channels-bindings.md` P2 to P5; PR #155.
-- **docstring** `testprotocols.operator_login:OperatorLogin` — an order that holds a server without
-  a name, or one whose name two held servers carry, cannot be stated by names: its read raises the
-  no-acknowledgement error, naming the *server_id*. Text only. Proposal
-  `docs/proposals/2026-12-27-servers-channels-bindings.md` P1, its "Design delta (2026-12-27)"; PR
-  #155.
 - **docstrings** `testprotocols.firewall_zones:FirewallZones.set_zone_defaults`,
   `testprotocols.nat_rules:NatRules.set_outbound_rules`, `set_uplink_translation` — the sentence
   that both reads agree after either write is removed, because it was not so: a zone's *masquerade*
@@ -4739,8 +4760,12 @@ their tags and PR history.
 - **behaviour** driver-facing rules — `docs/archetypes/README.md`: "Acknowledged calls" says what a
   driver does with a message the device prints into a session and with a warning beside an applied
   line; "Undo", on removals, that one sentence of the documentation for the whole command line is a
-  cited removal form; "Secrets", that the same clear secret may be sent again. Text only; no
-  signature changes. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
+  cited removal form; "Secrets", that the same clear secret may be sent again; "Shared-object scope"
+  gains a fifth exception, a DHCP change after which the server would start or stop serving another
+  interface, and says at its first that a held policy of the limit's own kind that states no limit
+  is not such an object; "No side effects" gains a second exception, a probe configured for the
+  duration of a reachability check. Text only; no signature changes. Proposal
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
 - **docstrings** `testprotocols.reachability_probe:ReachabilityProbe.get_probe_state`, `set_probe`,
   `testprotocols.network_probe:NetworkProbe.tcp_can_connect`, `udp_can_reach`,
   `testprotocols.firewall_zones:FirewallZones.remove_forwarding`, `add_zone`,
@@ -5427,9 +5452,10 @@ their tags and PR history.
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
 - **field** `testprotocols.models:BgpPeerStatus.admin_stopped` — a test that read
   `BgpSessionState.UNKNOWN` as "shut" reads `admin_stopped`: "shut, not failing" is
-  `state is BgpSessionState.IDLE` and `admin_stopped is True`, and `None` means the family does
-  not publish the stop.
-  Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #122.
+  `state is BgpSessionState.IDLE` and `admin_stopped is True`, and `None` means the family does not
+  publish the stop, or its report leaves the neighbour out. Proposal
+  `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #122. A neighbour the report leaves out:
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — a
   reader moves to `get_vpn_session_metrics` before the removal and selects the records it
   needs by key, a per-uplink figure by `name is None`; a test of the deprecated read on a
@@ -5990,8 +6016,8 @@ their tags and PR history.
 - **field** `testprotocols.models:BgpPeerStatus.remote_as` — handle `None`: a configured neighbour
   the device's report leaves out has no number. No `testoperations` operation reads the field.
   Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
-- **fields** `testprotocols.models:MemoryUtilization.free_bytes`, `cached_bytes`, `shared_bytes` —
-  check each figure you use: one that is given no longer says that the other two are. Proposal
+- **fields** `testprotocols.models:MemoryUtilization.shared_bytes`, `cache_bytes`, `available_bytes`
+  — check each figure you use: one that is given no longer says that the other two are. Proposal
   `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #TBD.
 - **type aliases** `testprotocols.operator_login:LoginSource`,
   `testprotocols.operator_login:AccountingServer` — an order that was read can hold a `ServerById`,

@@ -600,7 +600,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   The write is refused with `NotSupportedError`, nothing is sent, and the
   message names what occupies the slot, so that the caller can clear it first.
   *Why:* the driver's own command would destroy an object the caller did not
-  name. Second, one management service on a list several services share
+  name. A held policy of the kind `TrafficShaping.set_uplink_bandwidth` itself
+  writes, which states no limit, is not such an object: its content cannot be
+  told as a limit, and the write raises the no-acknowledgement error ("Which
+  error"). Second, one management service on a list several services share
   (`AccessLists.set_acl`): every list ends by denying everything else, so a
   list meant for one service would cut off the others, possibly the test's own
   connection.
@@ -632,6 +635,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   is bound to the whole switch no port list avoids it, and the refusal says so,
   since it has no way out to name ("Refusal grounds"). *Why:* the ground of the
   first.
+
+  Fifth, a DHCP change after which the server would start or stop serving
+  another interface (`InterfaceDhcp.set_interface_dhcp`). The write is refused
+  per value, naming that interface, as the removal is. *Why:* the ground of
+  the first: the driver's own command would start or stop a service the caller
+  did not name.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
@@ -1129,7 +1138,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
      object follows (`StaticRoutes.add_static_route`). The driver creates the object: no
      function of the contract does, and a refusal would leave the probe unusable. The
      exception covers rules 2 and 3 too: the object has no read and no removal of its own, and
-     `ReachabilityProbe.remove_probe` is its way back.
+     `ReachabilityProbe.remove_probe` is its way back. A second stated exception: where the
+     family has no command for a reachability check, `NetworkProbe` may configure a probe
+     for the duration of the call. The driver takes a number or name nothing holds, and
+     removes the probe whatever ends the call.
   5. A family may need several steps to reach what other families reach in one. The function
      then sends those steps: together they are its one operation, and none of them is a restore
      of earlier state. One stated exception: switching a remote-login line to the password it

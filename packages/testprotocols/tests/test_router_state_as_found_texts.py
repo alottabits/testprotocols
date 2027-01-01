@@ -75,7 +75,10 @@ _TRACKING = (
 _PROBE_MAY_BE_CONFIGURED = (
     "Where the family has no command for it, a probe may be configured for its duration; the "
     "driver then takes a number or name nothing holds and removes the probe whatever ends the "
-    "call. Where the command is a client of an application, the far end sees a client connect."
+    "call."
+)
+_CLIENT_CONNECTS = (
+    " Where the command is a client of an application, the far end sees a client connect."
 )
 _ONE_INSTANCE = (
     "the switch covers the default instance, and raises where the same container is active in "
@@ -107,7 +110,9 @@ _ONE_INSTANCE = (
         (
             7,
             "network_probe:NetworkProbe.tcp_can_connect",
-            "The driver sends no data of its own on the connection. " + _PROBE_MAY_BE_CONFIGURED,
+            "The driver sends no data of its own on the connection. "
+            + _PROBE_MAY_BE_CONFIGURED
+            + _CLIENT_CONNECTS,
         ),
         (7, "network_probe:NetworkProbe.udp_can_reach", _PROBE_MAY_BE_CONFIGURED),
         (
@@ -233,7 +238,10 @@ _ONE_INSTANCE = (
         (
             23,
             "traffic_shaping:TrafficShaping.set_uplink_bandwidth",
-            "A write over a policy that is no limit raises the no-acknowledgement error.",
+            "A write over a held policy of the kind this member writes that states no limit (one "
+            "that drops everything, say) raises the no-acknowledgement error: its content cannot "
+            "be told as a limit. A policy of another function in the slot is refused per value, "
+            'naming it (``docs/archetypes/README.md``, "Shared-object scope").',
         ),
         (
             24,
@@ -277,10 +285,16 @@ def test_p12_the_docstrings(row: int, path: str, text: str) -> None:
         (6, "reachability_probe:ReachabilityProbe.set_probe", "Such a rest is listed, and"),
         (7, "network_probe:NetworkProbe.tcp_can_connect", "read-only"),
         (7, "network_probe:NetworkProbe.tcp_can_connect", "without side effects"),
+        (7, "network_probe:NetworkProbe.udp_can_reach", "a client connect"),
         (9, "models.switch:LinkAggregationGroup", "any *mode* is accepted"),
         (12, "aaa_client:AaaClient.test_server_reachable", "any other response"),
         (17, "access_lists:AccessLists.set_acl", "the same traffic treatment"),
         (17, "access_lists:AccessLists.set_acl", "Writing back a deny-all list"),
+        (
+            23,
+            "traffic_shaping:TrafficShaping.set_uplink_bandwidth",
+            "A write over a policy that is no limit",
+        ),
         (24, "routed_interfaces:RoutedInterfaces.set_interface", "does not stop the client"),
     ],
 )
@@ -293,6 +307,52 @@ def test_p12_the_port_listing_stays_as_released() -> None:
 
 
 # --- beside the table ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("row", "rule", "text"),
+    [
+        (
+            18,
+            "Shared-object scope",
+            "Fifth, a DHCP change after which the server would start or stop serving another "
+            "interface (`InterfaceDhcp.set_interface_dhcp`). The write is refused per value, "
+            "naming that interface, as the removal is. *Why:* the ground of the first: the "
+            "driver's own command would start or stop a service the caller did not name.",
+        ),
+        (
+            23,
+            "Shared-object scope",
+            "A held policy of the kind `TrafficShaping.set_uplink_bandwidth` itself writes, which "
+            "states no limit, is not such an object: its content cannot be told as a limit, and "
+            'the write raises the no-acknowledgement error ("Which error").',
+        ),
+        (
+            7,
+            "No side effects",
+            "A second stated exception: where the family has no command for a reachability check, "
+            "`NetworkProbe` may configure a probe for the duration of the call. The driver takes a "
+            "number or name nothing holds, and removes the probe whatever ends the call.",
+        ),
+    ],
+)
+def test_p12_the_rules_a_row_is_an_exception_to(row: int, rule: str, text: str) -> None:
+    assert text in _rule(rule), row
+
+
+def test_p2_the_implied_command_authorization_names_the_local_accounts_as_local() -> None:
+    assert (
+        "accepts only the order the held login order implies and refuses another per value. In "
+        "that order the local accounts are ``LOCAL``, also where the login order holds "
+        "``ALSO_AFTER_REFUSAL``."
+    ) in _doc("operator_login:OperatorLogin.set_command_authorization")
+
+
+def test_p3_any_held_server_may_be_named_by_its_identifier() -> None:
+    assert (
+        "On a write a ``ServerById`` may name any held server; one the device does not hold raises "
+        "``KeyError`` first"
+    ) in _doc("models.radius:ServerById")
 
 
 def test_p3_a_name_two_held_servers_carry_is_refused_on_a_write() -> None:

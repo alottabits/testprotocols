@@ -6967,9 +6967,12 @@ stay open, each with the behaviour it states until it is made.
   and none on another, 1 is not restricted by an empty list, and 1 does not
   say. Writing back an open list sends nothing and leaves the open part as
   held. *Zones* (row 13): 1 family holds its zones in a named container, which
-  no member creates. No row is added to §12: `get_login_after_refusal` and
-  `commit_image` extend the protocols of rows M36 and M26, and every other
-  change is a field, a parameter, a value or a text of a placed member.
+  no member creates. Rows 4 to 7, 11, 14, 15, 18 and 21 to 26 also change texts
+  of members this archetype composes; the table of P12 and the proposal's
+  "Outcome — the implementation" hold them. No row is added to §12:
+  `get_login_after_refusal` and `commit_image` extend the protocols of rows M36
+  and M26, and every other change is a field, a parameter, a value or a text of
+  a placed member.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

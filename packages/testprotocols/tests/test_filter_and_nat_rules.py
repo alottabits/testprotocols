@@ -377,7 +377,9 @@ def test_p1_adds_no_exception_to_the_shared_object_scope() -> None:
     scope = scope[: scope.index("- **Asynchronous read.**")]
     assert "Third, one routing process" in scope
     assert "Fourth, a port that holds a QoS rule list" in scope
-    assert "Fifth" not in scope
+    # Of a later proposal (router state as found, P12, row 18), and about DHCP.
+    assert "Fifth, a DHCP change" in scope
+    assert "Sixth" not in scope
     assert "beyond_binding" not in scope
 
 

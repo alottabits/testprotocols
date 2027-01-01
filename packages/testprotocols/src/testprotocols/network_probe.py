@@ -94,7 +94,7 @@ class NetworkProbe(Protocol):
 
         Where the family has no command for it, a probe may be configured for its duration; the
         driver then takes a number or name nothing holds and removes the probe whatever ends the
-        call. Where the command is a client of an application, the far end sees a client connect.
+        call.
 
         A host name the device cannot resolve raises, as ``icmp_can_reach`` states.
         """

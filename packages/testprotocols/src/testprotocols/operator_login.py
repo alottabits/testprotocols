@@ -214,13 +214,14 @@ class OperatorLogin(Protocol):
         family authorises separately. ``None`` as *order* removes the configured order for the
         scope and returns to "nothing configured" where that is a state of its own on the family.
 
-        ``[]`` stays a ``ValueError`` before any device I/O; ``[LOCAL_ACCOUNTS]`` stays an
-        explicit local-only order. A family on which the device applies a default order when none
-        is configured refuses ``None`` per value: the default order is written back explicitly,
-        which reads the same. Where it is not yet established that "nothing configured" is a state
-        of its own on the family, ``None`` is refused per value. A family on which command
-        authorization follows the login order accepts only the order the held login order implies
-        and refuses another per value.
+        ``[]`` stays a ``ValueError`` before any device I/O; ``[LOCAL_ACCOUNTS]`` stays an explicit
+        local-only order. A family on which the device applies a default order when none is
+        configured refuses ``None`` per value: the default order is written back explicitly, which
+        reads the same. Where it is not yet established that "nothing configured" is a state of its
+        own on the family, ``None`` is refused per value. A family on which command authorization
+        follows the login order accepts only the order the held login order implies and refuses
+        another per value. In that order the local accounts are ``LOCAL``, also where the login
+        order holds ``ALSO_AFTER_REFUSAL``.
 
         On a family that copies a server's registry entry into this configuration, a later
         ``AaaClient.update_server`` does not reach the copy: the caller re-issues this write.
