@@ -79,7 +79,8 @@ Taken on 2027-01-01, before the first round:
   > names the held group that gives that view; where none does, or several do, it is refused per value, naming them. No
   > write changes or creates a group, since others can use it.
 
-- **Mechanism**: `defaulted field`. No existing field states a view (`reuse`).
+- **Mechanism**: `defaulted field`
+  No existing field states a view (`reuse`).
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `SnmpCommunity`; the 8 reference drivers of `SnmpAgent`, three of which raise over a view today.
 - **Neutrality evidence**:
@@ -137,8 +138,9 @@ Taken on 2027-01-01, before the first round:
   > the privileged level. An operator it admits has no name of their own. The contract does not read or write the
   > password. A plain ``Enum``: it never compares equal to a server name.
 
-- **Mechanism**: `extend`. The union gains members. A test that matches on every kind of source meets three more. No
-  lower rung fits: the order is a list of this union.
+- **Mechanism**: `extend`
+  The union gains members. A test that matches on every kind of source meets three more. No lower rung fits: the order
+  is a list of this union.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `LoginSource`, `OperatorLogin` (login and command-authorization orders); 8 reference drivers. Callers
   on Junos and SR OS that write `LOCAL_ACCOUNTS` behind a server write `LocalAccounts.ALSO_AFTER_REFUSAL`.
@@ -195,7 +197,8 @@ Taken on 2027-01-01, before the first round:
   a name … naming the *server_id*", becomes: "A server without a name, and each of two held servers that carry one
   name, is stated as a ``ServerById``." It holds for every order of the class: `AccountingServer`, the type of an entry
   of `get_accounting` and `set_accounting`, takes ``ServerById`` too.
-- **Mechanism**: `extend`. The element type widens. A plain string could be a name as well as an identifier.
+- **Mechanism**: `extend`
+  The element type widens. A plain string could be a name as well as an identifier.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `AaaClient`, `LoginSource`, `AccountingServer`, `OperatorLogin`; the 17 reference drivers of
   `AaaClient`, most by annotation only, and the 8 of `OperatorLogin`.
@@ -224,7 +227,7 @@ Taken on 2027-01-01, before the first round:
   > those lines, beside a *line*, is refused per value. So is every *line* on a family that binds its lists for the
   > whole device.
 
-- **Mechanism**: `defaulted field`.
+- **Mechanism**: `defaulted field`
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: every member that takes an `AclBinding`; drivers of `AccessLists`. Six of the eight refuse a value.
 - **Neutrality evidence**: per line range on Cisco IOS XE (`access-class` under `line vty`) and Huawei VRP (`acl` under
@@ -244,7 +247,8 @@ Taken on 2027-01-01, before the first round:
   > after all, and ``PortStatus`` reports the result. A family that cannot hold the port without a speed, or without a
   > duplex mode, refuses that per value, naming the one it needs.
 
-- **Mechanism**: `extend`. A combination that was a caller error becomes a value. No field changes.
+- **Mechanism**: `extend`
+  A combination that was a caller error becomes a value. No field changes.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `PortLinkConfig`; 13 reference drivers.
 - **Neutrality evidence**:
@@ -283,7 +287,8 @@ Taken on 2027-01-01, before the first round:
   > A configured neighbour that the device's report leaves out is listed with ``state`` ``UNKNOWN`` and ``None`` for
   > every figure. This is the one use of ``UNKNOWN`` besides a word the driver does not recognise.
 
-- **Mechanism**: `extend`. A consumer that calculates with *remote_as* has to handle `None`.
+- **Mechanism**: `extend`
+  A consumer that calculates with *remote_as* has to handle `None`.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `BgpPeerStatus`, `Bgp`; 18 reference drivers; consumers of *remote_as*.
 - **Neutrality evidence**: RouterOS documents that a disabled connection leaves the list. IOS XE and VRP list a
@@ -308,8 +313,8 @@ Taken on 2027-01-01, before the first round:
   > form it does not have per value, naming the other. A read gives the form the device holds and derives neither from
   > the other.
 
-- **Mechanism**: `defaulted field`. `reuse` fails: an address is not an interface name, and deriving one is excluded
-  ("Nothing derived").
+- **Mechanism**: `defaulted field`
+  `reuse` fails: an address is not an interface name, and deriving one is excluded ("Nothing derived").
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `FlowExportConfig`; 8 reference drivers.
 - **Neutrality evidence**: interface only: IOS XE, OneOS 6, Comware (NetStream). Both: VRP, SR OS. Address only:
@@ -337,8 +342,8 @@ Taken on 2027-01-01, before the first round:
   > one is not changed, and so a TACACS+ entry never is: the ``ValueError`` of an *acct_port* there is for a number. A
   > family whose entry always has an accounting port refuses it per value.
 
-- **Mechanism**: `extend`. ``None`` and ``0`` are taken: the first means "no change", the second is a port a caller can
-  only mean by mistake.
+- **Mechanism**: `extend`
+  ``None`` and ``0`` are taken: the first means "no change", the second is a port a caller can only mean by mistake.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `AaaClient`; 17 reference drivers, most by annotation and a refusal.
 - **Neutrality evidence**: VRP and Comware remove the accounting server by `undo`; FortiOS has a switch on its
@@ -362,7 +367,8 @@ Taken on 2027-01-01, before the first round:
   > capture has no time limit refuses a value per value: the driver never ends the capture in the device's place.
   > ``stop_capture`` is accepted after the capture has ended by itself and gives the same file.
 
-- **Mechanism**: `extend`. Every implementer of the protocol gets the argument.
+- **Mechanism**: `extend`
+  Every implementer of the protocol gets the argument.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `PcapCapture` and all its implementers, servers and clients included.
 - **Neutrality evidence**: IOS XE `limit duration`, OneOS 6 `limit duration` (0: none), VRP `time-out` (1 to 300 s; 60
@@ -381,7 +387,8 @@ Taken on 2027-01-01, before the first round:
   > without swapping) are each ``None`` where the device prints no such figure. An estimate that counts memory the
   > device can take back is *available_bytes*, never *free_bytes*, where the device also prints the free memory.
 
-- **Mechanism**: `extend`. A consumer that checks one of the three and uses another has to check each.
+- **Mechanism**: `extend`
+  A consumer that checks one of the three and uses another has to check each.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `MemoryUtilization`; the OneOS 6 and SR OS reference drivers.
 - **Neutrality evidence**: OneOS 6 prints total, free, cached, buffers and the estimate. SR OS prints an available
@@ -446,8 +453,8 @@ Taken on 2027-01-01, before the first round:
   > *next_boot* is the image a restart gives now. Between an activation and its commit that is the committed image,
   > while *running* is the activated one.
 
-- **Mechanism**: `extend`, in the text. A new member for the commit (rung 6) would stand beside `finalize_boot`, whose
-  purpose it is.
+- **Mechanism**: `extend`
+  In the text only. A new member for the commit (rung 6) would stand beside `finalize_boot`, whose purpose it is.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `DeviceLifecycle`, `SoftwareImage`. No reference driver changes its behaviour in the `feat:` PR.
 - **Neutrality evidence**:
@@ -495,7 +502,8 @@ Taken on 2027-01-01, before the first round:
   | 25 | `PortStatus` | `get_port_status`: "Return the status of interface *name*, a physical port or a logical interface (for example a loopback, a bridge or VLAN interface, a sub-interface, a tunnel or a bundle). Raises ``KeyError`` if absent. A family that publishes no status for a logical interface refuses it per value." `list_port_status`: "Return the status of every physical port. A logical interface is not listed." |
   | 26 | `AaaClient.add_server` | **Added**: "An address and port that a held server of the protocol already has, in the same instance, is refused per value, naming that server, on a family that cannot hold both." |
 
-- **Mechanism**: `extend`, texts only. Rows 5, 16, 17, 18 and 25 change what some drivers have to do.
+- **Mechanism**: `extend`
+  Texts only. Rows 5, 16, 17, 18 and 25 change what some drivers have to do.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: the members named; the reference drivers that state the old text.
 - **Neutrality evidence**: rows 1 and 2: IOS XE and OneOS 6, seen on devices. Row 3: OneOS 6 states it for its command
