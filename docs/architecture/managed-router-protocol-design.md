@@ -6981,6 +6981,44 @@ stay open, each with the behaviour it states until it is made.
   and M26, and every other change is a field, a parameter, a value or a text of
   a placed member.
 
+- **2027-01-02 — delta: router settings.** The router-settings proposal
+  (`docs/proposals/2027-01-02-router-settings.md`, P1 to P6; its `feat:` PR)
+  lets six records state a setting a router holds on the object. The records
+  above and their deltas stand as written, and where they say otherwise this
+  delta replaces them. Counts are of the eight router families, from the tables
+  of the proposal; "not found" means that the cited pages do not say.
+
+  *Interfaces and neighbours.* P1: `RoutedInterface.vrf` is stated on the
+  interface on 5 and listed in the instance on 2; on 1 the instance is part of
+  the interface's name. This ends the default-VRF scope for `RoutedInterfaces`,
+  which the delta of 2026-12-26 kept, and closes `GAPS.md`, 2026-06-14, to which
+  M42 points. A move to another instance takes the addresses away on 3, and on 1
+  by an extract of the vendor's guide; on 1 they stay, and on 2 it was not
+  found; on the 1 whose interface name holds the instance there is no move. The
+  driver enters the addresses again, or refuses the move over a setting it
+  cannot enter again. 6 hold one description on the interface, and 2 two texts,
+  of which the field states one; 2 write a text by themselves where none is
+  configured. P2: 7 hold a BGP password on the neighbour and on a group, 1 of
+  them only from a later release, and 1 on the neighbour only.
+
+  *Servers.* P3: 4 hold the source of the requests on the NTP server's entry, 3
+  by an interface only and 1 in either form; the other 4 read `None` and refuse
+  a value. P4: 5 hold a source on the syslog destination, and 7 a facility,
+  which the line of 1 requires. P6: for RADIUS, 5 hold a source on the server
+  and 1 on its scheme, and 5 hold a timeout on the server and 2 on a template or
+  scheme; for TACACS+, 3 hold a source on the server and 2 on a template or
+  scheme, and as many a timeout. `NO_OWN_SETTING` in `update_server` takes a
+  held value away. A value held for the device, an instance, a group or several
+  services reads `None` here (`GAPS.md`, 2027-01-02).
+
+  *Hubs.* P5: 7 have hubs, and 3 of them hold the hub's tunnel address on its
+  entry, of which 2 refuse the line without it; these 3 name a hub by the
+  address or host name it is reached at. 4 print the tunnel address for a
+  session.
+
+  No row is added to §12: every change is a field, a parameter, a value or a
+  text of a placed member.
+
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 
 **2026-09-07 — approval-team review against the three-family context.

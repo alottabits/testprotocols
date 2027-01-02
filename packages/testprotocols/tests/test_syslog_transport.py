@@ -117,7 +117,7 @@ GAINED: list[tuple[str, str, str, str]] = [
         "syslog_config",
         "SyslogConfig.set_syslog_servers",
         "A destination the write keeps, keeps the settings the record has no field for: its "
-        "facility, severity, source and message format. A new destination takes the family's "
+        "severity and message format. A new destination takes the family's "
         "default for each; where the family's form requires a value, or its default message format "
         "is not a syslog format, the driver sends a value, a syslog format for the latter, and its "
         "docstring states which. The write does not touch such a setting where the family holds it "
@@ -292,6 +292,9 @@ def test_p1_p2_fields() -> None:
         ("vrf", "str | None", True),
         ("tls_profile", "str | None", True),
         ("other_messages", "tuple[str, ...]", True),
+        ("source", "str | None", True),
+        ("source_interface", "str | None", True),
+        ("facility", "int | None", True),
     ]
 
 

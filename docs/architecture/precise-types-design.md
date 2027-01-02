@@ -299,6 +299,23 @@ annotation beside rule C4.
 The members that join `LoginSource` (`ServerById`, `DevicePassword`) are a frozen record and a
 plain `Enum`, so none equals a server name, as before.
 
+*Added 2027-01-02* (proposal `docs/proposals/2027-01-02-router-settings.md` P5, P6; its `feat:` PR).
+One annotation beside rule C4 and one change at once.
+
+1. **`AaaClient.update_server(source, source_interface, timeout_ms)`**, each `str` or `int` beside
+   `NoOwnSetting` and `None`. C4 asks for the bare enum on a new parameter. The text and the number
+   are an address, an interface name and a time, no other form of the enum, whose one member asks to
+   take the server's own value away, so each parameter is a recorded exception as `acct_port` is
+   (`OPEN_VOCABULARY` in `scripts/contract_surface.py`).
+
+2. **`VpnHub.name` and `VpnPeerStatus.name`** change their meaning at once
+   (`docs/proposals/README.md`, "Change at once", first ground) on the families whose hub entry
+   holds a tunnel address; no type changes. *name* is the address or host name the hub is reached
+   at, where a driver gave a name of the test bed before: the two cannot share one field with one
+   meaning. Consumer check: no `testoperations` operation builds a `VpnHub`. `verify_home` reads the
+   sessions, and its deprecated `HomeDetails.peer_states` holds, for a name with several records,
+   the state they share, as before.
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of

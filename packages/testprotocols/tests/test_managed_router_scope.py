@@ -434,7 +434,7 @@ def test_p6_p7_p12_defaulted_write_fields() -> None:
     from testprotocols.models.sdwan_appliance import StaticRoute
     from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 
-    assert _fields(RoutedInterface)[-2:] == [
+    assert _fields(RoutedInterface)[6:8] == [
         ("mtu", "int | None", None),
         ("secondary_addresses", "tuple[str, ...]", ()),
     ]

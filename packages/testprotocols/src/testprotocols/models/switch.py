@@ -292,6 +292,10 @@ class SwitchPort:
     with no voice VLAN on a port refuses a ``voice_vlan`` the same way
     (``docs/archetypes/README.md``, "Per-value refusal").
 
+    On some families *description* is the text ``RoutedInterface.description`` reports for a routed
+    port, and a write through either changes both (``docs/archetypes/README.md``, "Shared-object
+    scope").
+
     ``enabled`` is the port's administrative state: ``False`` when the port is switched off by
     its own setting; ``True`` otherwise. ``PortStatusEntry.admin_enabled`` reads the same
     setting.
@@ -370,6 +374,9 @@ class LinkAggregationGroup:
     selects"; pass a named *group_id*; at removal ``None`` only creates a group where the plane
     assigns identifiers. Removal not before the first release 6 months after the release that
     deprecates it.
+
+    On some families *name* is the text ``RoutedInterface.description`` reports for the aggregate,
+    and a write through either changes both (``docs/archetypes/README.md``, "Shared-object scope").
 
     *mode* ``None`` means that the group has no member port and the family holds the mode on the
     ports. A driver never returns ``None`` because it could not read the mode: that read raises.
@@ -761,6 +768,24 @@ class NtpServer:
     server edits that entry. A second instance of one host is refused per value on a family that
     identifies a server by its host alone.
 
+    *source* and *source_interface* are the source the server entry itself names for its requests:
+    an address of the device, or the interface whose address they carry. It is not the interface
+    they leave by. ``None`` in both: the entry names none. The device then chooses, or a source it
+    holds for all servers, for an instance or for several services decides; no member reads that
+    one, and the driver's docstring names it (``lossy:``). A family that has no source on the entry
+    reads ``None`` and refuses a value per value. Both together are refused on a family that holds
+    one of them, and a form it does not have is refused per value, naming the other. A read gives
+    the form the device holds and derives neither from the other. Another source on a held server
+    edits that entry. Whether the source is in use (its interface down or without an address) is not
+    reported.
+
+    *source_interface* is the interface's name as ``RoutedInterfaces`` lists it, on a read and in a
+    request, also where the device spells it otherwise in this entry. A name that list does not hold
+    reads as the device prints it.
+
+    An unspecified address (``0.0.0.0``, ``::``) that the device shows where no source is set reads
+    ``None``. In a request it is a ``ValueError``, and so is an empty or blank *source_interface*.
+
     ``enabled`` is the server entry's administrative state, as ``SyslogServer.enabled`` states
     it for a destination. The NTP client's own switch is ``NtpConfig.get_ntp_enabled``."""
 
@@ -768,6 +793,8 @@ class NtpServer:
     prefer: bool = False
     enabled: bool = field(default=True, kw_only=True)  # the server entry's own state
     vrf: str | None = field(default=None, kw_only=True)  # the instance; None = the default one
+    source: str | None = field(default=None, kw_only=True)  # an address of the device
+    source_interface: str | None = field(default=None, kw_only=True)  # None = the entry names none
 
 
 class NtpSyncStatus(StrEnum):

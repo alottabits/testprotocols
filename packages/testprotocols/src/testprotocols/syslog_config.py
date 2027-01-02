@@ -35,12 +35,12 @@ class SyslogConfig(Protocol):
         does not name ends without a destination. Two held entries of one key make the read raise,
         naming them, and the empty list is sent.
 
-        A destination the write keeps, keeps the settings the record has no field for: its facility,
-        severity, source and message format. A new destination takes the family's default for each;
-        where the family's form requires a value, or its default message format is not a syslog
-        format, the driver sends a value, a syslog format for the latter, and its docstring states
-        which. The write does not touch such a setting where the family holds it once for the
-        device. The write does not touch syslog's own switch (``set_syslog_enabled``).
+        A destination the write keeps, keeps the settings the record has no field for: its severity
+        and message format. A new destination takes the family's default for each; where the
+        family's form requires a value, or its default message format is not a syslog format, the
+        driver sends a value, a syslog format for the latter, and its docstring states which. The
+        write does not touch such a setting where the family holds it once for the device. The write
+        does not touch syslog's own switch (``set_syslog_enabled``).
 
         Where the family's removal names less than the key, and would also take a destination the
         request keeps, the request is refused per value, naming both. A request that leaves both out

@@ -37,12 +37,13 @@ the family: per session, per tunnel, per pair of local uplink and remote site, o
 uplink; each part of the peer record's key the figures are not attributed to is ``None``,
 "not resolved" (``VpnSessionMetrics``).
 
-*The join.* A ``VpnSessionMetrics`` record and a ``VpnPeerStatus`` record join where every
-part the metrics record resolves equals the peer record's part. A part the metrics record does
-not resolve matches any value; a part the peer record does not report (``uplink`` ``""``
-during the period, ``None`` after it) joins only a metrics record that does not resolve it.
-Since one read has one grain, a peer record joins at most one metrics record; a metrics record
-that resolves fewer parts joins every peer record its parts match.
+*The join.* A ``VpnSessionMetrics`` record and a ``VpnPeerStatus`` record join where every part the
+metrics record resolves equals the peer record's part. A part the metrics record does not resolve
+matches any value; a part the peer record does not report (``uplink`` ``""`` during the period,
+``None`` after it) joins only a metrics record that does not resolve it. *tunnel_address*, which no
+metrics record resolves, plays no part in the join. Since one read has one grain, a peer record
+joins at most one metrics record; a metrics record that resolves fewer parts joins every peer record
+its parts match.
 
 Overlay *membership* — which flows are in the overlay at all
 (role, hubs + default route, subnets, exclusions) — lives here; path
@@ -220,23 +221,23 @@ class SiteToSiteVpn(Protocol):
         whatever the far end is.
 
         ``VpnPeerStatus.kind`` says what the far end is, and which namespace ``name`` is in: on a
-        ``VpnPeerKind.SITE`` record ``name`` is the name ``VpnHub.name`` takes for the same site;
-        a ``VpnPeerKind.GATEWAY`` record names an endpoint that is not a site of the overlay, by
-        the device's own name, which no hub write takes; a tunnel whose far end the driver
-        cannot place reads ``VpnPeerKind.UNKNOWN``, and is never left out. Each record carries
-        the device's own key for the session, complete and unique,
-        ``(kind, name, uplink, remote_device, remote_transport)`` (``VpnPeerStatus``). A driver
-        refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a peer at all (the
-        device prints no identifier for it). Where it cannot state the key, the read fails with
-        the no-acknowledgement error, naming the peer (``docs/archetypes/README.md``,
-        "Ambiguous object"): on a unit that holds an IPv4 and an IPv6 session to one peer over
-        one uplink where the device's identifier of the tunnel does not include the address
-        family (``VpnPeerStatus``, *Address family*). A family that cannot name the remote
-        transport of its sessions reports one record per ``(name, uplink)`` with the state the
-        device itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints
-        only per-session states; disagreeing sessions are never reported as
-        ``VpnPeerState.UNKNOWN``. The two reads join as the module docstring states (*The
-        join*).
+        ``VpnPeerKind.SITE`` record ``name`` is the name ``VpnHub.name`` takes for the same site; a
+        ``VpnPeerKind.GATEWAY`` record names an endpoint that is not a site of the overlay, by the
+        device's own name, which no hub write takes; a tunnel whose far end the driver cannot place
+        reads ``VpnPeerKind.UNKNOWN``, and is never left out. Each record carries the device's own
+        key for the session, complete and unique, ``(kind, name, uplink, remote_device,
+        remote_transport, tunnel_address)`` (``VpnPeerStatus``). A driver refuses ``get_vpn_peers``
+        (``NotSupportedError``) where it cannot name a peer at all (the device prints no identifier
+        for it). Where it cannot state the key, the read fails with the no-acknowledgement error,
+        naming the peer (``docs/archetypes/README.md``, "Ambiguous object"): on a unit that holds an
+        IPv4 and an IPv6 session to one peer over one uplink where the device's identifier of the
+        tunnel does not include the address family and the two do not differ in *tunnel_address*
+        (``VpnPeerStatus``, *Address family*). A family that cannot name the remote transport of its
+        sessions reports one record per ``(name, uplink, tunnel_address)``, the last ``None`` where
+        the device prints none, with the state the device itself prints for those, or refuses
+        ``get_vpn_peers`` where the device prints only per-session states; disagreeing sessions are
+        never reported as ``VpnPeerState.UNKNOWN``. The two reads join as the module docstring
+        states (*The join*).
 
         Empty list when the device participates in no overlay.
         """
@@ -461,17 +462,17 @@ class SiteToSiteVpn(Protocol):
         absence); a family that publishes an overlay figure at any of the grains
         ``VpnSessionMetrics`` states implements the member; one that publishes none refuses it.
 
-        One record per key the family's grain resolves, on the key of the peer record,
-        ``(kind, name, uplink, remote_device, remote_transport)``, each part the figures are not
-        attributed to ``None``, "not resolved" (``VpnSessionMetrics``); ``uplink`` is the uplink
-        name (``testprotocols.wan_uplinks``). All records of one read resolve the same parts,
-        and the key is unique in the list; nothing is aggregated across sessions, peers or
-        uplinks by the driver. A family that publishes figures at more than one grain reports
-        the one whose resolved parts include those of every other; where none does, it refuses
-        the member (``NotSupportedError``, naming the grains), and a driver never picks between
-        grains (``docs/archetypes/README.md``, "Nothing picked"). The two reads join as the
-        module docstring states (*The join*). A key with no measurement in the window is
-        absent: presence is evidence the session, uplink or pair carried measured traffic.
+        One record per key the family's grain resolves, on the key of the peer record but
+        *tunnel_address*, which no metrics record resolves: ``(kind, name, uplink, remote_device,
+        remote_transport)``, each part the figures are not attributed to ``None``, "not resolved"
+        (``VpnSessionMetrics``); ``uplink`` is the uplink name (``testprotocols.wan_uplinks``). All
+        records of one read resolve the same parts, and the key is unique in the list; nothing is
+        aggregated across sessions, peers or uplinks by the driver. A family that publishes figures
+        at more than one grain reports the one whose resolved parts include those of every other;
+        where none does, it refuses the member (``NotSupportedError``, naming the grains), and a
+        driver never picks between grains (``docs/archetypes/README.md``, "Nothing picked"). The two
+        reads join as the module docstring states (*The join*). A key with no measurement in the
+        window is absent: presence is evidence the session, uplink or pair carried measured traffic.
 
         A figure is admitted where its recorded source names its statistic
         (``docs/archetypes/README.md``, "Named statistic") and the side that measures it;
@@ -551,12 +552,12 @@ class SiteToSiteVpnWhiteBox(SiteToSiteVpn, Protocol):
         this member's.
 
         The tunnel is torn down and it re-establishes on its own. The member tears down the
-        key-exchange association with the peer, and with it everything negotiated under it, so
-        the tunnel is re-established from the key exchange. The member tears the association
-        down over every session with the peer. Raises KeyError if *peer* is not a known peer.
-        A family that can only reset every peer at once refuses the member. A family that can
-        only clear the data associations of a peer refuses the member (``NotSupportedError``,
-        nothing sent).
+        key-exchange association with the peer, and with it everything negotiated under it, so the
+        tunnel is re-established from the key exchange. The member tears the association down over
+        every session with the peer. A name that several hubs carry resets the sessions of each of
+        them. Raises KeyError if *peer* is not a known peer. A family that can only reset every peer
+        at once refuses the member. A family that can only clear the data associations of a peer
+        refuses the member (``NotSupportedError``, nothing sent).
 
         The reset is confirmed by the peer's ``uptime_seconds`` restarting (``VpnPeerStatus``)
         where the family prints it, otherwise by a capture of the new key exchange. It is

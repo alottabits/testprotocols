@@ -248,7 +248,10 @@ reads), to be added when a VRF-capable driver and a driving test arrive. See
 §"Tracking-file entries".
 
 *Replaced for `Ospf` on 2026-12-26: its members select a process by routing instance and
-version; the delta of that date at the end. `RoutedInterfaces` still names no VRF.*
+version; the delta of that date at the end. `StaticRoutes` and `RoutingRead` had
+left it before: `StaticRoute.vrf` and `RouteEntry.vrf` name the instance, and
+`StaticRoutes.list_vrfs` lists them. For `RoutedInterfaces` on 2027-01-02: `RoutedInterface.vrf`
+names the instance, the last delta.*
 
 ### `routed_interfaces: RoutedInterfaces` — **6/6**
 SVIs (one L3 interface per VLAN) and routed ports, reshaped from the appliance's
@@ -1211,3 +1214,20 @@ the device itself holds twice is refused per value when written back (row 22); a
 would start or stop serving another interface is refused (row 18). P6 is in
 `bgp-protocol-design.md`, and the servers and ports in `l2-switch-protocol-design.md`, both the
 delta of this date.
+
+**2027-01-02 — the instance and the description of an interface; a neighbour's password.** The
+router-settings proposal (`docs/proposals/2027-01-02-router-settings.md`, P1 and P2; its `feat:` PR)
+changes these members; the records above and their deltas stand as first written, and where they say
+otherwise this delta replaces them. `RoutedInterface` gains *vrf* and *description*, and
+`RoutedInterfaces` says that its lists cover every routing instance. This ends "Scope — default VRF
+only" for `RoutedInterfaces`, which the delta of 2026-12-27 kept, and closes `GAPS.md`, 2026-06-14.
+Counts are of the 6 switch families that implement the member; the seventh refuses it whole. The
+instance is stated on the interface on 4, 1 of which fixes it when the interface is made, and listed
+in the instance on 1; on 1 it was not found for the reviewed model. A move takes the addresses away
+on any change on 1, on leaving an instance on 1, and on 1 by an extract of the vendor's guide; on 2
+it was not found, and 1 fixes the instance when the interface is made. The driver enters the
+addresses again. 3 hold one text on the interface, 2 two texts, of which the field states one, and 1
+none beside the key: it refuses a value. On some families the text is also `SwitchPort.description`
+or `LinkAggregationGroup.name` (`GAPS.md`, 2026-12-25, update of 2027-01-02). P2 is in
+`bgp-protocol-design.md`, and the servers in `l2-switch-protocol-design.md`, both the delta of this
+date.

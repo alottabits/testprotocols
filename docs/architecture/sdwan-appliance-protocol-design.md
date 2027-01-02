@@ -950,3 +950,15 @@ removal), while a policy of another function in the slot stays refused per value
 family that marks the participation by a value no field states (row 10). An exemption from source
 NAT the device already holds alone may be written back (row 22). P6 is in `bgp-protocol-design.md`,
 the delta of this date.
+
+**2027-01-02 — settings held on a neighbour, a log destination and a hub.** The router-settings
+proposal (`docs/proposals/2027-01-02-router-settings.md`, P2, P4 and P5; its `feat:` PR) changes
+these members; the records above and their deltas stand as first written, and where they say
+otherwise this delta replaces them. Counts are of the 5 appliance families. P2: 1 holds a BGP
+password on the neighbour and on a group, only from a later release, and 4 on the neighbour only; 2
+can hold one switched off, over which the read raises; 3 hold a description. P4: 4 hold a source on
+the syslog destination (1 as an address, 3 as an interface), and 1 a facility; the others read
+`None` and refuse a value. P5: none holds a hub's tunnel address on the hub's entry, so
+`VpnHub.tunnel_address` reads `None` and *name* is as before; `VpnPeerStatus.tunnel_address` is part
+of the session's key. The reasons are in `bgp-protocol-design.md` and
+`site-to-site-vpn-protocol-design.md`, the deltas of this date.

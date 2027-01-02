@@ -489,18 +489,18 @@ def test_p6_peer_record() -> None:
         ("remote_transport", "str | None", None),
     ]
     assert [f[0] for f in _fields(VpnPeerStatus)][3:5] == ["uptime_seconds", "uptime_start"]
-    assert len(_fields(VpnPeerStatus)) == 8
+    assert len(_fields(VpnPeerStatus)) == 9
     peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE)
     assert (peer.name, peer.state, peer.uplink) == ("hub-a", VpnPeerState.REACHABLE, "")
     assert (peer.remote_device, peer.remote_transport) == (None, None)
     doc = _doc(VpnPeerStatus)
     for fragment in (
-        # addendum P1: the namespace per kind, the five-part key, the narrowed refusal
+        # addendum P1: the namespace per kind, the key, the narrowed refusal
         "``name`` is the name ``VpnHub.name`` takes for the same site, one namespace per family",
         "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a"
         " peer at all",
         "The record's key is the device's own key for the session, complete:"
-        " ``(kind, name, uplink, remote_device, remote_transport)`` is unique",
+        " ``(kind, name, uplink, remote_device, remote_transport, tunnel_address)`` is unique",
         "A family that builds one session per pair of local uplink and remote transport, or per"
         " remote device of a site, reports one record per session, each with the state the"
         " device prints for that session: nothing folded, nothing repeated, and no record whose"
@@ -512,12 +512,14 @@ def test_p6_peer_record() -> None:
         "the record names no remote transport",
         "the record names no remote device",
         "Where the family does not report the local uplink, the record's ``uplink`` is not"
-        " reported and there is one record per peer (and remote part, where reported)",
+        " reported and there is one record per peer (and remote part and tunnel address, where"
+        " reported)",
         "A family that holds sessions per remote transport but cannot name the remote transport"
-        " in its read reports one record per ``(name, uplink)`` with the state the device itself"
-        " prints for that pair, or refuses ``get_vpn_peers`` where the device prints only"
+        " in its read reports one record per ``(name, uplink, tunnel_address)``, the last ``None``"
+        " where the device prints none, with the state the device itself prints for those,"
+        " or refuses ``get_vpn_peers`` where the device prints only"
         " per-session states",
-        "a driver never derives a pair's state from its sessions' states",
+        "a driver never derives that state from the states of the sessions",
         '"Nothing derived"',
         "Disagreeing sessions are never reported as ``VpnPeerState.UNKNOWN``, which keeps its"
         " cannot-tell meaning",
@@ -564,6 +566,7 @@ def test_p6_members() -> None:
         ("name", "str", M),
         ("use_default_route", "bool", False),
         ("default_route_enabled", "bool", True),  # own state per object, P4
+        ("tunnel_address", "str | None", None),  # router settings, P5
     ]
 
 
@@ -1295,8 +1298,8 @@ def test_addendum_p1_peer_kind_enum_and_field() -> None:
     ]
     for member in home:
         assert_str_value(member, member.value)
-    assert _fields(VpnPeerStatus)[-1] == ("kind", "VpnPeerKind", home.SITE)
-    assert len(_fields(VpnPeerStatus)) == 8
+    assert _fields(VpnPeerStatus)[7] == ("kind", "VpnPeerKind", home.SITE)
+    assert len(_fields(VpnPeerStatus)) == 9
     peer = VpnPeerStatus("hub-a", VpnPeerState.REACHABLE, "wan1")
     assert peer.kind is home.SITE  # released positional construction keeps working
     gateway = VpnPeerStatus("gw-1", VpnPeerState.UNREACHABLE, kind=home.GATEWAY)
@@ -1327,7 +1330,7 @@ def test_addendum_p1_peer_record_sentences() -> None:
         "on a ``VpnPeerKind.SITE`` record ``name`` is the name ``VpnHub.name`` takes for the"
         " same site, one namespace per family",
         "The record's key is the device's own key for the session, complete:"
-        " ``(kind, name, uplink, remote_device, remote_transport)`` is unique",
+        " ``(kind, name, uplink, remote_device, remote_transport, tunnel_address)`` is unique",
         "a gateway and a site may carry the same name on a family",
         "A driver refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a"
         " peer at all (the device prints no identifier for it). Where it cannot state the key"
@@ -1363,7 +1366,7 @@ def test_addendum_p1_members_and_module() -> None:
         "Return the observed status of every tunnel the device holds, one record per session,"
         " whatever the far end is",
         "``VpnPeerStatus.kind`` says what the far end is",
-        "``(kind, name, uplink, remote_device, remote_transport)``",
+        "``(kind, name, uplink, remote_device, remote_transport, tunnel_address)``",
         "refuses ``get_vpn_peers`` (``NotSupportedError``) where it cannot name a peer at all",
         "on a unit that holds an IPv4 and an IPv6 session to one peer over one uplink",
     ):

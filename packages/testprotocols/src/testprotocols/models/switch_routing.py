@@ -3,9 +3,10 @@
 Composed by ``devices.switch.L3Switch`` (a strict superset of ``L2Switch``).
 Reuses ``DhcpMode`` / ``DhcpOption`` / ``DhcpReservation`` from
 ``models/sdwan_appliance.py`` and ``RouteEntry`` / ``RouteOrigin`` from
-``models/wan_edge.py``. ``RoutedInterface`` does not name a VRF (GAPS.md); an
-OSPF process is selected by one (``ospf.Ospf``). Vendor neutrality is part of
-the contract: no product name, vendor id, or ``native`` bucket appears here.
+``models/wan_edge.py``. ``RoutedInterface.vrf`` names the routing instance an
+interface is in; an OSPF process is selected by one (``ospf.Ospf``). Vendor
+neutrality is part of the contract: no product name, vendor id, or ``native``
+bucket appears here.
 """
 
 from __future__ import annotations
@@ -119,16 +120,16 @@ class RedundancyRole(StrEnum):
 class RoutedInterface:
     """An L3 interface — SVI, routed port, or loopback.
 
-    ``ip_address`` is the interface IP (the SVI IP for an SVI). ``subnet`` is the network
-    that address lies in, as a prefix (``192.0.2.0/24``; ``192.0.2.1/32`` for a host
-    address). A read reports it in the standard spelling in every family
-    (``docs/archetypes/README.md``, "Reads back"); a write (``set_interface``) accepts any
-    valid spelling of the network, ``192.0.2.0/255.255.255.0`` included. A mask alone
-    (``255.255.255.0``), a prefix with host bits set, and an ``ip_address`` that does not
-    lie in ``subnet`` are caller errors in every family (``ValueError`` before any device
-    I/O). A family or interface kind that holds only IPv4 here refuses an IPv6 ``subnet``
-    per value. Reuses the appliance DHCP vocabulary via ``InterfaceDhcpConfig``; this record
-    carries only the L3 addressing identity, the administrative state and the MTU.
+    ``ip_address`` is the interface IP (the SVI IP for an SVI). ``subnet`` is the network that
+    address lies in, as a prefix (``192.0.2.0/24``; ``192.0.2.1/32`` for a host address). A read
+    reports it in the standard spelling in every family (``docs/archetypes/README.md``, "Reads
+    back"); a write (``set_interface``) accepts any valid spelling of the network,
+    ``192.0.2.0/255.255.255.0`` included. A mask alone (``255.255.255.0``), a prefix with host bits
+    set, and an ``ip_address`` that does not lie in ``subnet`` are caller errors in every family
+    (``ValueError`` before any device I/O). A family or interface kind that holds only IPv4 here
+    refuses an IPv6 ``subnet`` per value. Reuses the appliance DHCP vocabulary via
+    ``InterfaceDhcpConfig``; this record carries only the L3 addressing identity, the routing
+    instance, the administrative state, the MTU and the description.
 
     ``""`` with ``subnet=""`` means the interface holds no primary address, on a read and on a
     write alike (``RoutedInterfaces.set_interface``). Announced: both fields become
@@ -157,6 +158,22 @@ class RoutedInterface:
     particular order. A family or interface kind that cannot hold one refuses a non-empty
     tuple per value. On a family whose addresses are equal rows with no primary flag, the
     driver's existing rule for the primary decides.
+
+    *vrf* is the routing instance the interface is in (``docs/archetypes/README.md``, "One meaning
+    of `vrf`"). It is no part of the key, which stays *name*. Where the instance is part of the name
+    the family gives an interface, a *vrf* that contradicts *name* is refused per value, and a part
+    of the name that is no instance reads ``None``. Where a service that ``list_interface_services``
+    lists is a routing instance, both reads give the same membership, also after a move. Where the
+    family keeps no object for an instance (a number on the interface), none can be missing: a
+    number is written as given. Elsewhere the instance must exist; no write here creates one.
+
+    *description* is the free text the device holds on this interface; ``""`` is malformed
+    (``ValueError``). Where the device holds one text on the port and one on the logical unit, it is
+    that of the object *name* names. A second text beside it (an alias) has no field, and the
+    driver's docstring names it. A text the device writes by itself where none is configured reads
+    ``None`` where the family's pages give its form, and that text in a request is then refused per
+    value, pointing to ``None``; elsewhere it reads as text, also after a write of ``None`` (a
+    stated exception to "Reads back").
     """
 
     name: str
@@ -167,6 +184,8 @@ class RoutedInterface:
     enabled: bool = True  # the interface's own administrative state; False = held switched off
     mtu: int | None = None
     secondary_addresses: tuple[str, ...] = ()
+    vrf: str | None = field(default=None, kw_only=True)  # the instance; None = the default one
+    description: str | None = field(default=None, kw_only=True)  # None = it holds none
 
 
 @dataclass(frozen=True)

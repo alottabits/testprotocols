@@ -11,9 +11,8 @@ from testprotocols.models.switch_routing import InterfaceService, RoutedInterfac
 class RoutedInterfaces(Protocol):
     """Abstract contract for L3 interface configuration.
 
-    Scope is the default VRF; multi-VRF is deferred (GAPS.md). A product whose
-    SVIs are gateway-anchored or standalone-only raises unsupported-capability on
-    the unsupported facets.
+    The lists cover every routing instance. A product whose SVIs are gateway-anchored or
+    standalone-only raises unsupported-capability on the unsupported facets.
     """
 
     def list_interfaces(self) -> list[RoutedInterface]:
@@ -66,6 +65,23 @@ class RoutedInterfaces(Protocol):
         the secondary addresses to be deleted before the primary, a write of ``""`` with secondary
         addresses still given is refused per value, naming them.
 
+        A *vrf* other than the held one moves the interface. Many families take the addresses away
+        with the move, and settings no field states. The driver enters again, in the same call, the
+        addresses as the request states them, and every other setting the interface held before the
+        move that the family's pages do not say stays; it reads them before the move. Where the
+        family's pages show that one cannot be entered again in the new instance, or the family
+        fixes the instance when the interface is made, the move is refused per value, naming the
+        setting, before anything is sent; removing the interface and adding it is the way out, where
+        it can be removed. Where the family documents a way to make the move in one step (a commit,
+        a configuration session), the driver uses it; elsewhere the interface has no address for a
+        moment, which the driver states (``lossy:``). A session over the interface can end; that is
+        the device's reaction.
+
+        *description* ``None`` takes a held text away. Where another member reports the same text
+        (``SwitchPort.description``, ``LinkAggregationGroup.name`` on some families), the write
+        changes it there too, and the driver's docstring states the shared place
+        (``docs/archetypes/README.md``, "Shared-object scope").
+
         A port the device holds in layer-2 (switching) mode is no routed interface. A write naming
         such a port is refused per value (``NotSupportedError``), naming the port, and nothing is
         sent. Where the archetype composes ``SwitchPorts``, a routed port is asked for with
@@ -91,12 +107,13 @@ class RoutedInterfaces(Protocol):
         family may also remove an aggregate interface here. The removal takes the object whole,
         settings no read reports included. It is refused only where the family cannot remove the
         object, or where the result would not read back. What another member put on the interface
-        goes with it. Something elsewhere that only names the interface (a static route through it,
-        an OSPF area, a DHCP server) does not block the removal: what the device then does is its
-        reaction. The device rejects the removal, which raises naming the step, or the object goes
-        inactive and its read still reports it. A family whose cited pages show no removal form
-        refuses the member (``NotSupportedError``); a family whose pages show it for some kinds of
-        interface only refuses the others per value, naming the kind.
+        goes with it. The removal takes the interface's place in its routing instance with it, also
+        where the instance lists its interfaces. Something elsewhere that only names the interface
+        (a static route through it, an OSPF area, a DHCP server) does not block the removal: what
+        the device then does is its reaction. The device rejects the removal, which raises naming
+        the step, or the object goes inactive and its read still reports it. A family whose cited
+        pages show no removal form refuses the member (``NotSupportedError``); a family whose pages
+        show it for some kinds of interface only refuses the others per value, naming the kind.
 
         What the contract can put on an interface, and the member that takes it away:
 
@@ -104,6 +121,8 @@ class RoutedInterfaces(Protocol):
           ``subnet=""``;
         - secondary addresses: ``RoutedInterfaces.set_interface`` with
           ``secondary_addresses=()`` and the address given;
+        - the instance and the description: ``RoutedInterfaces.set_interface`` with *vrf* or
+          *description* ``None``;
         - DHCP server or relay: ``InterfaceDhcp.set_interface_dhcp`` with ``DhcpMode.DISABLED``;
         - zone membership: ``FirewallZones.remove_zone_interface``;
         - OSPF participation: ``Ospf.set_ospf_config`` without the interface, or

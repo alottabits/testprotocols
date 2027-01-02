@@ -411,3 +411,22 @@ without IPv4 unicast is listed was not found on any. The five routing-switch and
 families report through a neighbour list too, and the change only widens what their read may give.
 The retype is an instance of the no-period exception (`precise-types-design.md`, the note of this
 date).
+
+**2027-01-02 — the password and the description of a neighbour and of a group.** The router-settings
+proposal (`docs/proposals/2027-01-02-router-settings.md`, P2; its `feat:` PR) adds *password* and
+*description* to `BgpNeighbor` and `BgpPeerGroup`, and `PASSWORD` and `DESCRIPTION` to `BgpSetting`;
+the records above and their deltas stand as first written, and where they say otherwise this delta
+replaces them. "Timers, auth, multihop" left out of the neighbour is now timers and multihop. Each
+field states what the neighbour or the group holds itself. *password* is the TCP MD5 secret (RFC
+2385) as a `Secret`. Of the 18 families that implement `Bgp`, 12 hold a password on the neighbour
+and on a group (2 of them only from a later release), 5 on the neighbour only and 1 on the group
+only; 16 hold a description on the neighbour.
+
+`UNREADABLE` in *password* asks for the password as held, a stated exception to "Secrets"
+(`docs/archetypes/README.md`): the record is part of a whole-configuration write, and one unreadable
+password would else stop every change of it. Two held states have no form in the record, and the
+read raises over them: a statement that the neighbour has no password although its group has one (1
+family), and a password held switched off (2 families, concluded from their two fields). A password
+on the process or on a range of neighbours, a key chain and TCP-AO have no field (`GAPS.md`,
+2027-01-02), nor have the communities sent, next-hop-self and the stored received routes (the same
+date).

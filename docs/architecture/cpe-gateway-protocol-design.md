@@ -3445,3 +3445,14 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   refused per value (row 18); `add_zone` and the zone switch name the
   container of a family that has one (row 13). No manifest Outcome or
   placement changes.
+- **2027-01-02 — delta: the source of a server's requests, and the facility
+  (M23, M30).** The router-settings proposal
+  (`docs/proposals/2027-01-02-router-settings.md`, P3 and P4; its `feat:` PR)
+  gives `NtpServer` the fields *source* and *source_interface*, and
+  `SyslogServer` the same two and *facility*. The records above stand as
+  written. P3: no column holds a source on the server's entry: column 1 holds
+  one for the whole client, and on the other four the management interface the
+  driver uses gives none; all five read `None` and refuse a value per value. P4:
+  column 5 holds a source address and a facility on the entry; of the other
+  three that implement `SyslogConfig`, none does, and they refuse a value per
+  value. No manifest Outcome or placement changes.

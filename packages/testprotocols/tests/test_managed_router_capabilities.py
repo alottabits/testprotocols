@@ -198,7 +198,8 @@ def test_add_server_refuses_an_accounting_port_on_a_tacacs_entry() -> None:
 def test_update_server_states_the_ports_across_a_protocol_change() -> None:
     doc = " ".join((AaaClient.update_server.__doc__ or "").split())
     assert (
-        "Only fields passed (non-None) are changed, except the ports on a protocol change." in doc
+        "Only fields passed (non-None) are changed, except the ports on a protocol change and a "
+        "held source that the other form replaces." in doc
     )
     assert "A *protocol* equal to the held one is no change." in doc
     assert (

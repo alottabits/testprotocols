@@ -623,6 +623,12 @@ only for the families that publish a per-uplink figure. The split from
 the key is `(kind, name, uplink, remote_device, remote_transport)` and the read reports at
 one grain per family, a part the figures are not attributed to being `None`.
 
+**Update 2027-01-02** (`docs/proposals/2027-01-02-router-settings.md`, P5): the
+key of the peer record has a sixth part, `(kind, name, uplink, remote_device,
+remote_transport, tunnel_address)`. The metrics record keeps the five parts
+above: no metrics record resolves the tunnel address, which plays no part in the
+join of the two reads (`GAPS.md`, 2027-01-02, `VpnSessionMetrics`).
+
 ---
 
 ## 2026-08-17 — scan/fetch kept on `NmapScanner` / `HttpClient` (not folded into `PacketInjector`)

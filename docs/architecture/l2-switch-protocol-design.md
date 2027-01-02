@@ -1109,3 +1109,19 @@ form for it refuses per value. P12: for a group without a port any *mode* the fa
 accepted, and a write of `LACP` keeps the held side of the negotiation (row 9); `get_port_status`
 takes a logical interface, or refuses it per value (row 25); `add_server` of an address and port a
 held server has is refused on a family that cannot hold both (row 26).
+
+**2027-01-02 — the source of a server's requests, the facility, the timeout; a text two members
+report.** The router-settings proposal (`docs/proposals/2027-01-02-router-settings.md`, P1, P3, P4
+and P6; its `feat:` PR) changes these members; the records above and their deltas stand as first
+written, and where they say otherwise this delta replaces them. Counts are of the reference drivers
+of the switch families, on both switch archetypes, from the proposal. P3: `NtpServer` gains *source*
+and *source_interface*; of 6 drivers 2 hold one on the entry, and the others read `None` and refuse
+a value. P4: `SyslogServer` gains the same two and *facility*; of 7 drivers 2 hold a source on the
+entry, and the same 2 a facility. A kept destination no longer keeps them unseen: `None` in a
+request takes them away. P6: `AaaServerConfig`, `add_server` and `update_server` gain *source*,
+*source_interface* and *timeout_ms*, and `NO_OWN_SETTING` takes a held one away; of 7 drivers 2 hold
+a source on the server and 4 a timeout. A value held for the device, an instance, a group or several
+services is a setting of another object and reads `None` here (`GAPS.md`, 2027-01-02). P1: on some
+families `SwitchPort.description` of a routed port and `LinkAggregationGroup.name` of an aggregate
+are the text `RoutedInterface.description` reports; each member reads and writes it, and a write
+through either changes both.

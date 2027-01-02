@@ -353,3 +353,19 @@ of 2026-12-27): the two ask different questions, and on 3 of the 5 appliance fam
 (`docs/proposals/2027-01-01-router-state-as-found.md`, P12, row 10; its `feat!:` PR): `None` is
 not reversible on a family that marks the participation by a value no field states, which its
 driver's docstring names. A configuration may be written over a participation that states no role.
+
+**2027-01-02 — the hub's address inside the overlay, and the key of a session.** The router-settings
+proposal (`docs/proposals/2027-01-02-router-settings.md`, P5; its `feat:` PR) changes `VpnHub`,
+`VpnPeerStatus` and `reset_tunnel`; the records above and their deltas stand as first written, and
+where they say otherwise this delta replaces them. `VpnHub` gains *tunnel_address*, and *name* and
+*tunnel_address* together identify a hub. 3 of the 11 reference drivers with hubs hold the address
+on the hub's entry, all three of router families, and 2 of these require it; the other 8 read `None`
+and refuse a value. On those 3 *name* is always the address or host name the hub is reached at,
+never a name of the test bed (`precise-types-design.md`, the note of this date). `VpnPeerStatus`
+gains *tunnel_address*, and the key of the record is `(kind, name, uplink, remote_device,
+remote_transport, tunnel_address)`. So an IPv4 and an IPv6 session with one peer over one uplink are
+two records also where only their tunnel addresses tell them apart, and the read fails only where
+nothing in the key does (`GAPS.md`, 2026-12-07). A family that cannot name the remote transport
+reports one record per `(name, uplink, tunnel_address)`. `VpnSessionMetrics` keeps its five parts:
+no metrics record resolves the tunnel address (`GAPS.md`, 2027-01-02). `reset_tunnel` takes a name
+and resets the sessions of every hub that carries it.

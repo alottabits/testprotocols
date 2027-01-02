@@ -1143,7 +1143,7 @@ def test_p12_a_separate_accounting_secret() -> None:
     )
     for member in (AaaClient.add_server, AaaClient.update_server):
         parameters = inspect.signature(member).parameters
-        assert list(parameters)[-3:-1] == ["acct_secret", "enabled"]
+        assert list(parameters)[-6:-4] == ["acct_secret", "enabled"]
         assert parameters["acct_secret"].annotation == "str | Secret | None"
         assert parameters["acct_secret"].default is None
         assert parameters["acct_secret"].kind is inspect.Parameter.KEYWORD_ONLY

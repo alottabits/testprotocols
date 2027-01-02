@@ -103,6 +103,22 @@ class AaaServerConfig:
     repeats, and the server is reached in those. A group whose instance has no effect on the server
     is not in it. Where a server and its group both state an instance and the family's documents do
     not say which counts, the read raises the no-acknowledgement error.
+
+    *source*, *source_interface* and *timeout_ms* are settings of the server's own entry, or of the
+    named object it is kept in (a template, a scheme, an entry with several servers). There they are
+    shared: a write changes the other servers too, every one of them reads the new value, and the
+    driver's docstring states it (``docs/archetypes/README.md``, "Shared-object scope"). A value
+    held by a server group that only refers to the server, by an instance, by the protocol or by the
+    device is not reported here: the fields read ``None``, and the driver's docstring names the
+    setting that decides then (``lossy:``).
+
+    *source* and *source_interface* are by the rules of ``NtpServer``, for authentication; a
+    separate one for accounting has no field. *timeout_ms* is how long the device waits for the
+    answer to one request before it sends it again or turns to the next server, in milliseconds.
+    ``None``: the entry, as the device shows it, states none; a value behind it or the family's
+    default applies, and the driver's docstring says which. Where the device shows a timeout on
+    every entry, the read gives it, the default included, also for a server added with ``None`` (a
+    stated exception to "Reads back").
     """
 
     name: str | None  # None: the device holds the server without a name of its own
@@ -117,6 +133,9 @@ class AaaServerConfig:
     held_in: AaaContainer | None = field(default=None, kw_only=True)  # the object it is part of
     vrf: str | None = field(default=None, kw_only=True)  # the server's own instance
     group_vrfs: tuple[str | None, ...] = field(default=(), kw_only=True)  # where groups decide it
+    source: str | None = field(default=None, kw_only=True)  # an address of the device
+    source_interface: str | None = field(default=None, kw_only=True)  # None = the entry names none
+    timeout_ms: int | None = field(default=None, kw_only=True)  # None = the entry states none
 
 
 RadiusServerConfig = AaaServerConfig
