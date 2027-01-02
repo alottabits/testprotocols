@@ -530,7 +530,7 @@ their tags and PR history.
   parts.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
-  *tunnel_address*: Proposal `docs/proposals/2027-01-02-router-settings.md` P5; PR #TBD.
+  *tunnel_address*: Proposal `docs/proposals/2027-01-02-router-settings.md` P5; PR #164.
 - **protocol members** `testprotocols.appliance_vlans:ApplianceVlans.set_vlan`,
   `testprotocols.gateway_redundancy:GatewayRedundancy.set_group`,
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,
@@ -2232,7 +2232,7 @@ their tags and PR history.
   manages. Proposal `docs/proposals/2026-12-25-syslog-transport.md` P1, P3; PR #151; *proposed as*
   the empty list sent on every family: one switch family, which has no form that clears its server,
   refuses it over a held one. The facility and the source have fields of their own: Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P4; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P4; PR #164.
 - **fields** `testprotocols.models:SLAPolicy.max_latency_ms`, `max_jitter_ms`, `max_loss_percent` —
   now `float | None`, default `None`: the policy states no such threshold (released: `float`,
   defaults `150.0`, `30.0` and `10.0`). The record is complete on a write
@@ -2544,7 +2544,7 @@ their tags and PR history.
   nothing, and `NO_OWN_SETTING` takes the held value away. A *protocol* change carries them into the
   new entry. Migration: accept the arguments; refuse a value the family has no form for per value; 0
   or less is a `ValueError`; carry a held source and timeout where the family enters the whole
-  server line again. Proposal `docs/proposals/2027-01-02-router-settings.md` P6; PR #TBD.
+  server line again. Proposal `docs/proposals/2027-01-02-router-settings.md` P6; PR #164.
 - **fields** `testprotocols.models:AaaServerConfig.source`,
   `testprotocols.models:AaaServerConfig.source_interface`,
   `testprotocols.models:AaaServerConfig.timeout_ms`, `testprotocols.models:NtpServer.source`,
@@ -2554,13 +2554,13 @@ their tags and PR history.
   naming an interface as `RoutedInterfaces` lists it; refuse a value the family has no form for per
   value; write a request's `None` as "none held" on an NTP server and a syslog destination. A value
   held for the device, an instance, a group or several services reads `None` here, and the driver's
-  docstring names it. Proposal `docs/proposals/2027-01-02-router-settings.md` P3, P4, P6; PR #TBD.
+  docstring names it. Proposal `docs/proposals/2027-01-02-router-settings.md` P3, P4, P6; PR #164.
 - **protocol members** `testprotocols.syslog_config:SyslogConfig.get_syslog_servers`,
   `set_syslog_servers` — the facility and the source of a destination are fields, so a write no
   longer keeps them unseen on a destination it keeps: it writes what the record states. The read
   raises the no-acknowledgement error over a facility word whose number the family's documentation
   does not settle. Migration: list each word with its number and source; write and take away both.
-  Proposal `docs/proposals/2027-01-02-router-settings.md` P4; PR #TBD.
+  Proposal `docs/proposals/2027-01-02-router-settings.md` P4; PR #164.
 - **fields** `testprotocols.models:RoutedInterface.vrf`,
   `testprotocols.models:RoutedInterface.description` — with
   `testprotocols.routed_interfaces:RoutedInterfaces.list_interfaces`, `set_interface`,
@@ -2569,7 +2569,7 @@ their tags and PR history.
   removal takes the interface out of the instance that lists it. Migration: report both; on a move
   enter again what the device takes away, or refuse the move per value, naming the setting, before
   anything is sent; refuse a value the family has no form for. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P1; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P1; PR #164.
 - **fields** `testprotocols.models:BgpNeighbor.password`,
   `testprotocols.models:BgpNeighbor.description`, `testprotocols.models:BgpPeerGroup.password`,
   `testprotocols.models:BgpPeerGroup.description`, with the members `PASSWORD` and `DESCRIPTION` of
@@ -2578,7 +2578,7 @@ their tags and PR history.
   for an `UNREADABLE` password of a held neighbour, and refuse per value a change that needs it
   entered again; raise the no-acknowledgement error over a neighbour that states "no password" below
   a group with one, or holds one switched off; never write a masked text back; refuse a value the
-  family has no form for. Proposal `docs/proposals/2027-01-02-router-settings.md` P2; PR #TBD.
+  family has no form for. Proposal `docs/proposals/2027-01-02-router-settings.md` P2; PR #164.
 - **fields** `testprotocols.models:VpnHub.tunnel_address`,
   `testprotocols.models:VpnPeerStatus.tunnel_address` — with
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_config`, `set_vpn_config`, `get_vpn_peers`
@@ -2591,7 +2591,7 @@ their tags and PR history.
   on such a family stop mapping names of the test bed, and refuse a hub without the address per
   value where the line requires it; elsewhere refuse a value per value; `reset_tunnel` resets the
   sessions of every hub that carries the name. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P5; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P5; PR #164.
 
 #### Added
 
@@ -3345,7 +3345,7 @@ their tags and PR history.
   the session's key. Migration: see *Breaking for driver authors*.
   Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P6;
   Proposal `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P1; PR #122.
-  *tunnel_address*: Proposal `docs/proposals/2027-01-02-router-settings.md` P5; PR #TBD.
+  *tunnel_address*: Proposal `docs/proposals/2027-01-02-router-settings.md` P5; PR #164.
 - **enum and field** `testprotocols.models:VpnPeerKind`, `VpnPeerStatus.kind` — defined in
   `testprotocols.models.sdwan_appliance`. `VpnPeerKind`, a result enum, says what the far end of
   a session is and which namespace `VpnPeerStatus.name` is in: `SITE` (`"site"`), a site of the
@@ -3975,38 +3975,38 @@ their tags and PR history.
   `testprotocols.models:RoutedInterface.description` — each `str | None = None`, keyword-only: the
   routing instance the interface is in (`None` is the default one; no part of the key) and the free
   text the device holds on it (`None`: it holds none). Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P1; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P1; PR #164.
 - **fields** `testprotocols.models:BgpNeighbor.password`,
   `testprotocols.models:BgpPeerGroup.password` (`Secret | None = None`, left out of `repr`),
   `testprotocols.models:BgpNeighbor.description`, `testprotocols.models:BgpPeerGroup.description`
   (`str | None = None`) — keyword-only: the secret of the TCP MD5 signature (RFC 2385) and the free
   text that the neighbour or the group holds itself. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P2; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P2; PR #164.
 - **enum members** `testprotocols.models:BgpSetting.PASSWORD` (`"password"`),
   `testprotocols.models:BgpSetting.DESCRIPTION` (`"description"`) — a neighbour's *maybe_inherited*
   can name the two new settings. Proposal `docs/proposals/2027-01-02-router-settings.md` P2; PR
-  #TBD.
+  #164.
 - **fields** `testprotocols.models:NtpServer.source`,
   `testprotocols.models:NtpServer.source_interface` — each `str | None = None`, keyword-only: the
   address or the interface the server's entry names as the source of its requests. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P3; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P3; PR #164.
 - **fields** `testprotocols.models:SyslogServer.source`,
   `testprotocols.models:SyslogServer.source_interface` (`str | None = None`),
   `testprotocols.models:SyslogServer.facility` (`int | None = None`) — keyword-only: the source of
   the messages to the destination, and the facility number (RFC 5424, 0 to 23) its entry puts on
-  each. Proposal `docs/proposals/2027-01-02-router-settings.md` P4; PR #TBD.
+  each. Proposal `docs/proposals/2027-01-02-router-settings.md` P4; PR #164.
 - **fields** `testprotocols.models:VpnHub.tunnel_address`,
   `testprotocols.models:VpnPeerStatus.tunnel_address` — each `str | None = None`, keyword-only: the
   hub's, or the far end's, own address inside the overlay; part of what identifies a hub, and of a
-  session's key. Proposal `docs/proposals/2027-01-02-router-settings.md` P5; PR #TBD.
+  session's key. Proposal `docs/proposals/2027-01-02-router-settings.md` P5; PR #164.
 - **fields** `testprotocols.models:AaaServerConfig.source`,
   `testprotocols.models:AaaServerConfig.source_interface` (`str | None = None`),
   `testprotocols.models:AaaServerConfig.timeout_ms` (`int | None = None`) — keyword-only: the source
   of the requests to a login server, and how long the device waits for the answer to one, in
-  milliseconds. Proposal `docs/proposals/2027-01-02-router-settings.md` P6; PR #TBD.
+  milliseconds. Proposal `docs/proposals/2027-01-02-router-settings.md` P6; PR #164.
 - **enum** `testprotocols.aaa_client:NoOwnSetting` — with the constant `NO_OWN_SETTING`, exported
   from `testprotocols`: the request of `update_server` to take a server's own source or timeout
-  away. Proposal `docs/proposals/2027-01-02-router-settings.md` P6; PR #TBD.
+  away. Proposal `docs/proposals/2027-01-02-router-settings.md` P6; PR #164.
 
 #### Changed
 
@@ -4901,23 +4901,23 @@ their tags and PR history.
   lets a device check stand for a documented input form of stored text, and lets `UNREADABLE` in
   `BgpNeighbor.password` and `BgpPeerGroup.password` ask for the password as held. Text only; no
   signature changes. Proposal `docs/proposals/2027-01-02-router-settings.md` P1, P2, P4, P6; PR
-  #TBD.
+  #164.
 - **docstrings** `testprotocols.models:Secret` — `DEVICE_STORED` may also rest on a device check
   that shows that the device takes its printed line back as stored text; `UNREADABLE` is malformed
   on a write except where a field's docstring lets it stand for the secret as held. Text only.
-  Proposal `docs/proposals/2027-01-02-router-settings.md` P2; PR #TBD.
+  Proposal `docs/proposals/2027-01-02-router-settings.md` P2; PR #164.
 - **docstrings** `testprotocols.models:SwitchPort`, `testprotocols.models:LinkAggregationGroup` — on
   some families *description* of a routed port, and *name* of an aggregate, are the text
   `RoutedInterface.description` reports, and a write through either changes both. Text only.
-  Proposal `docs/proposals/2027-01-02-router-settings.md` P1; PR #TBD.
+  Proposal `docs/proposals/2027-01-02-router-settings.md` P1; PR #164.
 - **docstrings** `testprotocols.routed_interfaces:RoutedInterfaces` — its lists cover every routing
   instance (released: the default one only). Text only; the reads already listed them. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P1; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P1; PR #164.
 - **docstrings** `testprotocols.models:VpnSessionMetrics`,
   `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_session_metrics` — the key is that of the
   peer record but *tunnel_address*, which no metrics record resolves and which plays no part in the
   join of the two reads. Text only. Proposal `docs/proposals/2027-01-02-router-settings.md` P5; PR
-  #TBD.
+  #164.
 
 #### Deprecated
 
@@ -6178,30 +6178,30 @@ their tags and PR history.
   without *description* for a routed port or an aggregate also clears the text
   `SwitchPort.description` or `LinkAggregationGroup.name` reports, by which some drivers still find
   the group. Migration: start from the record the read gives (`dataclasses.replace`), or state the
-  value. Proposal `docs/proposals/2027-01-02-router-settings.md` P1, P2, P3, P4; PR #TBD.
+  value. Proposal `docs/proposals/2027-01-02-router-settings.md` P1, P2, P3, P4; PR #164.
 - **field** `testprotocols.models:BgpNeighbor.password` — on a family that can only replace its
   whole neighbour table, a change is refused while the password of a neighbour that stays reads
   `UNREADABLE`. Migration: state that password. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P2; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P2; PR #164.
 - **protocol member** `testprotocols.bgp:Bgp.get_bgp_config` — raises over a neighbour that states
   "no password" below a group with one, or holds a password switched off; it read before. Migration:
   remove that statement, or the neighbour. Proposal `docs/proposals/2027-01-02-router-settings.md`
-  P2; PR #TBD.
+  P2; PR #164.
 - **protocol member** `testprotocols.syslog_config:SyslogConfig.get_syslog_servers` — raises where a
   destination holds a facility word whose number the family's documentation does not settle; it read
   before. Migration: give that destination a facility with a documented number. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P4; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P4; PR #164.
 - **fields** `testprotocols.models:VpnHub.name`, `testprotocols.models:VpnPeerStatus.name` — on a
   family whose hub entry holds the tunnel address, both are the address or host name the hub is
   reached at, where a driver gave the test bed's name before, and a new hub needs *tunnel_address*.
   A hub given without it asks for an entry that holds none. Migration: give both addresses, or start
   from the read; `reset_tunnel` takes the same *name*. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P5; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P5; PR #164.
 - **models** `testprotocols.models:RoutedInterface`, `BgpNeighbor`, `BgpPeerGroup`, `NtpServer`,
   `SyslogServer`, `VpnHub`, `VpnPeerStatus`, `AaaServerConfig` — a record that is compared with one
   built by hand can differ by the new fields. Migration: compare the fields a test is about, or
   state the new ones. Proposal `docs/proposals/2027-01-02-router-settings.md` P1, P2, P3, P4, P5,
-  P6; PR #TBD.
+  P6; PR #164.
 
 ### testoperations
 
@@ -6402,7 +6402,7 @@ their tags and PR history.
 - **docstrings** `testoperations.homing:HomeDetails` — the records of one site name that differ can
   be those of two hubs that carry the name (`VpnHub.tunnel_address`); the deprecated `peer_states`
   leaves the name out then, as before. Text only. Proposal
-  `docs/proposals/2027-01-02-router-settings.md` P5; PR #TBD.
+  `docs/proposals/2027-01-02-router-settings.md` P5; PR #164.
 
 #### Deprecated
 
