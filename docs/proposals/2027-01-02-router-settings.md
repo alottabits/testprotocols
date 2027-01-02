@@ -5,7 +5,7 @@
 | Date | 2027-01-02 |
 | Use case | `router-settings` — maintainer-originated: a test removes an object of a router and puts it back as it was found, or adds one the device accepts |
 | Round | 1 |
-| Status | under review |
+| Status | `under review` |
 
 ## Summary
 
@@ -25,13 +25,24 @@ VPN hub at all, because the record has no place for an address they require.
 
 Three choices hold for every item:
 
-1. **A field states what the object itself holds.** Some families hold the setting once for the whole device, for an
-   instance or for a group. That is another setting, with another reach. A field here neither reports it nor writes it:
-   it reads ``None``, and its docstring says that such a setting may decide then ("One meaning", question 12).
-2. **``None`` in a request means that the object holds none,** as "`None` in a request" has it, except in P5. A caller
-   that leaves the field out takes a held value away. This is why the fields come before 0.14.0: added later, they would
-   make an unchanged test remove a value that the driver keeps today.
-3. **No read gives ``None`` while the object holds a value the field can state.**
+1. **A field states what the object's own entry holds, or the named container the object is kept in** (P6: a template, a
+   scheme). Where a family holds the setting for the whole device, an instance, a segment, several services, or a group
+   that only refers to the object, it is a setting of another object. A field here neither reports nor writes that one:
+   it reads ``None``, a value is refused per value, and the docstring says that such a setting may decide then.
+2. **``None`` in a request means that the object holds none,** as "`None` in a request" has it, except in P5 and in
+   `update_server` (P6). A caller that leaves the field out takes a held value away. This is why the fields come before
+   0.14.0: added later, they would make an unchanged test remove a value that the driver keeps today.
+3. **No read gives ``None`` while the object holds a value the field can state**; a value held switched off reads as not
+   set ("Own state").
+
+P3 and P5 are held on the entry by fewer than half of the drivers. They are fields all the same: two families or more
+hold the value, no read reports it, and the others read ``None`` (question 12, *Visibility*).
+
+The first choice needs a sentence in `docs/archetypes/README.md`, "Shared-object scope", **added**:
+
+> A field whose docstring says that it states only what the entry itself holds is not a shared setting where the device
+> holds the value on another object: a value is refused per value, naming where the device holds it. *Why:* a family can
+> hold both, and the entry would else read a value it does not hold.
 
 ## Items
 
@@ -54,26 +65,39 @@ Three choices hold for every item:
 
   > *vrf* is the routing instance the interface is in (``docs/archetypes/README.md``, "One meaning of `vrf`"). It is no
   > part of the key, which stays *name*. Where the instance is part of the name the family gives an interface, a *vrf*
-  > that contradicts *name* is refused per value.
+  > that contradicts *name* is refused per value, and a part of the name that is no instance reads ``None``. Where the
+  > family keeps no object for an instance (a number on the interface), none can be missing: a number is written as
+  > given. Elsewhere the instance must exist; no write here creates one.
   >
-  > *description* is the free text the device holds on this interface, without a line break; ``""`` is malformed
-  > (``ValueError``). Where the device holds one text on the port and one on the logical unit, it is that of the object
-  > *name* names. A second text beside it (an alias) has no field, and the driver's docstring names it. A text the
-  > device writes by itself where none is configured reads ``None`` where the family's pages give its form.
+  > *description* is the free text the device holds on this interface; ``""`` is malformed (``ValueError``). Where the
+  > device holds one text on the port and one on the logical unit, it is that of the object *name* names. A second text
+  > beside it (an alias) has no field, and the driver's docstring names it. A text the device writes by itself where
+  > none is configured reads ``None`` where the family's pages give its form, and that text in a request is then refused
+  > per value, pointing to ``None``; elsewhere it reads as text, also after a write of ``None`` (a stated exception to
+  > "Reads back").
 
   *Docstring of `set_interface`*, **added**:
 
   > A *vrf* other than the held one moves the interface. Many families take the addresses away with the move, and
-  > settings no field states. The driver enters again, in the same call, what the device takes away: the addresses as
-  > the request states them, and every other setting as held. Where the family's pages or the held configuration show
-  > one it cannot enter again, or where the family fixes the instance when the interface is made, the move is refused
-  > per value, naming the reason, before anything is sent. On a family without an atomic commit the interface has no
+  > settings no field states. The driver enters again, in the same call, the addresses as the request states them, and
+  > every other setting the interface held before the move that the family's pages do not say stays; it reads them
+  > before the move. Where the family's pages show that one cannot be entered again in the new instance, or the family
+  > fixes the instance when the interface is made, the move is refused per value, naming the setting, before anything is
+  > sent; removing the interface and adding it is the way out. On a family without an atomic commit the interface has no
   > address for a moment, which the driver states (``lossy:``). A session over the interface can end; that is the
   > device's reaction.
   >
   > *description* ``None`` takes a held text away. Where another member reports the same text
   > (``SwitchPort.description``, ``LinkAggregationGroup.name`` on some families), the write changes it there too, and
   > the driver's docstring states the shared place (``docs/archetypes/README.md``, "Shared-object scope").
+
+  *Docstring of `remove_interface`*, **added**:
+
+  > The removal takes the interface's place in its routing instance with it, also where the instance lists its
+  > interfaces.
+  >
+  > (in the list of what the contract can put on an interface) The instance and the description:
+  > ``RoutedInterfaces.set_interface`` with *vrf* or *description* ``None``.
 
   *Docstring of `RoutedInterfaces`*: "Scope is the default VRF; multi-VRF is deferred (GAPS.md)" becomes "The lists
   cover every routing instance".
@@ -87,10 +111,10 @@ Three choices hold for every item:
 
   | | Families |
   | --- | --- |
-  | Instance stated on the interface | IOS XE, Catalyst 9300, VRP, Comware, OneOS 6, EOS, AOS-CX, FortiOS (a number), FortiSwitchOS (fixed when made), Meraki MS (as its API states it) |
+  | Instance stated on the interface | IOS XE, Catalyst 9300, VRP, Comware, OneOS 6, EOS, AOS-CX, FortiOS (a number), FortiSwitchOS (fixed when made), Meraki MS (in the API, for another operating system than the reviewed model's; not found for that model) |
   | Interface listed in the instance | Junos, EX4400, RouterOS (the first match counts) |
   | Instance is part of the interface's name | SR OS |
-  | A move takes the addresses away | on any change: VRP, Comware, OneOS 6 (by a switch that is on by default), EOS; on leaving an instance: AOS-CX; IOS XE and Catalyst 9300 by an extract of the vendor's guide, the page itself not read |
+  | A move takes the addresses away | on any change: VRP, Comware, OneOS 6 (by a switch that is on by default), EOS; on leaving an instance: AOS-CX (by the command line; for entering one, and for the REST form, not found); IOS XE and Catalyst 9300 by an extract of the vendor's guide, the page itself not read |
   | Addresses stay | RouterOS. Not found: FortiOS, Junos, EX4400, Meraki MS |
   | One description on the interface | IOS XE, Catalyst 9300, VRP, Comware, OneOS 6, EOS, AOS-CX, SR OS, RouterOS (`comment`) |
   | Two texts | FortiOS and FortiSwitchOS (`alias` beside it); Junos and EX4400 (port and unit) |
@@ -123,17 +147,25 @@ Three choices hold for every item:
   > *password* is the shared secret of the TCP MD5 signature (RFC 2385) that the neighbour holds itself, in the form the
   > family gives it (``Secret``). *description* is its free text, by the rules of ``RoutedInterface.description``. Both
   > are settings like the three above: ``None`` is "it holds none of its own", a group or the process may give one, and
-  > *maybe_inherited* names one the device does not show to be the neighbour's own, also a ``None`` beside which the
-  > neighbour may hold a statement that switches the password off.
+  > *maybe_inherited* names one the device does not show to be the neighbour's own.
+  >
+  > A read gives ``None`` in *password* only where the neighbour holds no statement about a password in force. Where it
+  > holds one that switches the password of its group off, or the device leaves the password out of its reply without
+  > saying whether one is held, the read gives ``UNREADABLE`` and *maybe_inherited* names the setting. ``None`` in a
+  > request then takes the neighbour's own statement away, the one that switches off included. ``None`` in *description*
+  > sends nothing where the held neighbour's *maybe_inherited* names it and the read gave ``None``.
+  >
+  > A password that a field beside it switches off reads ``None`` ("Own state"). A password in a request also switches
+  > it on, and ``None`` over one in force takes it away or switches it off.
   >
   > ``None`` in *password* does not say that the session is unprotected: a key chain or TCP-AO has no field here, and
-  > the driver's docstring names it (``lossy:``). What the device does with a password beside one is the device's
-  > answer.
+  > the driver's docstring names it (``lossy:``). Where writing a password would take the place of such a statement, the
+  > write is refused per value, naming it. Elsewhere it is sent, and the device answers.
   >
   > ``UNREADABLE`` in *password* is a stated exception to "Secrets". For a held neighbour whose password reads
   > ``UNREADABLE`` it asks for the password as held, and nothing is sent for it. Where the family can carry out another
   > change in the request only by entering the password again, that change is refused per value, naming the password.
-  > For any other neighbour it is a ``ValueError``.
+  > For any other neighbour it is a ``ValueError``: the caller supplies the password.
   >
   > ``DEVICE_STORED`` text can be bound to the neighbour or the group it was read from; the driver's docstring says so.
   > A clear password that the driver cannot compare with the stored one is sent again, which can restart the session.
@@ -141,6 +173,8 @@ Three choices hold for every item:
 
   *Docstring of `BgpPeerGroup`*: *password* and *description* join the settings of which ``None`` means "the group holds
   none"; the paragraphs on ``UNREADABLE`` and ``DEVICE_STORED`` hold for a group too.
+
+  *First line of the docstring of `BgpNeighbor`*: "timers/auth/multihop" becomes "timers/multihop".
 
   *`Secret`, and `docs/archetypes/README.md`, "Secrets"*: "malformed on a write (``ValueError``) in every family" gains
   "except where a field's docstring lets it stand for the secret as held (``BgpNeighbor.password``,
@@ -159,9 +193,11 @@ Three choices hold for every item:
   | Password on the neighbour and on a group | IOS XE, Catalyst 9300, VRP, Comware, Junos, EX4400, SR OS, OneOS 6, EOS, AOS-CX; FortiOS and FortiGate from a release after 7.2.0 |
   | On the neighbour only | RouterOS, Meraki MX, Catalyst SD-WAN, Prisma SD-WAN, VeloCloud |
   | On the group only | FortiSwitchOS |
-  | Stored text with an input form | Comware, SR OS, EOS, OneOS 6, VRP (one keyword for both forms, so a driver that cannot tell them apart reads ``UNREADABLE``) |
-  | Clear by a further command or flag | Junos, RouterOS |
-  | Not given | Catalyst SD-WAN. Form not found: FortiOS, FortiSwitchOS, AOS-CX, Meraki MX, Prisma SD-WAN, VeloCloud |
+  | Stored text with an input form | Comware, SR OS, EOS, OneOS 6; VRP (clear, or stored by a keyword that takes both forms, which the page tells apart by length only: a device check) |
+  | Clear, or stored by a device-wide switch | IOS XE, Catalyst 9300; the command-line form for stored text not found |
+  | Clear by a further command or flag | Junos, EX4400, RouterOS (left out of the reply for a user without the right) |
+  | Not given | Catalyst SD-WAN. Form not found: FortiOS, FortiGate, FortiSwitchOS, AOS-CX, Meraki MX, Prisma SD-WAN, VeloCloud |
+  | A password held switched off | Prisma SD-WAN, VeloCloud |
   | A key chain or TCP-AO excludes the password | IOS XE, VRP, Comware, Junos, AOS-CX; on SR OS both are held and the key chain counts |
   | A statement "no password" below a group that has one | EOS |
   | Session after a change | IOS XE: until the hold time ends; VRP: made anew; RouterOS: restarted; AOS-CX: unchanged until cleared; others not found |
@@ -189,19 +225,22 @@ Three choices hold for every item:
   > one of them, and a form it does not have is refused per value, naming the other. A read gives the form the device
   > holds and derives neither from the other. Another source on a held server edits that entry. Whether the source is in
   > use (its interface down or without an address) is not reported.
+  >
+  > An unspecified address (``0.0.0.0``, ``::``) that the device shows where no source is set reads ``None``. In a
+  > request it is a ``ValueError``, and so is an empty or blank *source_interface*.
 
 - **Mechanism**: `defaulted field`
   `reuse` fails: no field of the entry states it.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `NtpServer`; 19 reference drivers, 13 of which read ``None`` and refuse.
 - **Neutrality evidence**: on the entry, interface only: IOS XE (and Catalyst), VRP, Comware. On the entry, either: EOS,
-  OneOS 6. On the whole client only: Junos, FortiOS, FortiSwitchOS, prplOS. In a setting shared with other services:
-  SR OS, AOS-CX. None: RouterOS, Omada, OpenWrt, RDK-B, FRITZ!OS. IOS XE, VRP, Comware and EOS have both levels, and the
-  entry wins.
+  OneOS 6. On the whole client only: Junos, FortiOS, FortiSwitchOS, prplOS. In a setting shared with other services: SR
+  OS, AOS-CX. None in the management interface the driver uses: RouterOS, Omada, OpenWrt, RDK-B, FRITZ!OS. IOS XE, VRP,
+  Comware and EOS have both levels, and the entry wins.
 
 ### P4 — model `SyslogServer`: the source and the facility
 
-- **Item**: P4, model (`SyslogServer`, three fields more).
+- **Item**: P4, model (`SyslogServer`, three fields more) and capability protocol (docstring of `SyslogConfig`).
 - **Need**: as P3 for the source. The facility tells a collector where to file a message. A destination that is removed
   and added again comes back with another one; where a family's line requires a facility, the driver chooses it and no
   read shows which. Checked: *roles* and *other_messages* select messages. On one family a word of *other_messages* is
@@ -220,28 +259,39 @@ Three choices hold for every item:
   > *facility* is the facility number (RFC 5424, 0 to 23) that the destination's entry puts on every message it sends.
   > It selects nothing: which messages go is *roles* and *other_messages*. A number, since vendors give one name to
   > different numbers; a number outside the range is a ``ValueError``, and one the family has no word for is refused per
-  > value. ``None``: the entry states none, and each message carries its own facility or the one the device holds for
-  > all destinations, which no member reads. A family that holds no facility on the entry reads ``None`` and refuses a
-  > value per value.
+  > value. Whether it is in use is not reported.
   >
-  > On a family whose entry always holds a facility, a read gives it, the default included, and ``None`` in a request
-  > asks for the default its documentation gives, or, where the line requires one and the documentation gives none, for
-  > the number the driver's docstring states. The read then gives that number (a stated exception to "Reads back").
+  > The number of a word is the one the family's documentation gives, or the one RFC 5424 gives the facility of exactly
+  > that description, which the driver cites. A held word that neither settles makes the read raise the
+  > no-acknowledgement error, naming the entry and the word; its number in a request is refused per value.
+  >
+  > ``None``: the entry, as the device shows it, states none. Each message then carries its own facility, the one the
+  > device holds for all destinations, or the family's default, and the driver's docstring says which (``lossy:``).
+  > Where the device shows a facility on every entry, the read gives it, the default included. A family that holds no
+  > facility on the entry reads ``None`` and refuses a value per value.
+  >
+  > ``None`` in a request leaves the entry without a statement of its own. Where the line requires one, the driver sends
+  > the documented default, or, where there is none, the number its docstring states. Where the device then shows a
+  > number, the read gives it (a stated exception to "Reads back").
+
+  *Docstring of `set_syslog_servers`*: of the settings a kept destination keeps, "its facility, severity, source and
+  message format" becomes "its severity and message format".
 
 - **Mechanism**: `defaulted field`
   `reuse` fails: no field states either; a facility in *other_messages* would be a selection.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `SyslogServer`; 24 reference drivers.
+- **Affected**: `SyslogServer`, `SyslogConfig`; 24 reference drivers.
 - **Neutrality evidence**:
 
   | | Source | Facility put on the messages |
   | --- | --- | --- |
-  | On the entry | address: FortiOS, FortiGate, FortiSwitchOS, RouterOS (router and gateway); interface: OneOS 6, Catalyst SD-WAN, Prisma SD-WAN, VeloCloud; on the entry and the device: Comware (the entry wins), Junos, EX | VRP, Comware, Junos, EX, SR OS, FortiOS, FortiGate, FortiSwitchOS, RouterOS (twice), OneOS 6 (required) |
+  | On the entry | address: FortiOS and FortiGate (an interface too in 7.6), FortiSwitchOS, RouterOS (router and gateway); interface: OneOS 6, Catalyst SD-WAN, Prisma SD-WAN, VeloCloud; on the entry and the device: Comware (the entry wins), Junos, EX (which wins: not found) | VRP, Comware, Junos, EX, SR OS, FortiOS, FortiGate, FortiSwitchOS, RouterOS (twice), OneOS 6 (required) |
   | On the device, an instance or a segment | IOS XE, Catalyst, EOS, VRP; in a setting per application: SR OS, AOS-CX | IOS XE, Catalyst, EOS, AOS-CX; VeloCloud |
   | None found | Meraki MS and MX, Omada, OpenWrt, RDK-B, prplOS | the same, Catalyst SD-WAN, Prisma SD-WAN |
 
-  Names: `cron` is 9 on RouterOS and 15 on EOS and OneOS 6. Default: `local7` on VRP, Comware, SR OS and the three
-  Fortinet drivers; `daemon` on RouterOS; each message's own on Junos; none on OneOS 6.
+  Names: `cron` is 9 on RouterOS and 15 on EOS and OneOS 6. SR OS, FortiOS, FortiGate and FortiSwitchOS print words
+  without numbers; of those, RFC 5424 itself has only `local0` to `local7`. Default: `local7` on VRP, Comware, SR OS and
+  the three Fortinet drivers; `daemon` on RouterOS; each message's own on Junos; none on OneOS 6.
 
 ### P5 — model `VpnHub`: the hub's address inside the overlay
 
@@ -262,25 +312,31 @@ Three choices hold for every item:
   > ``ValueError``.
   >
   > ``None`` in a request makes no statement. A held hub keeps its address. A new hub gets the one the driver knows for
-  > *name*; where the family requires one and the driver knows none, the hub is refused per value, naming this field. An
+  > *name*; where the family requires one and the driver knows none, the hub is refused per value, naming this field. A
+  > *name* the driver does not know is the hub's outer address or host name itself, on a family whose entry holds one:
+  > with *tunnel_address* the entry is complete, and the read gives the same *name*. A host name on a family that takes
+  > an address only is refused per value. Any other text the driver does not know is a ``KeyError``, as before. An
   > address that contradicts the one the driver knows for *name* is refused per value. A family whose entry has no such
   > address refuses a value per value.
   >
   > *name* and *tunnel_address* together identify a hub: one hub address reached at two outer addresses is two entries,
   > and so is one outer address with two tunnel addresses. The same two twice in a request is a ``ValueError``. ``None``
-  > beside a *name* that two held entries carry is refused per value, naming their addresses ("Nothing picked").
+  > names the held entry of *name* that holds no tunnel address, where there is one; else the one held entry of that
+  > *name*; where several are held, it is refused per value, naming their addresses ("Nothing picked"). Where two hubs
+  > carry one *name*, ``VpnPeerStatus.name`` does not say which of them a session belongs to.
 
 - **Mechanism**: `defaulted field`
   `reuse` fails: a pair in *name* would break the one namespace with `VpnPeerStatus.name`.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `VpnHub`; 11 reference drivers with hubs, 3 of which hold the address. The IOS XE driver then reads a
+- **Affected**: `VpnHub`; 11 reference drivers with hubs, 3 of which hold the address. One router driver then reads a
   hub given as a pair, over which its read raises today.
 - **Neutrality evidence**: required: VRP (`nhrp entry`, one line), OneOS 6 (`nhs` and `map`, two lines). Held, not
-  required: IOS XE (`ip nhrp nhs … nbma …`; its dynamic form holds the outer address only). On another object than the
-  hub's entry, so not this field: FortiOS and FortiGate (the tunnel interface), SR OS (the tunnel). Outer address or a
-  name only: Junos, RouterOS. A server that hands out the hubs, in place of a hub: Comware. An identifier of the
-  controller: Meraki MX, Catalyst SD-WAN, VeloCloud. No hub list: Prisma SD-WAN. One tunnel address at several outer
-  addresses: IOS XE (the vendor's data model); one outer address with several tunnel addresses: VRP.
+  required: IOS XE (`ip nhrp nhs … nbma …`, or `ip nhrp map` beside `ip nhrp nhs`; its dynamic form holds the outer
+  address only). On another object than the hub's entry, so not this field: FortiOS and FortiGate (the tunnel
+  interface), SR OS (the tunnel). Outer address or a name only: Junos, RouterOS. A server that hands out the hubs, in
+  place of a hub: Comware. An identifier of the controller: Meraki MX, Catalyst SD-WAN, VeloCloud. No hub list: Prisma
+  SD-WAN. One tunnel address at several outer addresses: IOS XE (the vendor's data model); one outer address with
+  several tunnel addresses: VRP, on two tunnel interfaces; within one interface not found.
 
 ### P6 — model `AaaServerConfig`, capability `AaaClient`: the source and the timeout
 
@@ -319,8 +375,10 @@ Three choices hold for every item:
   >
   > *source* and *source_interface* are by the rules of ``NtpServer``, for authentication; a separate one for accounting
   > has no field. *timeout_ms* is how long the device waits for the answer to one request before it sends it again or
-  > turns to the next server, in milliseconds. ``None``: the entry holds none. On a family whose entry always holds a
-  > timeout a read gives it, the default included.
+  > turns to the next server, in milliseconds. ``None``: the entry, as the device shows it, states none; a value behind
+  > it or the family's default applies, and the driver's docstring says which. Where the device shows a timeout on every
+  > entry, the read gives it, the default included, also for a server added with ``None`` (a stated exception to "Reads
+  > back").
 
   *`add_server`*, **added**:
 
@@ -334,9 +392,16 @@ Three choices hold for every item:
   > timeout, it sets the documented default. A *source_interface* takes the place of a held *source*, and the other way
   > round, on a family that holds one of them. Where the family enters the whole server line again for a change, the
   > driver carries the source and the timeout, and a setting no field states, into it.
+  >
+  > On a *protocol* change the source and the timeout are carried into the new entry. One it cannot hold is refused per
+  > value, naming it, unless the call gives ``NO_OWN_SETTING`` or another value for it. A setting no field states goes
+  > with the old entry, and the driver's docstring names it.
 
   `NoOwnSetting` beside ``str`` and ``int`` is an exception to rule C4, as *acct_port* is, and is recorded in
   `docs/architecture/precise-types-design.md` and in `OPEN_VOCABULARY`.
+
+  `docs/archetypes/README.md`, "Reads back": the list of stated exceptions gains the facility (P4), the timeout (P6) and
+  a description the device writes by itself (P1).
 
 - **Mechanism**: `extend`
   The fields alone would be a `defaulted field`, but a found server is put back through `add_server`, which takes
@@ -347,7 +412,7 @@ Three choices hold for every item:
 
   | | Source | Timeout |
   | --- | --- | --- |
-  | On the server or its entry | RADIUS: Junos, EX (2), VRP, FortiOS, FortiSwitchOS, RouterOS, OneOS 6. TACACS+: 6 families | RADIUS: IOS XE, Catalyst (2), EOS (2), AOS-CX, each with a value for all servers behind it; Junos, EX (2), FortiOS, RouterOS, OneOS 6. TACACS+: the same without FortiOS and RouterOS |
+  | On the server or its entry | RADIUS: Junos, EX (2), VRP, FortiOS, FortiSwitchOS, RouterOS, OneOS 6. TACACS+: 6 families | RADIUS: IOS XE, Catalyst (2), EOS (2), AOS-CX, each with a value for all servers behind it (EOS: from a listing, the page not read); Junos, EX (2), FortiOS, RouterOS, OneOS 6. TACACS+: the same without FortiOS and RouterOS |
   | On a template or scheme | Comware; VRP for TACACS+ | VRP, Comware |
   | On a group, an instance, the protocol or the device | IOS XE, Catalyst (2), EOS (2), AOS-CX, SR OS, Meraki (2) | SR OS, FortiSwitchOS; FortiOS for TACACS+ |
   | None | Omada | Meraki (2), Omada |
@@ -363,7 +428,8 @@ Three choices hold for every item:
   removal, and the refusal where the family has no form. A removed and added object reads as it was found.
 - P1: on each family that takes addresses away with a move, a move that keeps them, and one that is refused over a
   setting the driver cannot enter again.
-- P2: a configuration with an ``UNREADABLE`` password is changed elsewhere and written; the password is not sent.
+- P2: a configuration with an ``UNREADABLE`` password is changed elsewhere and written; the password is not sent. A
+  neighbour that switches its group's password off reads and writes back unchanged.
 
 ## Out of scope
 
@@ -373,7 +439,9 @@ Three choices hold for every item:
 - **A source, a facility or a timeout held for the whole device, an instance, a group or several services.** It is a
   setting of another object, with its own pair of members when a test needs it. To `GAPS.md`.
 - **A password on the whole BGP process, or on a range of accepted neighbours** (`BgpNeighborRange`), and a key chain or
-  TCP-AO. To `GAPS.md`.
+  TCP-AO. Three families each hold the first two. They are left out because no test removes a range or the process and
+  puts it back; a key chain is an object of its own, with several keys and lifetimes. Until then the driver's docstring
+  names them (``lossy:``). To `GAPS.md`, with that test as the trigger.
 - **Multicast, priority and cluster of a hub**; timers, communities and stored routes of a neighbour; IPv6 addresses of
   an interface; where an interface gets an address at run time.
 
@@ -384,7 +452,13 @@ All six items land in 0.14.0.
 - *Breaking for driver authors*: P6, the three arguments; for all items, the fields to read and to write. Migration:
   accept the arguments; report what the object holds; refuse a value the family has no form for.
 - *Consumer action*, P1 to P4: a test that builds a record by hand for an object that holds one of these values, and
-  leaves the field out, takes the value away: an interface leaves its instance, a neighbour loses its password.
-  Migration: start from the record the read gives (`dataclasses.replace`), or state the value.
+  leaves the field out, takes the value away. An interface leaves its instance, or the write is refused where the family
+  cannot move it; a neighbour loses its password; a log destination loses its source and facility. A record without
+  *description* for a routed port or an aggregate also clears the text that `SwitchPort.description` or
+  `LinkAggregationGroup.name` reports, by which some drivers still find the group. Migration: start from the record the
+  read gives (`dataclasses.replace`), or state the value.
+- *Consumer action*, P2: on a family that can only replace its whole neighbour table, a change is refused while the
+  password of a neighbour that stays reads ``UNREADABLE``. Migration: state that password.
+- *Consumer action*, P5: an address the driver does not know, which raised `KeyError`, is now a hub.
 - *Consumer action*, all items: a record that is compared with one built by hand can differ by the new fields.
 - `GAPS.md`, 2026-06-14 (`Vrf`), closes for `RoutedInterfaces`; the entries named above are added.
