@@ -181,8 +181,10 @@ Taken on 2027-01-02, on the draft of this text:
   > For any other neighbour it is a ``ValueError``: the caller supplies the password.
   >
   > ``DEVICE_STORED`` text can be bound to the neighbour or the group it was read from; the driver's docstring says so.
-  > A clear password that the driver cannot compare with the stored one is sent again, which can restart the session.
-  > Whether a new password takes effect at once is the device's, and a session that stays up does not show that it did.
+  > A ``CLEAR`` password is written in the family's form that leaves it clear, where it has one, so that it reads back
+  > as written; elsewhere the device stores it in its own form and the read gives that. A clear password that the driver
+  > cannot compare with the stored one is sent again, which can restart the session. Whether a new password takes effect
+  > at once is the device's, and a session that stays up does not show that it did.
 
   *Docstring of `BgpPeerGroup`*: *password* and *description* join the settings of which ``None`` means "the group holds
   none"; the paragraphs on ``UNREADABLE`` and ``DEVICE_STORED`` hold for a group too, and where the device does not say
@@ -207,8 +209,9 @@ Taken on 2027-01-02, on the draft of this text:
   | Password on the neighbour and on a group | IOS XE, Catalyst 9300, VRP, Comware, Junos, EX4400, SR OS, OneOS 6, EOS, AOS-CX; FortiOS and FortiGate from a release after 7.2.0 |
   | On the neighbour only | RouterOS, Meraki MX, Catalyst SD-WAN, Prisma SD-WAN, VeloCloud |
   | On the group only | FortiSwitchOS |
-  | Stored text with an input form | Comware, SR OS, EOS, OneOS 6; VRP (clear, or stored by a keyword that takes both forms, which the page tells apart by length only: a device check) |
-  | Clear, or stored by a device-wide switch | IOS XE, Catalyst 9300; the command-line form for stored text not found |
+  | Stored text with an input form | Comware, SR OS, EOS; OneOS 6 (a type number beside the text: one for clear text to be stored, another for text already stored); VRP (clear, or stored by a keyword that takes both forms, which the page tells apart by length only: a device check) |
+  | Clear, as entered | OneOS 6, where the line has no type number |
+  | Clear, or stored by a device-wide switch | IOS XE, Catalyst 9300. Stored, the line prints as `password 7 <text>`; whether the command takes that line back is not found, and its page rules out a password of the form "number-space-anything": a device check |
   | Clear by a further command or flag | Junos, EX4400, RouterOS (left out of the reply for a user without the right) |
   | Not given | Catalyst SD-WAN. Form not found: FortiOS, FortiGate, FortiSwitchOS, AOS-CX, Meraki MX, Prisma SD-WAN, VeloCloud |
   | A password can be held switched off | Prisma SD-WAN, VeloCloud (concluded from their two fields; no page says so) |
@@ -239,6 +242,9 @@ Taken on 2027-01-02, on the draft of this text:
   > one of them, and a form it does not have is refused per value, naming the other. A read gives the form the device
   > holds and derives neither from the other. Another source on a held server edits that entry. Whether the source is in
   > use (its interface down or without an address) is not reported.
+  >
+  > *source_interface* is the interface's name as ``RoutedInterfaces`` lists it, on a read and in a request, also where
+  > the device spells it otherwise in this entry. A name that list does not hold reads as the device prints it.
   >
   > An unspecified address (``0.0.0.0``, ``::``) that the device shows where no source is set reads ``None``. In a
   > request it is a ``ValueError``, and so is an empty or blank *source_interface*.
@@ -440,11 +446,18 @@ Taken on 2027-01-02, on the draft of this text:
 - Contract tests pin each field, its type, its default and its docstring, and that a record built as before equals one
   with the fields left at their defaults.
 - Each reference driver gets, per field: the read of a held value, the write, the write back that sends nothing, the
-  removal, and the refusal where the family has no form. A removed and added object reads as it was found.
+  removal, and the refusal where the family has no form. A removed and added object reads as it was found, except for
+  a secret that reads ``UNREADABLE``.
 - P1: on each family that takes addresses away with a move, a move that keeps them, and one that is refused over a
   setting the driver cannot enter again.
 - P2: a configuration with an ``UNREADABLE`` password is changed elsewhere and written; the password is not sent. A
   neighbour that switches its group's password off reads and writes back unchanged.
+- P2, a device check on IOS XE: whether a printed `password 7 <text>` line is accepted when it is entered again. Until
+  it is, the driver reads such a password as ``UNREADABLE`` ("Secrets": stored text needs a proven input form). A
+  neighbour that is changed keeps it; one that is removed comes back only with a password the caller supplies.
+- P2, OneOS 6: a password without a type number reads ``CLEAR``, and ``CLEAR`` is written without one.
+- P3, P4, P6: a source interface that the entry spells otherwise than the interface list reads by the name of the list,
+  and the record written back sends nothing.
 
 ## Out of scope
 
@@ -459,8 +472,9 @@ Taken on 2027-01-02, on the draft of this text:
   TCP-AO. Three families each hold the first two. They are left out because no test removes a range or the process and
   puts it back; a key chain is an object of its own, with several keys and lifetimes. Until then the driver's docstring
   names them (``lossy:``). To `GAPS.md`, with that test as the trigger.
-- **Multicast, priority and cluster of a hub**; timers, communities and stored routes of a neighbour; IPv6 addresses of
-  an interface; where an interface gets an address at run time.
+- **Multicast, priority and cluster of a hub**; timers, communities, stored routes and next-hop-self of a neighbour;
+  IPv6 addresses of an interface; where an interface gets an address at run time. A removed and added neighbour or hub
+  comes back without them.
 
 ## Release and migration
 
