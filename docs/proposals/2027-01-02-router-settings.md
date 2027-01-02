@@ -28,8 +28,10 @@ Three choices hold for every item:
 1. **A field states what the object's own entry holds, or the named container the object is kept in** (P6: a template, a
    scheme). Where a family holds the setting for the whole device, an instance, a segment, several services, or a group
    that only refers to the object, it is a setting of another object. A field here neither reports nor writes that one:
-   it reads ``None``, a value is refused per value, and the docstring says that such a setting may decide then.
-2. **``None`` in a request means that the object holds none,** as "`None` in a request" has it, except in P5 and in
+   it reads ``None``, a value is refused per value, and the docstring says that such a setting may decide then. The
+   instance an interface is in (P1) is no such setting: it says where the interface itself is, also where the instance
+   lists it.
+2. **``None`` in a request means that the object holds none,** as "`None` in a request" has it, except in
    `update_server` (P6). A caller that leaves the field out takes a held value away. This is why the fields come before
    0.14.0: added later, they would make an unchanged test remove a value that the driver keeps today.
 3. **No read gives ``None`` while the object holds a value the field can state.** A value the record cannot state makes
@@ -100,9 +102,10 @@ the interface description as its row.
   > every other setting the interface held before the move that the family's pages do not say stays; it reads them
   > before the move. Where the family's pages show that one cannot be entered again in the new instance, or the family
   > fixes the instance when the interface is made, the move is refused per value, naming the setting, before anything is
-  > sent; removing the interface and adding it is the way out, where it can be removed. On a family without an atomic
-  > commit the interface has no address for a moment, which the driver states (``lossy:``). A session over the interface
-  > can end; that is the device's reaction.
+  > sent; removing the interface and adding it is the way out, where it can be removed. Where the family documents a way
+  > to make the move in one step (a commit, a configuration session), the driver uses it; elsewhere the interface has no
+  > address for a moment, which the driver states (``lossy:``). A session over the interface can end; that is the
+  > device's reaction.
   >
   > *description* ``None`` takes a held text away. Where another member reports the same text
   > (``SwitchPort.description``, ``LinkAggregationGroup.name`` on some families), the write changes it there too, and
@@ -172,10 +175,11 @@ the interface description as its row.
   > are settings like the three above: ``None`` is "it holds none of its own", a group or the process may give one, and
   > *maybe_inherited* names one the device does not show to be the neighbour's own.
   >
-  > A read gives ``None`` in *password* only where the neighbour holds none of its own. Where the device leaves the
-  > password out of its reply, the read gives ``UNREADABLE``; where it does not say either whether one is held,
-  > *maybe_inherited* names the setting too. ``None`` in a request takes the neighbour's own away. ``None`` in
-  > *description* sends nothing where the held neighbour's *maybe_inherited* names it and the read gave ``None``.
+  > A read gives ``None`` in *password* only where the device shows that the neighbour holds none of its own.
+  > ``UNREADABLE`` says only that the read gives no form a write can take. It does not say that a password is held: a
+  > device that leaves the password out of its reply without a word reads ``UNREADABLE`` too. ``None`` in a request
+  > takes the neighbour's own away. ``None`` in *description* sends nothing where the held neighbour's *maybe_inherited*
+  > names it and the read gave ``None``.
   >
   > Two held states the record cannot state: a statement of the neighbour that it has no password although its group has
   > one, and a password that a field beside it holds switched off. The read raises the no-acknowledgement error, naming
@@ -198,8 +202,8 @@ the interface description as its row.
   > at once is the device's, and a session that stays up does not show that it did.
 
   *Docstring of `BgpPeerGroup`*: *password* and *description* join the settings of which ``None`` means "the group holds
-  none"; the paragraphs on ``UNREADABLE`` and ``DEVICE_STORED`` hold for a group too, and where the device does not say
-  whether the group holds a password, the read gives ``UNREADABLE``.
+  none"; what *password* ``None``, ``UNREADABLE`` and ``DEVICE_STORED`` say of a neighbour holds for a group in the same
+  words.
 
   *First line of the docstring of `BgpNeighbor`*: "timers/auth/multihop" becomes "timers/multihop".
 
@@ -207,6 +211,12 @@ the interface description as its row.
   "except where a field's docstring lets it stand for the secret as held (``BgpNeighbor.password``,
   ``BgpPeerGroup.password``)". The reason goes with it: the record is part of a whole-configuration write, so without
   the exception one unreadable password would stop every change of the configuration.
+
+  The same rule, and the docstring of `Secret`, allow ``DEVICE_STORED`` "only where its documented command syntax has an
+  input form for stored text". **Added**: "or where a device check showed that the device takes its printed line back as
+  stored text: the line entered again prints unchanged and still holds the first secret. The driver's `source:` line
+  names the check and the release." *Why:* the rule keeps a stored text from being written as a new secret, and such a
+  check proves that it is not.
 
 - **Mechanism**: `defaulted field`
   `reuse` fails: `Secret` exists, and no field of a neighbour takes one.
@@ -353,15 +363,13 @@ the interface description as its row.
   > the entry holds it, never a name of the test bed: the two fields are the whole entry, and a hub needs no other
   > source. On every other family *name* is as before. The driver's docstring says which.
   >
-  > ``None`` in a request makes no statement about a held hub, which keeps its address. For a new hub it says that the
-  > entry holds none; a family that requires one refuses it per value, naming this field. A family whose entry has no
-  > such address refuses a value per value.
+  > ``None`` in a request asks for an entry that holds none, as on a read. A family that requires one refuses it per
+  > value, naming this field; a family whose entry has no such address refuses a value per value.
   >
-  > *name* and *tunnel_address* together identify a hub: one hub address reached at two outer addresses is two entries,
-  > and so is one outer address with two tunnel addresses. The same two twice in a request is a ``ValueError``. ``None``
-  > names the held entry of *name* that holds no tunnel address, where there is one; else the one held entry of that
-  > *name*; where several are held, it is refused per value, naming their addresses ("Nothing picked"). An entry that
-  > another hub of the request names by its address is not meant by ``None``.
+  > *name* and *tunnel_address* together identify a hub, ``None`` included: one hub address reached at two outer
+  > addresses is two entries, and so is one outer address with two tunnel addresses. The same two twice in a request is
+  > a ``ValueError``. A request that gives a held hub another tunnel address, or ``None``, takes the held entry away and
+  > makes the one it names.
 
   *Docstring of `VpnPeerStatus`*, **added**:
 
@@ -480,7 +488,7 @@ the interface description as its row.
 
   | | Source | Timeout |
   | --- | --- | --- |
-  | On the server or its entry | RADIUS: Junos, EX (2), VRP, FortiOS, FortiSwitchOS, RouterOS, OneOS 6. TACACS+: 6 families | RADIUS: IOS XE, Catalyst (2), EOS (2), AOS-CX, each with a value for all servers behind it (EOS: from a listing, the page not read); Junos, EX (2), FortiOS, RouterOS, OneOS 6. TACACS+: the same without FortiOS and RouterOS |
+  | On the server or its entry | RADIUS: Junos, EX (2), VRP, FortiOS, FortiSwitchOS, RouterOS, OneOS 6. TACACS+: Junos, EX (2), FortiOS, FortiSwitchOS, OneOS 6 | RADIUS: IOS XE, Catalyst (2), EOS (2), AOS-CX, each with a value for all servers behind it (EOS: from a listing, the page not read); Junos, EX (2), FortiOS, RouterOS, OneOS 6. TACACS+: the same without FortiOS and RouterOS |
   | On a template or scheme | Comware; VRP for TACACS+ | VRP, Comware |
   | On a group, an instance, the protocol or the device | IOS XE, Catalyst (2), EOS (2), AOS-CX, SR OS, Meraki (2) | SR OS, FortiSwitchOS; FortiOS for TACACS+ |
   | None | Omada | Meraki (2), Omada |
@@ -501,6 +509,8 @@ the interface description as its row.
   the refusal. A removed and added object reads as it was found, except for a secret that reads ``UNREADABLE``.
 - P1: on each family that takes addresses away with a move, a move that keeps them, and one that is refused over a
   setting the driver cannot enter again.
+- P5: on the family whose entry can hold either form, a found hub with the outer address alone is replaced by one with
+  both, and the found list written back makes the first form again.
 - P2: a configuration with an ``UNREADABLE`` password is changed elsewhere and written; the password is not sent. A
   neighbour with one of the two states the record cannot state makes the read raise, and can be removed.
 - P2, one device check is open, on the family that takes clear and stored text behind one keyword: whether stored text
@@ -554,7 +564,8 @@ All six items land in 0.14.0.
   documentation does not settle; it read before. Migration: give that destination a facility with a documented number.
 - *Consumer action*, P5: on a family whose entry holds the tunnel address, `VpnHub.name` and `VpnPeerStatus.name` are
   the address or host name the hub is reached at, where a driver gave the test bed's name before, and a new hub needs
-  *tunnel_address*. Migration: give both addresses; `reset_tunnel` takes the same *name*.
+  *tunnel_address*. A hub given without it asks for an entry that holds none. Migration: give both addresses, or start
+  from the read; `reset_tunnel` takes the same *name*.
 - *Consumer action*, P2: the read raises over a neighbour that states "no password" below a group with one, or holds a
   password switched off; it read before. Migration: remove that statement, or the neighbour.
 - *Consumer action*, all items: a record that is compared with one built by hand can differ by the new fields.
@@ -578,10 +589,26 @@ itself maps; N6 in P6; N7 under "Decisions of the maintainer".
 
 ## Outcome — the review of round 2
 
-P1, P2, P3, P4 and P6 are accepted; P5 is accepted with one condition. What the review asked for and how it stands:
+2027-01-02: P1, P2, P3, P4 and P6 are accepted; P5 is accepted with one condition. What the review asked for and how it
+stands:
 
 | Point | Resolution | Where |
 | --- | --- | --- |
 | C1 | The ground for the change of *name* without a period, and the result of the consumer check | P5, under Mechanism |
 | N1 | Taken: one sentence in the docstring of `VpnPeerStatus` | P5 |
 | N2 | Taken: to `GAPS.md` | Out of scope |
+
+## Outcome — the review of the final text
+
+2027-01-02: P1, P3, P4 and P6 are accepted; P2 and P5 are accepted with conditions. What the review asked for and how it
+stands:
+
+| Point | Resolution | Where |
+| --- | --- | --- |
+| C1 | Taken, the second way: ``None`` is the key value "holds none". P5 is no exception to choice 2 any more, and no request selects an entry by leaving the address out | Summary; P5; Release and migration; Verification |
+| C2 | Taken, the second way: `UNREADABLE` says only that no form a write can take is given, in the same words on neighbour and group | P2 |
+| C3 | Taken: "Secrets" counts a device check as an input form, with the check cited in the driver | P2 |
+| N1 | Taken | Summary, choice 1 |
+| N2 | Taken | P1 |
+| N3 | Taken | The two Outcome sections |
+| N4 | Taken | P6, evidence |
