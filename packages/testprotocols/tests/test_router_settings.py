@@ -240,6 +240,8 @@ def test_p4_the_facility_selects_nothing() -> None:
         "*source* and *source_interface* are by the rules of ``NtpServer``, for the messages to "
         "this destination.",
         "*facility* is the facility number (RFC 5424, 0 to 23)",
+        "a number outside the range is a ``ValueError``, and one the family has no word for is "
+        "refused per value.",
         "It selects nothing: which messages go is *roles* and *other_messages*.",
         "A held word that neither settles makes the read raise the no-acknowledgement error",
         "``None``: the entry, as the device shows it, states none.",
@@ -265,6 +267,9 @@ def test_p5_name_and_tunnel_address_identify_a_hub() -> None:
         "never a name of the test bed",
         "``None`` in a request asks for an entry that holds none, as on a read.",
         "*name* and *tunnel_address* together identify a hub, ``None`` included",
+        "It is an address; anything else is a ``ValueError``.",
+        "A family that requires one refuses it per value, naming this field",
+        "The same two twice in a request is a ``ValueError``.",
     )
     _holds(
         SiteToSiteVpnWhiteBox.reset_tunnel,
@@ -349,6 +354,7 @@ def test_p6_the_texts() -> None:
     _holds(
         AaaClient.add_server,
         "with ``None`` the driver sends none, and never a default of its own",
+        "A family that counts whole seconds refuses another timeout per value.",
         "0 or less is a ``ValueError``.",
     )
     _holds(

@@ -634,3 +634,19 @@ the items above.
 | P5 | The same two: the read fails over two address families only where the sessions carry the same *tunnel_address* or none; the key is stated with six parts wherever it stands | It follows from the key |
 | P5 | `VpnSessionMetrics`, `get_vpn_session_metrics` and *The join*: no metrics record resolves *tunnel_address*, which plays no part in the join | The metrics record was said to have the key of the peer record. The only driver that reports metrics holds no such address; `GAPS.md` names the trigger |
 | P6 | `update_server`: "``None`` changes nothing" begins with "*source*, *source_interface* and *timeout_ms*:", and "Only fields passed are changed" names a held source that the other form replaces | The first had no subject in that docstring, and the second would contradict the exchange of the two forms |
+| Header | *Round* is 3 | The review of the final text was the third |
+| Verification | The sentence that a second driver cites the same device check | That driver rests on it, under "Secrets" |
+
+The conditions of the three reviews, and where each is met:
+
+| Condition | Where |
+| --- | --- |
+| Round 1, C1 (P2: two held states no field states) | `BgpNeighbor`; `Bgp.get_bgp_config` under *Consumer action* in `CHANGELOG.md` |
+| Round 1, C2 (P5: the address on the session record) | `VpnPeerStatus`, `get_vpn_peers`, `SPLITS.md`, `HomeDetails` |
+| Round 1, C3 (P5: one meaning of *name*) | `VpnHub` |
+| Round 1, C4 (the number of drivers per item) | "Verification" |
+| Round 1, C5 (what is left out) | `GAPS.md`, the entries of this date |
+| Round 2, C1 (P5: the change of *name* at once) | `docs/architecture/precise-types-design.md`, the note of this date |
+| Final text, C1 (P5: ``None`` is a key value) | `VpnHub` |
+| Final text, C2 (P2: what `UNREADABLE` says) | `BgpNeighbor`, `BgpPeerGroup` |
+| Final text, C3 (P2: a device check as an input form) | `docs/archetypes/README.md`, "Secrets"; `Secret` |

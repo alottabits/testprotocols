@@ -6174,8 +6174,9 @@ their tags and PR history.
   `testprotocols.models:SyslogServer.source`, `source_interface`, `facility` — a record built by
   hand for an object that holds one of these values takes the value away where it leaves the field
   out. An interface leaves its routing instance, or the write is refused where the family cannot
-  move it; a neighbour loses its password; a log destination loses its source and facility. A record
-  without *description* for a routed port or an aggregate also clears the text
+  move it; a neighbour loses its password; a time server loses its source; a log destination loses
+  its source and facility. A record without *description* for a routed port or an aggregate also
+  clears the text
   `SwitchPort.description` or `LinkAggregationGroup.name` reports, by which some drivers still find
   the group. Migration: start from the record the read gives (`dataclasses.replace`), or state the
   value. Proposal `docs/proposals/2027-01-02-router-settings.md` P1, P2, P3, P4; PR #164.

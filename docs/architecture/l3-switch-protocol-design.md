@@ -248,8 +248,10 @@ reads), to be added when a VRF-capable driver and a driving test arrive. See
 §"Tracking-file entries".
 
 *Replaced for `Ospf` on 2026-12-26: its members select a process by routing instance and
-version; the delta of that date at the end. For `RoutedInterfaces` on 2027-01-02:
-`RoutedInterface.vrf` names the instance, the last delta.*
+version; the delta of that date at the end. `StaticRoutes` and `RoutingRead` had
+left it before: `StaticRoute.vrf` and `RouteEntry.vrf` name the instance, and
+`StaticRoutes.list_vrfs` lists them. For `RoutedInterfaces` on 2027-01-02: `RoutedInterface.vrf`
+names the instance, the last delta.*
 
 ### `routed_interfaces: RoutedInterfaces` — **6/6**
 SVIs (one L3 interface per VLAN) and routed ports, reshaped from the appliance's
