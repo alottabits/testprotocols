@@ -104,7 +104,7 @@ their tags and PR history.
   that saves the running configuration when it sets the boot image, in a `lossy:` line. Proposal
   `docs/proposals/2026-12-11-reversible-writes.md` P11; design
   `docs/architecture/managed-router-protocol-design.md` M26, M73; PRs #66, #124. The restart and the
-  commit: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #TBD.
+  commit: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #162.
 - **protocol member** `testprotocols.device_lifecycle:DeviceLifecycle.import_configuration(archive, replace=True)` —
   new keyword `replace`: `True` makes the device's configuration the archive, `False` merges
   the archive into the held configuration. The member returns at the acknowledgement of its
@@ -146,7 +146,7 @@ their tags and PR history.
   device's own capture filter and refuse a field it cannot express) and keep the old names,
   delegating, until their removal. no proposal; design
   `docs/architecture/managed-router-protocol-design.md` M37; PR #66. *duration_s*: Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #162.
 - **fields** `testprotocols.models:Zone.default_input`, `default_forward`, `default_output` and `ZonePolicy.action` — now `DefaultAction | str` (the member or its released word, stored as given); the defaults stay `"drop"`, `"drop"` and `"accept"`. A reader sees `DefaultAction | str`. Migration: compare with the members, or the words.
   no proposal; design `docs/architecture/managed-router-protocol-design.md` M88; PR #66.
 - **fields** `testprotocols.models:SwitchAclRule.src_port` and `dst_port` — now `str | None`;
@@ -313,7 +313,7 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P12,
   `docs/proposals/2026-12-24-driver-rules.md` P5; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P5; PRs #115, #124, #132, #141, #145. An
-  exemption held alone: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
+  exemption held alone: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #162.
 - **protocol member** `testprotocols.nat_rules:NatRules.get_translations` — new mandatory
   member: the active translations the device holds, dynamic and static, as `NatTranslation`
   records, `inside_address` always the inside host. Migration: implement it, or the stub
@@ -1300,7 +1300,7 @@ their tags and PR history.
   2026-12-27), P2; PRs #122, #124, #132, #141, #145; *proposed as* a write that never changes, moves
   or removes a rule with `beyond_binding=True`, and is refused for a list that leaves one out.
   Writing back, and a missing or empty list: Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD. *Temporary row: the release PR
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #162. *Temporary row: the release PR
   removes it.*
 - **protocol members** `testprotocols.access_lists:AccessLists.get_bound_list`, `set_bound_list` —
   `AccessLists` is unreleased: its unreleased *Added* row is amended in place, and no released
@@ -1330,7 +1330,7 @@ their tags and PR history.
   of a shared management slot names it), `docs/proposals/2026-12-24-driver-rules.md` P6; PRs #124,
   #141; *proposed as* `testprotocols.access_lists:AccessLists.get_bound_list(binding, direction)` /
   `set_bound_list(binding, direction, list_name)`, the pair without *family*. *line*: Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #162.
 - **protocol member** `testprotocols.access_lists:AccessLists.get_rule_table(binding: AclBinding,
   direction: AclDirection) -> list[TableRule]` — a new mandatory member; `AccessLists` is
   unreleased, so no released symbol changes. On a family that holds the rules of all interfaces in
@@ -1419,7 +1419,7 @@ their tags and PR history.
   NotSupportedError("AAA server order")`. Proposal `docs/proposals/2026-12-11-reversible-writes.md`
   P10 (reshaped by the note of 2026-12-15 to item P10: the order is per protocol); PR #124;
   *proposed as* `testprotocols.aaa_client:AaaClient.get_server_order()` / `set_server_order(names)`.
-  `ServerById`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #TBD.
+  `ServerById`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #162.
 - **model** `testprotocols.models:StaticRoute` (`destination_cidr`, `next_hop` renamed
   `gateway`, `interface`, `vrf`, `name`, `probe`, `distance`) — one record per next hop,
   effective at once with no deprecation period (a stated departure, the maintainer's decision
@@ -2116,7 +2116,7 @@ their tags and PR history.
   to `set_accounting`.
   Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10; PR #144. `ServerById`
   and `DevicePassword`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR
-  #TBD. *Temporary row: the release PR removes it.*
+  #162. *Temporary row: the release PR removes it.*
 - **protocol members** `testprotocols.ospf:Ospf.list_ospf_processes`,
   `testprotocols.bgp:Bgp.list_bgp_processes`, `Bgp.set_device_router_id` — three new mandatory
   members: `list_ospf_processes() -> list[OspfProcess]` and `list_bgp_processes() ->
@@ -2365,7 +2365,7 @@ their tags and PR history.
   server and fill *server_id* on each; select by it; refuse a *vrf* the family's server entry has no
   form for, and a change or a removal of a server with *held_in* where the family documents no such
   write. Proposal `docs/proposals/2026-12-27-servers-channels-bindings.md` P1; PR #155. The order:
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #162.
 - **field and protocol members** `testprotocols.models:NtpServer.vrf`,
   `testprotocols.ntp_config:NtpConfig.get_ntp_servers`, `set_ntp_servers` — an NTP server is identified
   by *host* and *vrf* together, and both members cover every routing instance, effective at once. Old
@@ -2464,7 +2464,7 @@ their tags and PR history.
   mandatory member: keeps the activated image the device runs, on a family that takes it back
   otherwise. `finalize_boot` does not commit. Migration: a family that asks for a commit moves it
   here, out of `finalize_boot` where it stood there; every other family raises `NotSupportedError`.
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #162.
 - **protocol members** `testprotocols.device_lifecycle:DeviceLifecycle.activate_image`,
   `rollback_image` — each takes the keyword-only `restart: bool = False`: `False`, the image takes
   effect at the next reset, as before; `True`, the call restarts the device at once and records the
@@ -2472,12 +2472,12 @@ their tags and PR history.
   two forms only refuses the other per value (`NotSupportedError`), naming the one it has. A family
   whose only activation restarts the device realises `upgrade_firmware` as `stage_image` and
   `activate_image(..., restart=True)`. Proposal `docs/proposals/2027-01-01-router-state-as-found.md`
-  P11; PR #TBD.
+  P11; PR #162.
 - **protocol member** `testprotocols.operator_login:OperatorLogin.get_login_after_refusal() ->
   AfterRefusal` — new mandatory member: whether a login goes on to the next entry after a server
   refused the operator (`ENDS` or `NEXT_ENTRY`). Migration: return what the family's pages say, and
   raise `NotSupportedError` where they do not. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P2; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2; PR #162.
 - **type aliases and protocol members** `testprotocols.operator_login:LoginSource`,
   `testprotocols.operator_login:AccountingServer`,
   `testprotocols.aaa_client:AaaClient.get_server_order`, `set_server_order` — an order can hold a
@@ -2492,36 +2492,36 @@ their tags and PR history.
   the device does not hold; refuse a source the family does not have per value. On a family where a
   refusal goes on to the next entry, local accounts behind another entry read `ALSO_AFTER_REFUSAL`,
   and `LOCAL_ACCOUNTS` there is refused per value. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #162.
 - **field** `testprotocols.models:BgpPeerStatus.remote_as` — `int` becomes `int | None`, at once
   under the no-period exception (`docs/architecture/precise-types-design.md`). Old behaviour: the AS
   number, `0` invented where the report gave none. New behaviour: the number as reported, `None`
   where the report gives none, a configured neighbour it leaves out included. Migration: return
   `None` in place of an invented number. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #162.
 - **model** `testprotocols.models:MemoryUtilization` — `shared_bytes`, `cache_bytes` and
   `available_bytes` are each `None` by itself where the device does not print the figure
   (`free_bytes` is always a number), at once (`docs/proposals/README.md`, "Change at once"). Old
   behaviour: the three reported together or not at all. New behaviour: each figure the device prints
   is reported, and an estimate of what can be allocated is `available_bytes`, never `free_bytes`.
   Migration: fill the figures the device prints and leave the others `None`. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #162.
 - **parameter** `testprotocols.pcap_capture:PcapCapture.start_capture(duration_s)` — keyword-only,
   `int | None = None`: the time after which the device ends the capture by itself. Migration: accept
   it; refuse a value per value where the family's capture has no time limit, and `None` where it
   always ends by itself; a value below 1 is a `ValueError`. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #162.
 - **parameter** `testprotocols.aaa_client:AaaClient.update_server(acct_port)` — takes
   `NO_ACCOUNTING` beside a number and `None`: the server's accounting port is taken away. Migration:
   send the family's removal form, or refuse the value per value where its entry always has an
   accounting port; an entry that holds none is left as it is, and nothing is refused.
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #162.
 - **models** `testprotocols.models:SnmpCommunity`, `ManagementBinding`, `FlowExportConfig`,
   `PortLinkConfig` — a defaulted field more on the first three (`view` and `sources_cover`; `line`;
   `source_interface`), and a port with negotiation off and no speed or duplex on the last.
   Migration: report each where the device holds it, and refuse a value the family cannot hold per
   value; read `auto_negotiate=False` alone in place of raising. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P1, P4, P5, P7; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P1, P4, P5, P7; PR #162.
 - **docstrings** `testprotocols.static_routes:StaticRoutes.remove_static_route`,
   `testprotocols.reachability_probe:ReachabilityProbe.remove_probe`,
   `testprotocols.access_lists:AccessLists.get_acl`, `set_acl`,
@@ -2533,7 +2533,7 @@ their tags and PR history.
   and a non-empty list is written over it all the same; a DHCP change that would start or stop
   serving another interface is refused per value;
   `get_port_status` takes a logical interface, or refuses it per value. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #162.
 
 #### Added
 
@@ -2814,7 +2814,7 @@ their tags and PR history.
   `docs/proposals/2026-12-24-driver-rules.md` P6; Proposal
   `docs/proposals/2026-12-25-filter-and-nat-rules.md` P1, P2; PRs #66, #115, #124, #132, #141, #145.
   A missing or empty list: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR
-  #TBD.
+  #162.
 - **models** `testprotocols.models:InterfaceBinding`, `VlanBinding`, `ManagementBinding`,
   `AclBinding` and `ManagementService` — where an access list is bound; `ManagementBinding()`
   filters every management service, `ManagementBinding(service)` one service where the device
@@ -2824,7 +2824,7 @@ their tags and PR history.
   services a device may accept; a family with no filter slot for one refuses that binding per value.
   Design `docs/architecture/managed-router-protocol-design.md` M6; Proposal
   `docs/proposals/2026-12-04-managed-router-scope.md` P16 (`FTP` and `TFTP` added); PRs #66, #115.
-  *line*: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #TBD.
+  *line*: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #162.
 - **capability protocol** `testprotocols.operator_login:OperatorLogin` — login order with local
   fallback, command authorization and accounting over `AaaClient` servers, by name or by
   `ServerById`, whole protocols and the local accounts; a source is a `LoginSource = str |
@@ -2877,7 +2877,7 @@ their tags and PR history.
   `docs/proposals/2026-12-24-driver-rules.md` P5,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P9, P10, P11; PRs #66, #115, #124, #132,
   #141, #144. `ServerById`, `DevicePassword` and the two more local members: Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #162.
 - **fields** `testprotocols.models:SwitchAclRule.src_ports` and `dst_ports`,
   `FlowMatch.src_ports` and `dst_ports`, `PortForwardRule.public_ports` and `local_ports`,
   `ShapingRule.match`, `L7Rule.match` — keyword-only, default `None`: the typed forms of the
@@ -3130,7 +3130,7 @@ their tags and PR history.
   `docs/proposals/2026-12-18-own-state-per-object.md` P9,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #124, #132, #144. The
   source by its interface: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR
-  #TBD.
+  #162.
 - **enum and model** `testprotocols.models:FlowExportProtocol`, `FlowExportConfig` — defined in
   `testprotocols.models.router`: the export format (`NETFLOW_V5`, `NETFLOW_V9`, `IPFIX`), and
   one collector's export (`collector_address`, `collector_port`, `protocol`, `interfaces`,
@@ -3143,7 +3143,7 @@ their tags and PR history.
   (`ValueError`). Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P9,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P13; PRs #115, #132, #144.
-  `source_interface`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR #TBD.
+  `source_interface`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR #162.
 - **capability protocol** `testprotocols.port_link:PortLink` — the configured speed, duplex and
   negotiation of a physical port, keyed by the port name `PortStatus` lists (`KeyError` if
   absent): `set_port_link` writes it, `get_port_link` reads the configured setting; the
@@ -3162,7 +3162,7 @@ their tags and PR history.
   and a duplex, one of the two, or neither (two or more speeds: `ValueError`). A family that can restrict negotiation to one speed only refuses several per
   value. Proposal `docs/proposals/2026-12-04-managed-router-scope.md` P14,
   `docs/proposals/2026-12-25-router-and-switch-records.md` P5; PRs #115, #144. The combinations
-  with negotiation off: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P5; PR #TBD.
+  with negotiation off: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P5; PR #162.
 - **capability protocol** `testprotocols.control_plane_protection:ControlPlaneProtection` — a
   read of the device's own control-plane counters: `get_control_plane_counters` returns the
   passed and dropped packets per class, the class named in the device's own word; a counter the
@@ -3204,7 +3204,7 @@ their tags and PR history.
   `docs/proposals/2026-12-04-managed-router-scope.md` P17,
   `docs/proposals/2026-12-11-reversible-writes.md` P10,
   `docs/proposals/2026-12-18-own-state-per-object.md` P15; PRs #115, #124, #132. `view` and
-  `sources_cover`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P1; PR #TBD.
+  `sources_cover`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P1; PR #162.
 - **capability protocol** `testprotocols.cellular_wan:CellularWan` — the read of a cellular
   data link: `get_cellular_state` takes the cellular data interface `RoutedInterfaces` lists
   (`KeyError` if absent) and returns a `CellularState`. Read only; disabling the interface is
@@ -3311,7 +3311,7 @@ their tags and PR history.
   shipped. Migration: none. Proposal `docs/proposals/2026-12-05-unambiguous-members.md` P8; Proposal
   `docs/proposals/2026-12-07-unambiguous-members-addendum.md` P13; Proposal
   `docs/proposals/2026-12-18-own-state-per-object.md` P6; PRs #122, #132. A neighbour the report
-  leaves out: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
+  leaves out: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #162.
 - **enum members** `testprotocols.models:RouteOrigin.EIGRP`, `KERNEL`, `SUBSCRIBER`, `DHCP`,
   `PPP`, `VPN`, `CELLULAR`, `OMP`, `NHRP`, `ODR`, `LISP` — after `AGGREGATE`, in that order:
   `"eigrp"`, learned by EIGRP (RFC 7868); `"kernel"`, held by the operating system's kernel
@@ -3712,7 +3712,7 @@ their tags and PR history.
   `testprotocols`: the login or authorization entry that admits without a check, and what an
   accounting record reports. Proposal `docs/proposals/2026-12-25-router-and-switch-records.md` P9,
   P10; PR #144. `ServerById`: Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR
-  #TBD.
+  #162.
 - **field** `testprotocols.models:AaaServerConfig.acct_secret` — `Secret | None = None`,
   keyword-only, left out of `repr`: the accounting secret where it is another one than `secret`;
   `None` means that `secret` serves both. Proposal
@@ -3894,24 +3894,24 @@ their tags and PR history.
   `SnmpCommunity.sources_cover` — the MIB view a community is limited to (`None`: limited to none),
   and whether its sources decide every request or those of their own address family alone. Both are
   keyword-only and default to `None`. Proposal `docs/proposals/2027-01-01-router-state-as-found.md`
-  P1; PR #TBD.
+  P1; PR #162.
 - **enums** `testprotocols.operator_login:DevicePassword`, `AfterRefusal`,
   `LocalAccounts.ALSO_AFTER_REFUSAL`, `LocalAccounts.LOCAL_LOGINS_ONLY` — the shared password of the
   privileged level as a login source, what follows a server's refusal, and the local accounts asked
   also after a refusal or for local logins only. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P2; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2; PR #162.
 - **model** `testprotocols.models:ServerById` — a held AAA server named by its
   `AaaServerConfig.server_id` in an order; a type of its own, never taken for a name. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P3; PR #162.
 - **field** `testprotocols.models:ManagementBinding.line` — `str | None = None`, keyword-only: one
   range of remote-login lines, in the words of `RemoteLoginLine.line`; `None` is all of them.
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P4; PR #162.
 - **field** `testprotocols.models:FlowExportConfig.source_interface` — `str | None = None`,
   keyword-only: the interface the export is sent from, on a family that names one. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P7; PR #162.
 - **enum** `testprotocols.aaa_client:NoAccounting` — with the constant `NO_ACCOUNTING`, exported
   from `testprotocols`: the request to take a server's accounting port away. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P8; PR #162.
 
 #### Changed
 
@@ -4772,7 +4772,7 @@ their tags and PR history.
   interface, and says at its first that a held policy of the limit's own kind that states no limit
   is not such an object; "No side effects" gains a second exception, a probe configured for the
   duration of a reachability check. Text only; no signature changes. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #162.
 - **docstrings** `testprotocols.reachability_probe:ReachabilityProbe.get_probe_state`, `set_probe`,
   `testprotocols.network_probe:NetworkProbe.tcp_can_connect`, `udp_can_reach`,
   `testprotocols.firewall_zones:FirewallZones.remove_forwarding`, `add_zone`,
@@ -4788,17 +4788,17 @@ their tags and PR history.
   answers a question its text left open, or stops contradicting another. A reachability check may
   configure an object for its duration, and an address the interface takes at run time, a negotiated
   one included, reads `""`. Text only. Proposal `docs/proposals/2027-01-01-router-state-as-found.md`
-  P12; PR #TBD.
+  P12; PR #162.
 - **docstrings** `testprotocols.models:LinkAggregationGroup`, `AggregationMode`, `CellularState`,
   `InterfaceDhcpConfig`, `RedundancyGroup` — any *mode* the family has is accepted for a group
   without a port; a write of `LACP` keeps the held side of the negotiation; a printed "not
   registered" is `False`; a key the device itself holds twice is refused per value when written
   back; a virtual address the group learns is not configured. Text only. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P12; PR #162.
 - **docstrings** `testprotocols.device_lifecycle:DeviceLifecycle.wait_for_boot`, `verify_booting`,
   `factory_reset`, `upgrade_firmware` — the baseline is that of the most recent restart any member
   of the protocol caused, and the members that cause one say that they record it. Text only.
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P11; PR #162.
 
 #### Deprecated
 
@@ -5462,7 +5462,7 @@ their tags and PR history.
   `state is BgpSessionState.IDLE` and `admin_stopped is True`, and `None` means the family does not
   publish the stop, or its report leaves the neighbour out. Proposal
   `docs/proposals/2026-12-05-unambiguous-members.md` P8; PR #122. A neighbour the report leaves out:
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #162.
 - **protocol member** `testprotocols.site_to_site_vpn:SiteToSiteVpn.get_vpn_path_metrics` — a
   reader moves to `get_vpn_session_metrics` before the removal and selects the records it
   needs by key, a per-uplink figure by `name is None`; a test of the deprecated read on a
@@ -6022,10 +6022,10 @@ their tags and PR history.
   ```
 - **field** `testprotocols.models:BgpPeerStatus.remote_as` — handle `None`: a configured neighbour
   the device's report leaves out has no number. No `testoperations` operation reads the field.
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6; PR #162.
 - **fields** `testprotocols.models:MemoryUtilization.shared_bytes`, `cache_bytes`, `available_bytes`
   — check each figure you use: one that is given no longer says that the other two are. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P10; PR #162.
 - **type aliases** `testprotocols.operator_login:LoginSource`,
   `testprotocols.operator_login:AccountingServer` — an order that was read can hold a `ServerById`,
   and a login or authorization order a `DevicePassword` and two more `LocalAccounts` members; so can
@@ -6038,16 +6038,16 @@ their tags and PR history.
   only. The parameters of `set_server_order` and `set_accounting` are lists of the wider type, so a
   type checker refuses a variable declared `list[str]`: declare it with the new type, or pass
   `list(names)`. Proposal
-  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #TBD.
+  `docs/proposals/2027-01-01-router-state-as-found.md` P2, P3; PR #162.
 - **field** `testprotocols.models:SnmpCommunity.sources_cover` — a read of a community with sources
   states which requests they cover, so it no longer equals a record built without the field, and
   `view` is stated too. Migration: compare the fields a test is about, or compare with
   `dataclasses.replace(found, sources_cover=None)`. Writing a record without `sources_cover` is as
   before; one without `view` takes a held view away, so write back the record that was read.
-  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P1; PR #TBD.
+  Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P1; PR #162.
 - **parameter** `testprotocols.pcap_capture:PcapCapture.start_capture(duration_s)` — on a family
   whose capture always ends by itself (one reviewed family), a call without *duration_s* is refused
-  per value: pass one. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #TBD.
+  per value: pass one. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR #162.
 
 ### testoperations
 
@@ -6131,7 +6131,7 @@ their tags and PR history.
   None`: the time after which the device ends the capture by itself, passed on to
   `PcapCapture.start_capture`. Without it a driver that does not take the argument yet works as
   before. Migration: none. Proposal `docs/proposals/2027-01-01-router-state-as-found.md` P9; PR
-  #TBD.
+  #162.
 
 #### Changed
 
