@@ -49,7 +49,8 @@ class InterfaceDhcp(Protocol):
         the way out. What a cut-off write of the same function left, two entries of one key or one
         object the record cannot state, is completed instead (``docs/archetypes/README.md``,
         "Matched by key"). A request holding two entries of one key is a caller error
-        (``ValueError``), naming the key, and nothing is sent.
+        (``ValueError``), naming the key, and nothing is sent. A key the device itself holds twice
+        is none (``InterfaceDhcpConfig``).
 
         ``DhcpMode.DISABLED`` removes the interface's server and relay configuration, its reported
         reserved ranges included, and is what the read reports for an interface that holds none. A
@@ -59,11 +60,12 @@ class InterfaceDhcp(Protocol):
         only where the family cannot remove the object, or where the result would not read back. A
         family that cannot end the interface's service without ending another interface's cannot
         remove the object, and the refusal names those interfaces (``docs/archetypes/README.md``,
-        "Refusal grounds" and "Undo", on removals). A write that changes a held server into a relay,
-        or a relay into a server, is sent too: on a family that holds the two as separate objects,
-        the old one goes whole, and the driver's docstring states the loss. On a family that keeps a
-        reported range as a global excluded range, ``DISABLED`` takes several steps; a step rejected
-        raises naming it.
+        "Refusal grounds" and "Undo", on removals). A change after which the server would start or
+        stop serving another interface is refused per value, naming it, as the removal is. A write
+        that changes a held server into a relay, or a relay into a server, is sent too: on a family
+        that holds the two as separate objects, the old one goes whole, and the driver's docstring
+        states the loss. On a family that keeps a reported range as a global excluded range,
+        ``DISABLED`` takes several steps; a step rejected raises naming it.
 
         Where a held option differs from the field that states its code (``DhcpOption``: the subnet
         mask, the default gateway, the DNS servers, the lease time), the read raises, and a write in

@@ -18,11 +18,12 @@ class NetworkProbe(Protocol):
     def tcp_can_connect(self, host: str, port: int, timeout: int = 5) -> bool:
         """Attempt a TCP connection to *host*:*port* and return reachability.
 
-        Returns ``True`` if the three-way handshake completes within
-        *timeout* seconds, ``False`` otherwise (connection refused, no
-        route, filtered, timed out). The probe is read-only — no data is
-        sent on the connection — so it is safe to call against arbitrary
-        targets without side effects on the destination.
+        Returns ``True`` if the three-way handshake completes within *timeout* seconds, ``False``
+        otherwise (connection refused, no route, filtered, timed out). The driver sends no data of
+        its own on the connection. Where the family has no command for it, a probe may be configured
+        for its duration; the driver then takes a number or name nothing holds and removes the probe
+        whatever ends the call. Where the command is a client of an application, the far end sees a
+        client connect.
 
         A host name the device cannot resolve raises, as ``icmp_can_reach`` states.
         """
@@ -90,6 +91,10 @@ class NetworkProbe(Protocol):
         from a UDP responder at the target within *timeout* seconds — callers
         that need a definitive verdict must ensure a responder is present. A
         missing reply (no responder, no route, or filtered) is ``False``.
+
+        Where the family has no command for it, a probe may be configured for its duration; the
+        driver then takes a number or name nothing holds and removes the probe whatever ends the
+        call.
 
         A host name the device cannot resolve raises, as ``icmp_can_reach`` states.
         """

@@ -860,6 +860,7 @@ def test_p11_operator_login_sentences() -> None:
     assert protocol_attrs(O) == {
         "get_login_order",
         "set_login_order",
+        "get_login_after_refusal",
         "get_command_authorization",
         "set_command_authorization",
         "get_accounting",
@@ -1077,6 +1078,7 @@ def test_p13_flow_export() -> None:
         ("source", "str | None", None),
         ("sampling_rate", "int | None", None),
         ("enabled", "bool", True),
+        ("source_interface", "str | None", None),
     ]
     assert protocol_attrs(FlowExport) == {"set_flow_export", "get_flow_export"}
     config = inspect.signature(FlowExport.set_flow_export).parameters["config"]
@@ -1117,7 +1119,7 @@ def test_p14_port_link() -> None:
         "``Duplex.AUTO`` is not a value of this record",
         "``ValueError``",
         "an empty set meaning no restriction",
-        "exactly one speed and a *duplex* are required",
+        "the one speed it sets (two or more are a ``ValueError``)",
     ):
         assert phrase in doc, phrase
     read = _doc(PortLink.get_port_link)
@@ -1226,6 +1228,8 @@ def test_p17_snmp_agent() -> None:
         ("access", "SnmpAccess", M),
         ("allowed_sources", "tuple[str, ...]", ()),
         ("enabled", "bool", True),
+        ("view", "str | None", None),
+        ("sources_cover", "SourcesCover | None", None),
     ]
     assert protocol_attrs(SnmpAgent) == {"set_communities", "get_communities"}
     cls = _doc(SnmpAgent)

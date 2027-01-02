@@ -602,7 +602,7 @@ def test_static_route_members() -> None:
     leftover = (
         "A tracking object the driver created for a route stays when the route goes, since"
         " something else may have come to use it. ``ReachabilityProbe.remove_probe`` takes it away"
-        " with its probe, unless a route or another line names it."
+        " with its probe, unless a static route names it."
     )
     add = _doc(_attr(f"{capability}:add_static_route"))
     remove = _doc(_attr(f"{capability}:remove_static_route"))

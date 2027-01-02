@@ -19,5 +19,11 @@ class PortStatus(Protocol):
         ...
 
     def get_port_status(self, name: str) -> PortStatusEntry:
-        """Return status for port *name*. Raises KeyError if absent."""
+        """Return status for port *name*. Raises KeyError if absent.
+
+        *name* may also be a logical interface (for example a loopback, a bridge or VLAN interface,
+        a sub-interface, a tunnel or a bundle). A family that publishes no status for a logical
+        interface refuses it per value. ``list_port_status`` lists the ports, and only a port it
+        lists is a key of ``PortLink``.
+        """
         ...

@@ -604,9 +604,10 @@ def test_p6_set_acl() -> None:
         "It never writes a shared list that a ``ManagementBinding`` also uses",
         "the way out is to write the list through the ``ManagementBinding``, with every rule the"
         " list needs.",
-        "naming ``ManagementBinding()`` with rules that select the service by protocol and port",
+        "naming ``ManagementBinding()`` (with the same *line*, where one was given) with rules that"
+        " select the service by protocol and port",
         "a write that keeps the rule keeps its time range",
-        "Writing back a deny-all list the binding holds, as ``get_acl`` returned it, sends nothing",
+        "Writing that read back sends nothing",
     ):
         assert sentence in doc, sentence
 

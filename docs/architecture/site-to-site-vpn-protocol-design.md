@@ -348,3 +348,8 @@ anything is sent (the maintainer's decision of 2026-12-27). For `set_vpn_exclusi
 `BgpConfig.advertised_networks` also writes keeps both functions (`GAPS.md`, 2026-12-25, update
 of 2026-12-27): the two ask different questions, and on 3 of the 5 appliance families
 `VpnSubnet.advertise` is the only lever.
+
+**2027-01-01 — a participation that states no role.** The router-state-as-found proposal
+(`docs/proposals/2027-01-01-router-state-as-found.md`, P12, row 10; its `feat!:` PR): `None` is
+not reversible on a family that marks the participation by a value no field states, which its
+driver's docstring names. A configuration may be written over a participation that states no role.

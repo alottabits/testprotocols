@@ -1247,7 +1247,8 @@ record (2026-10-24)", findings).
   the approved managed-router request, intent I24, and its proposal. Landed as the capability
   `FlowExport` (`set_flow_export` / `get_flow_export`) over `FlowExportConfig`
   (`collector_address`; `collector_port`, required; `protocol`; `interfaces`, whose received
-  traffic is exported; `source`, an address the device holds; `sampling_rate`, one packet in
+  traffic is exported; `source`, an address the device holds, or `source_interface`
+  (2027-01-01); `sampling_rate`, one packet in
   N). One collector; `None` removes the export. The design note is reversed: the export
   protocol is a field (`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), as the test
   decodes what it captures. sFlow is not a member, and there is no flow-cache read (proposal
@@ -1256,8 +1257,8 @@ record (2026-10-24)", findings).
 - **2026-12-04 — interface speed / duplex / auto-negotiation writes** (deferred 2026-09-28):
   trigger fired — the approved managed-router request, intent I3, and its proposal. Landed as
   the capability `PortLink` (`set_port_link` / `get_port_link`) over `PortLinkConfig`
-  (`auto_negotiate`; `speeds_mbps`, the set advertised, or the one forced speed; empty = not restricted; `duplex`, full or
-  half, `None` = not restricted), keyed by
+  (`auto_negotiate`; `speeds_mbps`, the set advertised, or the one forced speed; empty = not restricted, or none set with negotiation
+  off (2027-01-01); `duplex`, full or half, `None` = not restricted or none set), keyed by
   the port name `PortStatus` lists. The read is the configured setting; the negotiated result
   stays on `PortStatus`. Proposal: `docs/proposals/2026-12-04-managed-router-scope.md`, P14.
 
@@ -1283,7 +1284,8 @@ record (2026-10-24)", findings).
   fired — the approved managed-router request, intent I17, and its proposal. Landed as the
   capability `SnmpAgent` (`set_communities`, which replaces the list, / `get_communities`) over
   `SnmpCommunity` (`name`, the community string, required on a write and `None` on every read;
-  `access`, `SnmpAccess`; `allowed_sources`, CIDRs, `()` = any source). The design note is
+  `access`, `SnmpAccess`; `allowed_sources`, CIDRs, `()` = the device holds
+  no list; the view and what the sources cover were added 2027-01-01). The design note is
   reversed: the source restriction lives on the community, not on the `management` binding of
   `AccessLists`; a family with both filters keeps both, and neither member writes the other's
   object. Version 3 users and the interface operational-state read stay open in the entry
@@ -1829,7 +1831,8 @@ decided against building now, each with the trigger that reopens it.
   `list_images` and `rollback_image`, landed with the managed-router design
   (`docs/architecture/managed-router-protocol-design.md` §12 M26; `SPLITS.md` 2026-12-01) on
   the dual-image router families; a gateway family that publishes staged images implements the
-  four staged members, and one that publishes none raises `NotSupportedError` from them.
+  staged members, and one that publishes none raises `NotSupportedError` from them (five since
+  2027-01-01, with `commit_image`).
 - *The voice tier* (`CpeGatewayVoiceTier` adding `voice: VoiceGateway`, with its SIP account,
   registration and analogue-line records; manifest rows M3 and M32, `tier-staged`; design
   `docs/architecture/cpe-gateway-protocol-design.md` §4, §6 "Mesh and voice"): a third
@@ -2781,7 +2784,7 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 
 ## 2026-12-27 — `AaaClient.add_server`: a server without a name, or held in another object, cannot be put back [priority: low]
 
-**Signal:** `docs/proposals/2026-12-27-servers-channels-bindings.md`, P1 and maintainer decision 4. `list_servers` reports every server, one without a name (`name=None`) and one that exists only in a named entry or a server group (`held_in`) included, and `remove_server(server_id=)` can remove it. `add_server` requires a name and takes no container, so a test cannot put such a server back.
+**Signal:** `docs/proposals/2026-12-27-servers-channels-bindings.md`, P1 and maintainer decision 4. `list_servers` reports every server, one without a name (`name=None`) and one that exists only in a named entry or a server group (`held_in`) included, and `remove_server(server_id=)` can remove it. `add_server` requires a name and takes no container, so a test cannot put such a server back. Since 2027-01-01 an order that holds a server without a name is read and written (`ServerById`); what stays open is registering it again after a removal.
 **Trigger to act:** a test that has to restore one.
 **Out of scope right now because:** no test needs it, and the write needs a form for the container.
 **Cross-references:** `aaa_client.py`, `models/radius.py` (`AaaServerConfig`, `AaaContainer`).
@@ -2910,3 +2913,34 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 **Trigger to act:** a test that has to read or write such a rule, or to see why the device moved the traffic there.
 **Out of scope right now because:** joining the action to a steering rule needs a match the driver would have to work out ("Nothing derived"), and a function of its own needs its own evidence.
 **Cross-references:** `sdwan_policy_manager.py` (`get_uplink_selection`, `get_sla_policies`), `models/sdwan_appliance.py` (`UplinkSelectionRule`).
+
+---
+
+## 2027-01-01 — `OperatorLogin`: no member writes the setting that decides what follows a refusal [priority: low]
+
+**Signal:** `docs/proposals/2027-01-01-router-state-as-found.md`, P2, and note N7 of its round-2 review. `OperatorLogin.get_login_after_refusal` reads whether a login goes on to the next entry after a server refused the operator. On 1 of the 8 reviewed router families one setting decides it, and no member writes that setting; on the others it is the family's own behaviour, or a word of the order (`LocalAccounts.ALSO_AFTER_REFUSAL`).
+**Trigger to act:** a test that has to change the setting, or to put it back after something else changed it.
+**Out of scope right now because:** no test asks for it, and one family holds it as a setting.
+**Cross-references:** `operator_login.py` (`get_login_after_refusal`, `AfterRefusal`).
+
+---
+
+## 2027-01-01 — `testoperations`: the captures an operation starts by itself give no duration [priority: low]
+
+**Signal:** the implementation of `docs/proposals/2027-01-01-router-state-as-found.md`, P9. `path_placement` and `marking_observation` start their captures through one helper (`testoperations._capture.capture_shared_window`), which calls `PcapCapture.start_capture` without *duration_s*. On 1 of the 8 reviewed router families every capture ends by itself, and a call without a duration is refused per value, so these operations cannot capture on it.
+**Trigger to act:** a test that runs one of these operations with a capture point on such a family.
+**Out of scope right now because:** the proposal names `tcpdump` only, and a duration for a shared window needs a rule for how much longer than the window the capture runs.
+**Design notes (when picked up):**
+- The operation knows its window; a duration derived from it with a margin would also end a capture that a stopped test run leaves behind.
+**Cross-references:** `testoperations/_capture.py`, `path_placement.py`, `marking_observation.py`; `pcap_capture.py` (`start_capture`).
+
+---
+
+## 2027-01-01 — `DhcpClient`: a release or a renew can be a change of the configuration [priority: medium]
+
+**Signal:** `docs/proposals/2027-01-01-router-state-as-found.md`, P12, row 19, withdrawn for this reason ("Out of scope": the DHCP client's line of an interface). On 1 reviewed router family no command releases or renews a lease: the client is switched off and on again on the interface. After a release, what the client's line held (the host name, the client identifier) is lost, since no record states it, and a renew after a release switches the client on without it.
+**Trigger to act:** a test that releases a lease on such a family and has to put the interface back as found.
+**Out of scope right now because:** no record states the client's line, and a text that says what a release takes with it needs that record first.
+**Design notes (when picked up):**
+- A read and a write of the client's line of an interface close it: whether the client is on, its host name and its client identifier.
+**Cross-references:** `dhcp_client.py` (`release_dhcp`, `renew_dhcp`, `observe_lease`); `routed_interfaces.py` (`set_interface`, an address taken at run time).

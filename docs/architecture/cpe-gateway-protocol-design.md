@@ -1201,8 +1201,9 @@ fired on 2026-12-01 with the managed-router design (its row M26): the pair,
 with `list_images` and `rollback_image`, landed there on the dual-image
 router families. A gateway family that publishes staged images (the TR-181
 `FirmwareImage` table, one of the five columns) implements the four staged
-members; a family that publishes none raises `NotSupportedError` from them
-(`GAPS.md` 2026-10-20).
+members and refuses `commit_image` (the delta of 2027-01-01); a family that
+publishes none raises `NotSupportedError` from all five (`GAPS.md`
+2026-10-20).
 
 ### The administrator credential
 
@@ -3418,3 +3419,29 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   options, of the five columns, and the syslog destinations of the four that
   write them; these refused it per value. Column 4 refuses the syslog list
   whole. No manifest Outcome or placement changes.
+- **2027-01-01 — delta: an activation that restarts, and its commit; the
+  records of the router state (M19, M21).** The router-state-as-found proposal
+  (`docs/proposals/2027-01-01-router-state-as-found.md`, P5, P10, P11 and
+  P12; its `feat!:` PR) changes members this archetype composes. The records
+  above stand as written, and where they say otherwise this delta replaces
+  them.
+
+  P11: `DeviceLifecycle` gains `commit_image`, and `activate_image` and
+  `rollback_image` take *restart*. Whether an activation asks for a commit,
+  per column, from the sources of §10: column 1: not found; its pages describe
+  an activation that sets the boot image without a restart and one that
+  restarts, and no commit after either. Its driver uses the first form, which is
+  *restart* `False`; the second is what `True` asks for. Columns 2, 3, 4 and 5: not found; they
+  publish no activation, and the pages of their one upgrade action describe no
+  commit after it. So every column refuses `commit_image`, and columns 2 to 5
+  refuse the other four staged members as before. `finalize_boot` is
+  unchanged.
+
+  P5: `PortLinkConfig(auto_negotiate=False)` may stand without a speed or a
+  duplex; a column whose form cannot state that refuses it per value. P10: the
+  three optional memory figures are reported each by itself. P12:
+  `get_port_status` takes a logical interface, or refuses it per value (row
+  25); a DHCP change that would start or stop serving another interface is
+  refused per value (row 18); `add_zone` and the zone switch name the
+  container of a family that has one (row 13). No manifest Outcome or
+  placement changes.

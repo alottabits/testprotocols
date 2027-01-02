@@ -86,7 +86,8 @@ class AggregationMode(StrEnum):
     ``STATIC``: the group does not negotiate. ``LACP`` and ``PAGP``: it negotiates with that
     protocol, whether this side starts the negotiation or only answers. A write of ``PAGP`` keeps
     the side the group holds; for a group that holds none, the driver's docstring states which side
-    it writes. A family without the protocol refuses the value.
+    it writes. A write of ``LACP`` keeps the held side of the negotiation, as ``PAGP`` does. A
+    family without the protocol refuses the value.
     """
 
     LACP = "lacp"
@@ -197,9 +198,19 @@ class ManagementBinding:
     single-service binding rather than filter the other services as a side effect.
     ``get_bound_list`` and ``set_bound_list`` take a single-service binding on a
     shared slot: any one service of the slot names it.
+
+    *line* names one line, line range or line class of remote logins, in the words of
+    ``RemoteLoginLine.line``. ``None``: all of them. A read with ``None`` where the lines hold
+    different lists, or some hold one and others none, raises, naming the lines; a write with
+    ``None`` writes every line. So a caller that does not know of lines gets no wrong answer. A
+    *line* without a *service* is the one list that guards those lines, whatever service comes in on
+    them. A *line* the device does not hold raises ``KeyError``. A *service* that is not served by
+    those lines, beside a *line*, is refused per value. So is every *line* on a family that binds
+    its lists for the whole device.
     """
 
     service: ManagementService | None = None
+    line: str | None = field(default=None, kw_only=True)  # remote-login lines; None = all of them
 
 
 AclBinding = InterfaceBinding | VlanBinding | ManagementBinding
@@ -364,9 +375,9 @@ class LinkAggregationGroup:
     ports. A driver never returns ``None`` because it could not read the mode: that read raises.
 
     A family that holds the mode on the ports gives *mode* to each listed port. With no port listed
-    there is none to give it to: any *mode* is accepted, the group is written without a port, and it
-    reads back ``None``. ``None`` with a member port is a ``ValueError``. A family that holds the
-    mode on the group refuses ``None`` per value.
+    there is none to give it to: any *mode* the family has is accepted, the group is written without
+    a port, and it reads back ``None``. ``None`` with a member port is a ``ValueError``. A family
+    that holds the mode on the group refuses ``None`` per value.
     """
 
     name: str  # the period: the released selector; after it: the description

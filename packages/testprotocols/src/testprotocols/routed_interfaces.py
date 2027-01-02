@@ -52,18 +52,19 @@ class RoutedInterfaces(Protocol):
         directions. One of the two empty and the other not is malformed (``ValueError``) in every
         family. A non-empty ``secondary_addresses`` with an empty primary is refused per value where
         the family cannot hold a secondary address without a primary. ``""`` is a configured address
-        only: an address the interface leases as a DHCP client (``DhcpClient``) is not a configured
-        primary address and reads ``""``; writing ``""`` does not stop the client. A write that only
-        changes the administrative state or the MTU passes the held address, as ``set(get())`` does;
-        ``""`` never means "leave the address". The removal of a held address is sent where the
-        family's cited pages show the form; elsewhere a write of ``""`` to an interface that holds
-        an address is refused per value (``NotSupportedError``), and a write of ``""`` to a bare
-        interface is accepted (nothing to send). The removal takes the address with its own
-        settings, those no read reports included; where a redundancy group is nested in the address,
-        it is refused per value, naming ``GatewayRedundancy.remove_group``. It names the held
-        primary address: a form that removes every address of the interface at once is not used.
-        Where the device requires the secondary addresses to be deleted before the primary, a write
-        of ``""`` with secondary addresses still given is refused per value, naming them.
+        only: an address the interface takes at run time (as a DHCP client, or negotiated by its
+        session) is not a configured primary address and reads ``""``; writing ``""`` sends nothing
+        for it, and the interface goes on taking its address. A write that only changes the
+        administrative state or the MTU passes the held address, as ``set(get())`` does; ``""``
+        never means "leave the address". The removal of a held address is sent where the family's
+        cited pages show the form; elsewhere a write of ``""`` to an interface that holds an address
+        is refused per value (``NotSupportedError``), and a write of ``""`` to a bare interface is
+        accepted (nothing to send). The removal takes the address with its own settings, those no
+        read reports included; where a redundancy group is nested in the address, it is refused per
+        value, naming ``GatewayRedundancy.remove_group``. It names the held primary address: a form
+        that removes every address of the interface at once is not used. Where the device requires
+        the secondary addresses to be deleted before the primary, a write of ``""`` with secondary
+        addresses still given is refused per value, naming them.
 
         A port the device holds in layer-2 (switching) mode is no routed interface. A write naming
         such a port is refused per value (``NotSupportedError``), naming the port, and nothing is

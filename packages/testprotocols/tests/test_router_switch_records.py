@@ -17,7 +17,7 @@ import pytest
 import testprotocols
 from testprotocols import models
 from testprotocols.aaa_client import AaaClient
-from testprotocols.models.radius import AaaProtocol, AaaServerConfig
+from testprotocols.models.radius import AaaProtocol, AaaServerConfig, ServerById
 from testprotocols.models.router import (
     FlowExportConfig,
     FlowExportProtocol,
@@ -46,6 +46,7 @@ from testprotocols.operator_login import (
     NO_CHECK,
     AccountingScope,
     AccountingServer,
+    DevicePassword,
     LocalAccounts,
     LoginSource,
     NoCheck,
@@ -156,8 +157,8 @@ GAINED: list[tuple[str, str, str, str]] = [
         "``STATIC``: the group does not negotiate. ``LACP`` and ``PAGP``: it negotiates with "
         "that protocol, whether this side starts the negotiation or only answers. A write of "
         "``PAGP`` keeps the side the group holds; for a group that holds none, the driver's "
-        "docstring states which side it writes. A family without the protocol refuses the "
-        "value.",
+        "docstring states which side it writes. A write of ``LACP`` keeps the held side of the "
+        "negotiation, as ``PAGP`` does. A family without the protocol refuses the value.",
     ),
     (
         "P4",
@@ -234,8 +235,7 @@ GAINED: list[tuple[str, str, str, str]] = [
         "*speeds_mbps* are speeds in Mbit/s, a set without an order. With "
         "``auto_negotiate=True`` they are the speeds the port advertises, an empty set meaning "
         "no restriction, and *duplex* is the only duplex mode advertised, ``None`` meaning no "
-        "restriction. With ``auto_negotiate=False`` the port is forced: exactly one speed and a "
-        "*duplex* are required (``ValueError`` otherwise).",
+        "restriction. ``auto_negotiate=False``: the configuration switches negotiation off.",
     ),
     (
         "P5",
@@ -480,15 +480,17 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P9",
         "operator_login",
         "",
-        "each expressed as an ordered list of sources: server names registered on the device's "
-        "``AaaClient`` registry, or a whole protocol",
+        "each expressed as an ordered list of sources: servers registered on the device's "
+        "``AaaClient`` registry, by name (``ServerById`` for one a name does not single out), or "
+        "a whole protocol",
     ),
     (
         "P9",
         "operator_login",
         "OperatorLogin.set_login_order",
-        "Each entry is a ``LoginSource``: a server name registered on ``AaaClient``, "
-        "``LOCAL_ACCOUNTS``, an ``AaaProtocol`` or ``NO_CHECK``;",
+        "Each entry is a ``LoginSource``: a server registered on ``AaaClient`` (its name or a "
+        "``ServerById``), a ``LocalAccounts``, a ``DevicePassword``, an ``AaaProtocol`` or "
+        "``NO_CHECK``;",
     ),
     (
         "P9",
@@ -524,13 +526,14 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P10",
         "operator_login",
         "OperatorLogin.set_accounting",
-        "Replace the servers *scope* is accounted to: registered server names, or a whole "
-        "protocol. A family that stores one form only refuses the other per value, naming the "
-        "form it takes. With ``COMMANDS``, ``level=None`` writes every privilege level the "
-        "family accounts separately. ``[]`` ends the accounting of *scope* and leaves the other "
-        "scope as held. ``LOCAL_ACCOUNTS`` and ``NO_CHECK`` are no accounting servers and are "
-        "malformed (``ValueError``). Which of several servers get a record, the first that "
-        "answers or each, is the family's, and the driver's docstring states it.",
+        "Replace the servers *scope* is accounted to: registered servers (by name, or as a "
+        "``ServerById``), or a whole protocol. A family that stores one form only refuses the "
+        "other per value, naming the form it takes. With ``COMMANDS``, ``level=None`` writes "
+        "every privilege level the family accounts separately. ``[]`` ends the accounting of "
+        "*scope* and leaves the other scope as held. A ``LocalAccounts``, a ``DevicePassword`` "
+        "and ``NO_CHECK`` are no accounting servers and are malformed (``ValueError``). Which of "
+        "several servers get a record, the first that answers or each, is the family's, and the "
+        "driver's docstring states it.",
     ),
     (
         "P10",
@@ -614,8 +617,8 @@ GAINED: list[tuple[str, str, str, str]] = [
         "P13",
         "flow_export",
         "FlowExport.set_flow_export",
-        "*source* or *sampling_rate* ``None`` writes the device's default: a value held from "
-        "before is taken away. The driver's docstring states the default rate.",
+        "*source*, *source_interface* or *sampling_rate* ``None`` writes the device's default: "
+        "a value held from before is taken away. The driver's docstring states the default rate.",
     ),
     (
         "P13",
@@ -624,9 +627,9 @@ GAINED: list[tuple[str, str, str, str]] = [
         "``sampling_rate`` is the rate in effect, the device's default included, and ``1`` "
         "where every packet is counted. It is ``None`` only where the family holds the rate on "
         "the interface and no interface feeds the export. Interfaces with different rates raise "
-        "the no-acknowledgement error naming them. ``source`` is ``None`` where no source "
-        "address is set and the device chooses one. A source held in another form (an "
-        "interface, say) raises, naming it.",
+        "the no-acknowledgement error naming them. ``source`` and ``source_interface`` are both "
+        "``None`` where no source is set and the device chooses one. A source held in a form "
+        "neither field states raises, naming it.",
     ),
     (
         "P14",
@@ -1082,8 +1085,15 @@ def test_p8_discard_route() -> None:
 
 
 def test_p9_sources_never_equal_a_server_name() -> None:
-    assert set(get_args(LoginSource)) == {str, LocalAccounts, AaaProtocol, NoCheck}
-    for source in (*AaaProtocol, NO_CHECK, LOCAL_ACCOUNTS):
+    assert set(get_args(LoginSource)) == {
+        str,
+        ServerById,
+        LocalAccounts,
+        DevicePassword,
+        AaaProtocol,
+        NoCheck,
+    }
+    for source in (*AaaProtocol, *LocalAccounts, *DevicePassword, NO_CHECK, LOCAL_ACCOUNTS):
         assert isinstance(source, Enum) and not isinstance(source, str)
         assert source != source.value
     assert [(m.name, m.value) for m in AaaProtocol] == [
@@ -1099,7 +1109,7 @@ def test_p10_accounting_per_scope() -> None:
         ("SESSIONS", "sessions"),
         ("COMMANDS", "commands"),
     ]
-    assert set(get_args(AccountingServer)) == {str, AaaProtocol}
+    assert set(get_args(AccountingServer)) == {str, ServerById, AaaProtocol}
     for member in (OperatorLogin.get_accounting, OperatorLogin.set_accounting):
         parameters = inspect.signature(member).parameters
         for name, annotation in (("scope", "AccountingScope"), ("level", "int | None")):

@@ -23,6 +23,7 @@ def tcpdump(
     filters: str | None = None,
     *,
     capture_filter: CaptureFilter | None = None,
+    duration_s: int | None = None,
 ) -> Generator[None, None, None]:
     """Context manager that starts a capture into *fname* on *interface* and stops it on exit.
 
@@ -30,6 +31,12 @@ def tcpdump(
     ``start_capture`` / ``stop_capture`` when the driver has them and the released
     ``start_tcpdump`` / ``stop_tcpdump`` otherwise; *capture_filter* needs ``start_capture``
     (``ValueError`` without it). The stop uses the session id the start returned.
+
+    *duration_s* is the time after which the device ends the capture by itself, passed on to
+    ``start_capture``; a family whose capture always ends by itself needs one. ``None``: the
+    operation states none. A driver whose ``start_capture`` does not take it, or that has only the
+    released names, raises ``ValueError`` where one is given, and so does a call that also passes
+    *filters*.
 
     Deprecated: *filters*, a BPF expression; use *capture_filter*. A call that passes it warns
     (``DeprecationWarning``) and starts the capture through ``start_tcpdump``; passing both
@@ -41,7 +48,12 @@ def tcpdump(
             "tcpdump(filters) is deprecated; pass capture_filter", DeprecationWarning, stacklevel=3
         )
     session = start_session(
-        pcap_capture, interface, fname, capture_filter=capture_filter, bpf=filters
+        pcap_capture,
+        interface,
+        fname,
+        capture_filter=capture_filter,
+        bpf=filters,
+        duration_s=duration_s,
     )
     try:
         yield

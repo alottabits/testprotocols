@@ -321,6 +321,9 @@ class Bgp(Protocol):
         listed, whatever its own state or the process's; neighbours of other instances are never in
         the list. An empty list means that no neighbour is configured in that instance.
 
+        A configured neighbour that the device's report leaves out is listed with its *peer_ip*,
+        ``state`` ``UNKNOWN`` and ``None`` in every other field.
+
         A neighbour accepted from a range (``BgpConfig.neighbor_ranges``) is not a configured one
         and is not listed.
 

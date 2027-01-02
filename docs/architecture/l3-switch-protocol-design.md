@@ -1199,3 +1199,15 @@ learned next hop and one in another instance
 `static-routes-protocol-design.md`, the delta of this date. The servers, port channels and
 bindings are in the delta of this date of `l2-switch-protocol-design.md`. "Scope — default VRF
 only" stays for `RoutedInterfaces` (`GAPS.md`, 2026-06-14).
+
+**2027-01-01 — addresses taken at run time; keys held twice; removals.** The router-state-as-found
+proposal (`docs/proposals/2027-01-01-router-state-as-found.md`, P6 and P12; its `feat!:` PR)
+changes these members; the records above and their deltas stand as first written, and where they
+say otherwise this delta replaces them. An address the interface takes at run time, as a DHCP
+client or negotiated, reads `""`, and writing `""` sends nothing for it; a virtual address a
+redundancy group learns is not configured (row 24). A tracking object the driver created stays
+while a static route names it (row 5). An OSPF area left out of a write goes whole, and a DHCP key
+the device itself holds twice is refused per value when written back (row 22); a DHCP change that
+would start or stop serving another interface is refused (row 18). P6 is in
+`bgp-protocol-design.md`, and the servers and ports in `l2-switch-protocol-design.md`, both the
+delta of this date.

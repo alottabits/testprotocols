@@ -440,6 +440,11 @@ class FlowExportConfig:
     is the export's own switch as configured, that of the record's collector: ``False`` means the
     device holds the export to it switched off by its own setting; ``True`` otherwise, also on a
     family whose export has no such setting. A device-wide flow service is not the export's.
+
+    *source_interface* is the interface whose address the export packets carry. ``None``: the export
+    names none, on a read and on a write. A family that holds either an address or an interface
+    refuses both together, and refuses the form it does not have per value, naming the other. A read
+    gives the form the device holds and derives neither from the other.
     """
 
     collector_address: str
@@ -449,6 +454,7 @@ class FlowExportConfig:
     source: str | None = None  # the source address of export packets
     sampling_rate: int | None = None  # one packet in N; 1 = every packet
     enabled: bool = field(default=True, kw_only=True)  # the export's own switch
+    source_interface: str | None = field(default=None, kw_only=True)  # None = names none
 
 
 @dataclass(frozen=True)
@@ -457,15 +463,19 @@ class PortLinkConfig:
 
     *speeds_mbps* are speeds in Mbit/s, a set without an order. With ``auto_negotiate=True`` they
     are the speeds the port advertises, an empty set meaning no restriction, and *duplex* is the
-    only duplex mode advertised, ``None`` meaning no restriction. With ``auto_negotiate=False`` the
-    port is forced: exactly one speed and a *duplex* are required (``ValueError`` otherwise).
-    ``Duplex.AUTO`` is not a value of this record (``ValueError``): *duplex* is ``Duplex.FULL`` or
-    ``Duplex.HALF``, ``None`` not restricted.
+    only duplex mode advertised, ``None`` meaning no restriction. ``auto_negotiate=False``: the
+    configuration switches negotiation off. *speeds_mbps* then holds the one speed it sets (two or
+    more are a ``ValueError``), and *duplex* the mode it sets; an empty set or ``None`` means that
+    it sets none. The record states what is configured. What the port does with it is the device's,
+    also whether it negotiates after all, and ``PortStatus`` reports the result. A family that
+    cannot hold the port without a speed, or without a duplex mode, refuses that per value, naming
+    the one it needs. ``Duplex.AUTO`` is not a value of this record (``ValueError``): *duplex* is
+    ``Duplex.FULL``, ``Duplex.HALF`` or ``None``.
     """
 
     auto_negotiate: bool
-    speeds_mbps: frozenset[int] = frozenset()  # empty = not restricted
-    duplex: Duplex | None = None  # FULL or HALF only (AUTO is refused); None = not restricted
+    speeds_mbps: frozenset[int] = frozenset()  # empty = not restricted, or none set
+    duplex: Duplex | None = None  # FULL or HALF (AUTO is refused); None = not restricted or set
 
 
 @dataclass(frozen=True)
@@ -502,15 +512,41 @@ class SnmpAccess(StrEnum):
     READ_WRITE = "read_write"
 
 
+class SourcesCover(StrEnum):
+    """Which requests the sources of a community decide (``SnmpCommunity.sources_cover``)."""
+
+    ALL_REQUESTS = "all_requests"
+    OWN_ADDRESS_FAMILY = "own_address_family"
+
+
 @dataclass(frozen=True)
 class SnmpCommunity:
     """One SNMP community, as ``SnmpAgent`` writes and reads it.
 
     *name* is the community string as a ``Secret``: on a read in the form the family gives it
-    (``CLEAR``, ``DEVICE_STORED`` or ``UNREADABLE``), on a write ``CLEAR`` or ``DEVICE_STORED``;
-    it is left out of ``repr``.
-    *allowed_sources* are the CIDRs that may use the community, the empty tuple meaning any
-    source.
+    (``CLEAR``, ``DEVICE_STORED`` or ``UNREADABLE``), on a write ``CLEAR`` or ``DEVICE_STORED``; it
+    is left out of ``repr``. *allowed_sources* are the CIDRs of both address families that may use
+    the community. ``()``: the device holds no list for it.
+
+    *view* names the MIB view the community is limited to. ``None``: it is limited to none, and the
+    family's own rule applies, which the driver's docstring gives. A family that cannot limit a
+    community to a view refuses a value per value. The view itself is another object: a write that
+    names one the device does not hold is sent, and the device decides.
+
+    On a family where the community names a group and the group names the view, *view* is the one
+    the group gives for the community's *access*. A held community whose *view* and *access* stay
+    the same keeps its group, also when its sources change. Any other community with *view* ``None``
+    names no group, a new one included. Any other with a view names the held group that gives that
+    view; where none does, or several do, it is refused per value, naming them. No write changes or
+    creates a group, since others can use it.
+
+    *sources_cover* says which requests *allowed_sources* decides; the family's form fixes it, and
+    every read with sources states it. ``ALL_REQUESTS``: one list decides all requests, so a request
+    from an address family without a source is refused. ``OWN_ADDRESS_FAMILY``: a list decides the
+    requests of its own address family alone. Where the sources name one address family, the device
+    holds no list for the other, and they say nothing of its requests. ``None``: there are no
+    sources or, in a request, the caller asks for neither form and takes the family's. A request
+    that states the other one is refused per value, so a test that needs one of the two asks for it.
 
     ``enabled`` is the community's administrative state, as ``SyslogServer.enabled`` states it
     for a destination.
@@ -522,8 +558,10 @@ class SnmpCommunity:
 
     name: Secret = field(repr=False)  # the community string, in the form the family gives it
     access: SnmpAccess
-    allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = any source
+    allowed_sources: tuple[str, ...] = ()  # CIDRs that may use it; () = no list held
     enabled: bool = field(default=True, kw_only=True)  # the community's own state
+    view: str | None = field(default=None, kw_only=True)  # the MIB view; None = limited to none
+    sources_cover: SourcesCover | None = field(default=None, kw_only=True)  # by the family's form
 
 
 class CellularTechnology(StrEnum):
@@ -555,6 +593,10 @@ class CellularState:
     family does not publish the mode in a read. A configured mode setting is not a read of the
     mode: the driver does not derive the field from it. *sinr_db* is what some families label
     SNR. *apn* is that of the profile the session uses.
+
+    A status the device prints as not registered is ``False``. *plmn* is ``None`` where the printed
+    digits do not show their number. Where several sessions are active, the one of the interface
+    asked for is reported.
     """
 
     registered: bool | None

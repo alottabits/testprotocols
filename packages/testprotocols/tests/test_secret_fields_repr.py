@@ -59,6 +59,8 @@ def test_field_order_unchanged() -> None:
         "access",
         "allowed_sources",
         "enabled",
+        "view",
+        "sources_cover",
     ]
     for credentials in (PppoeCredentials, HeldPppoeCredentials):
         assert [f.name for f in dataclasses.fields(credentials)] == [

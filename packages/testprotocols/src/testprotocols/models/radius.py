@@ -84,8 +84,8 @@ class AaaServerConfig:
     *server_id* is the device's own identifier of the server, as text, and the server's key; the
     driver's docstring states its form. It holds every part that makes the server unique, the
     protocol, the instance and *held_in* included. A read always fills it; it is ``None`` only on a
-    record a caller builds. A caller never writes one, and a test compares it only within one
-    device.
+    record a caller builds. A caller never writes one into this record, and a test compares it only
+    within one device.
 
     *name* is ``None`` where the server has no name of its own. A driver does not put the device's
     identifier there, except where ``add_server`` takes only that as the name.
@@ -122,6 +122,22 @@ class AaaServerConfig:
 RadiusServerConfig = AaaServerConfig
 """Deprecated: use AaaServerConfig. Removal not before the first release 6 months after the
 release that deprecates it."""
+
+
+@dataclass(frozen=True)
+class ServerById:
+    """A held AAA server named by its ``AaaServerConfig.server_id``, in an order of servers or of
+    login sources. A type of its own, so that it is never taken for a name. A read gives it for a
+    server without a name, and for each of two servers that carry one name; every other server reads
+    as its name. A name that two held servers carry is refused per value on a write, naming each
+    *server_id*. On a write a ``ServerById`` may name any held server; one the device does not hold
+    raises ``KeyError`` first, on every family. For a server of the other protocol, or of another
+    instance, it follows the same rules as a name. A server named twice, by name and by identifier,
+    is a caller error (``ValueError``). A server's form can thus change when another server takes
+    its name: a test that compares two reads compares the identifiers.
+    """
+
+    server_id: str
 
 
 @dataclass

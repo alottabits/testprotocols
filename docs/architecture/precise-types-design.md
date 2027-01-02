@@ -272,6 +272,33 @@ departures of the maintainer on `BgpNeighbor`, neither an instance of the no-per
    not released. *Consumer action*: build the write from the read (`dataclasses.replace`), and state
    `ipv4_unicast=True` on a new neighbour that has to exchange IPv4 routes.
 
+*Added 2027-01-01* (proposal `docs/proposals/2027-01-01-router-state-as-found.md` P6, P8, P10; its
+`feat!:` PR). One more instance of the no-period exception, one change at once outside it, and one
+annotation beside rule C4.
+
+1. **The instance: `BgpPeerStatus.remote_as`** (`int` to `int | None`). Both conditions hold. The
+   read lists every configured neighbour, and a reviewed router family's report leaves a disabled
+   one out, so its driver can only invent a number; two reference drivers filled `0`. A twin field
+   would leave the released `int` required and still unfillable. `None` is "the report gives no
+   number", never "no number is configured". Consumer check: no `testoperations` operation reads
+   the field; a consumer that calculates with it handles `None`.
+
+2. **`MemoryUtilization`, its three optional figures**, changed at once
+   (`docs/proposals/README.md`, "Change at once"), not an instance of the exception: a released
+   guarantee ("reported together or not at all") ends, and no type changes. The ground is that the
+   old result was silently wrong: one router family prints free and cached memory and an estimate,
+   and nothing called shared, and its driver reported the estimate as `free_bytes`, about three
+   times the free memory. Consumer check: no `testoperations` operation reads the three figures; a
+   consumer that checks one of them and uses another checks each.
+
+3. **`AaaClient.update_server(acct_port: int | NoAccounting | None)`.** C4 asks for the bare enum
+   on a new parameter. The `int` is a port number and no other form of the enum, whose one member
+   asks to take the port away, so the parameter is a recorded exception (`OPEN_VOCABULARY` in
+   `scripts/contract_surface.py`).
+
+The members that join `LoginSource` (`ServerById`, `DevicePassword`) are a frozen record and a
+plain `Enum`, so none equals a server name, as before.
+
 **Why the runtime warning left `testprotocols`.** The released rung-5 rule announced a
 deprecation with a runtime `DeprecationWarning` and normalised an old input form with a
 shared helper that warned. Applied to the records and protocol modules of
@@ -352,8 +379,8 @@ retype; it is not a domain value, and a closed set of values stays an enum, neve
 as before. The same item puts a plain `Enum` in a `str` union: `VpnExclusion.exit: str |
 UplinkClass | ExclusionExit`, where `ExclusionExit` (its one member `DEVICE_CHOICE`) is a plain
 `Enum`, not a `StrEnum`, so that no uplink name equals the member. It follows
-`LoginSource = str | LocalAccounts` (`docs/architecture/managed-router-protocol-design.md`,
-`OperatorLogin`).
+`LoginSource`, whose members beside `str` are plain `Enum`s and a record, never equal to a name
+(`docs/architecture/managed-router-protocol-design.md`, `OperatorLogin`).
 
 ## The cannot-tell member
 
@@ -491,7 +518,8 @@ decides the notice. A family takes it only where its read can give nothing else,
 per value elsewhere. The exception was for this enum only; those
 added since are named below, each with its proposal. `RemoteLoginAuthKind` gains
 `OWN_ORDER`, a state the device does report (rule 1), and a read written back maps it to
-`AS_HELD`, as it does `UNKNOWN`. `LoginSource` is `str | LocalAccounts | AaaProtocol | NoCheck`:
+`AS_HELD`, as it does `UNKNOWN`. `LoginSource` is `str | LocalAccounts | AaaProtocol | NoCheck`
+(`ServerById` and `DevicePassword` joined it on 2027-01-01):
 `AaaProtocol` becomes a plain `Enum`, as every enum of that union is, so that none equals a
 server name.
 

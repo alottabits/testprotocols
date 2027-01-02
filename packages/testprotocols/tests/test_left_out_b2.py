@@ -236,7 +236,9 @@ def test_list_probes_returns_keys() -> None:
         (
             ReachabilityProbe.set_probe,
             "No other probe is changed or removed, not even one that looks like the rest of a"
-            " write that was cut off. Such a rest is listed, and ``remove_probe`` takes it away."
+            " write that was cut off. Such a rest is listed where the device's entry is already a"
+            " probe of this record, and ``remove_probe`` then takes it away. The driver's docstring"
+            " names a rest that is not."
             " Writing back exactly what is held sends nothing, also where no tracking object"
             " follows the probe.",
         ),

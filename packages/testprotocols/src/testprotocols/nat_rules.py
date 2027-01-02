@@ -274,10 +274,12 @@ class NatRules(Protocol):
         prefixes compared as sets and by value. ``None`` is an uplink value of its own: a rule for
         every uplink and a rule that names one are two rules. Several rules may share an uplink. A
         request holding two entries of one key is a caller error (``ValueError``), naming the key
-        (``docs/archetypes/README.md``, "Matched by key"). Where a rule translates, ports are always
-        rewritten (port overload), and ``translated_address`` is a pool of one address, ``None``
-        meaning the uplink's own. The rule's inside is every routed interface other than ``uplink``;
-        with ``None`` the rule is not limited by an interface.
+        (``docs/archetypes/README.md``, "Matched by key"). A key the device itself holds twice is
+        none: the found list written back is refused per value (``NotSupportedError``), naming the
+        entries. Where a rule translates, ports are always rewritten (port overload), and
+        ``translated_address`` is a pool of one address, ``None`` meaning the uplink's own. The
+        rule's inside is every routed interface other than ``uplink``; with ``None`` the rule is
+        not limited by an interface.
 
         Traffic from a source outside a non-empty ``source_cidrs`` is not translated by the rule;
         what the device then does with it is its own policy, and a family that drops it states
@@ -300,9 +302,10 @@ class NatRules(Protocol):
         On a device that holds an exemption as a line of a translation rule's list
         (``get_outbound_rules``), a write puts the line in the list of every later rule of that
         uplink. An exemption with no later rule has no list to stand in and is refused per value. An
-        exemption that the device holds as a line in several lists is written in one commit where
-        the family has one. Elsewhere the driver's docstring states the moment between the steps as
-        a loss (``lossy:``), with its source.
+        exemption the device already holds alone may be written back. An exemption that the device
+        holds as a line in several lists is written in one commit where the family has one.
+        Elsewhere the driver's docstring states the moment between the steps as a loss (``lossy:``),
+        with its source.
 
         For a device whose outbound source translation is a table of rules. The list is every
         outbound source-NAT rule the device holds, whoever made it, in evaluation order; the first

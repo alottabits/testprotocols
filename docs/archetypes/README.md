@@ -265,6 +265,15 @@ them and a design that makes them impossible is wrong:
   read whose output does not parse fails; it never returns an empty
   result. A rejection partway through a multi-step write raises naming
   the step and writes nothing more.
+
+  *Messages and warnings.* A device can print messages of its own into a
+  session. A read whose command echo, reply or prompt such a message
+  interrupted is sent again, a bounded number of times, or raises; it is never
+  parsed. A configuration line is never sent again for that reason: where the
+  reply no longer shows whether the device took it, the write raises the
+  no-acknowledgement error. A warning beside a line the device applied is an
+  acceptance. A driver lets a warning it does not know pass only where the
+  family's form tells a warning from a refusal.
 - **Precise types.** Vendor responses are parsed into typed records at the
   session boundary; `Any` appears only where a third-party signature forces
   it and is narrowed at once; a closed set the driver compares on is an
@@ -411,7 +420,8 @@ Two cases follow from the fourth question. A write that would keep or change an 
 raises over raises the same no-acknowledgement error, and nothing is sent. Excepted are what a
 cut-off write left ("Matched by key"), also where a function's docstring repeats this rule, and a
 case the function's docstring states as an exception (`InterfaceDhcp.set_interface_dhcp`,
-`ApplianceVlans.set_vlan`, `HostFilter.block_host`). A held entry that cannot be read may be the
+`ApplianceVlans.set_vlan`, `HostFilter.block_host`, `AccessLists.set_acl` over a missing or empty
+list, and it and `set_bound_list` over login lines that hold different lists). A held entry that cannot be read may be the
 one a call names: where any readable part of its key differs from the request, it is another
 object, and the write goes ahead; where nothing readable differs, the call raises the
 no-acknowledgement error, naming the entry, and nothing is sent. It never raises `KeyError`,
@@ -591,7 +601,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   The write is refused with `NotSupportedError`, nothing is sent, and the
   message names what occupies the slot, so that the caller can clear it first.
   *Why:* the driver's own command would destroy an object the caller did not
-  name. Second, one management service on a list several services share
+  name. A held policy of the kind `TrafficShaping.set_uplink_bandwidth` itself
+  writes, which states no limit, is not such an object: its content cannot be
+  told as a limit, and a limit asked over it raises the no-acknowledgement
+  error ("Which error"), while `0` is sent as the removal it is. Second, one management service on a list several services share
   (`AccessLists.set_acl`): every list ends by denying everything else, so a
   list meant for one service would cut off the others, possibly the test's own
   connection.
@@ -623,6 +636,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   is bound to the whole switch no port list avoids it, and the refusal says so,
   since it has no way out to name ("Refusal grounds"). *Why:* the ground of the
   first.
+
+  Fifth, a DHCP change after which the server would start or stop serving
+  another interface (`InterfaceDhcp.set_interface_dhcp`). The write is refused
+  per value, naming that interface, as the removal is. *Why:* the ground of
+  the first: the driver's own command would start or stop a service the caller
+  did not name.
 - **Asynchronous read.** A read the plane computes asynchronously returns
   the completed result, or raises the no-acknowledgement error, the failure
   "Acknowledged calls" requires when a published acknowledgement is
@@ -1066,9 +1085,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   removal is sent, what the device then does is its reaction ("No side effects", 1), and a
   rejection is reported as one. Where a family cannot remove an object, creating it through the
   paired write is refused too, since there would be no way back. Every refusal of a removal
-  names the way out, or says that there is none through the contract. *Why:* the loss is inside
-  the object the caller asked to be gone; the contract's part is that the object is fully
-  visible before it goes (`docs/proposals/README.md`, question 12, "Visibility").
+  names the way out, or says that there is none through the contract. A sentence of the family's
+  documentation that covers the whole command line (one word in front of a command takes it away)
+  is a cited removal form. The driver marks it `unverified:` until a device check. This holds for
+  every member that asks for a cited form. *Why:* the loss is inside the object the caller asked
+  to be gone; the contract's part is that the object is fully visible before it goes
+  (`docs/proposals/README.md`, question 12, "Visibility").
 
   *An object that is always present.* For an object the device always holds, `None` means that
   the record's fields are at their never-configured values, as the family's documentation prints
@@ -1093,9 +1115,11 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   with no documented input form reads `UNREADABLE`. A write accepts the clear or the
   device-stored form; an `UNREADABLE` secret carries no text and is malformed on a write
   (`ValueError`). The secret stays out of `repr`. A write that would replace a held secret the
-  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo"). An
-  error may carry a secret the caller passed or the device returned ("Error text"); keeping it
-  out of run logs that are shared is the concern of the test execution.
+  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo"). Where
+  the device stores a secret in a form the driver cannot compare with the clear one, writing the
+  same clear secret again may send it again. An error may carry a secret the caller passed or the
+  device returned ("Error text"); keeping it out of run logs that are shared is the concern of
+  the test execution.
 - **No side effects.**
   1. A write changes only what its own read reports. It changes no other setting of the device
      as a side effect, whether device-wide or not. It binds what the driver sends: what the
@@ -1115,7 +1139,10 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
      object follows (`StaticRoutes.add_static_route`). The driver creates the object: no
      function of the contract does, and a refusal would leave the probe unusable. The
      exception covers rules 2 and 3 too: the object has no read and no removal of its own, and
-     `ReachabilityProbe.remove_probe` is its way back.
+     `ReachabilityProbe.remove_probe` is its way back. A second stated exception: where the
+     family has no command for a reachability check, `NetworkProbe` may configure a probe
+     for the duration of the call. The driver takes a number or name nothing holds, and
+     removes the probe whatever ends the call.
   5. A family may need several steps to reach what other families reach in one. The function
      then sends those steps: together they are its one operation, and none of them is a restore
      of earlier state. One stated exception: switching a remote-login line to the password it

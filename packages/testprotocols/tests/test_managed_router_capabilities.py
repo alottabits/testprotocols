@@ -40,9 +40,11 @@ class _MigratedLifecycle(_PreExtensionLifecycle):
     def stage_image(self, image: ImageSource) -> str:
         return "image-1"
 
-    def activate_image(self, image_id: str) -> None: ...
+    def activate_image(self, image_id: str, *, restart: bool = False) -> None: ...
 
-    def rollback_image(self) -> None: ...
+    def rollback_image(self, *, restart: bool = False) -> None: ...
+
+    def commit_image(self) -> None: ...
 
     def remove_image(self, image_id: str) -> None: ...
 
@@ -103,6 +105,7 @@ def test_operator_login_members() -> None:
     assert protocol_attrs(OperatorLogin) == {
         "get_login_order",
         "set_login_order",
+        "get_login_after_refusal",
         "get_command_authorization",
         "set_command_authorization",
         "get_accounting",
@@ -297,7 +300,14 @@ def test_acl_bindings_and_login_sources_are_plain_types() -> None:
         ManagementService,
         VlanBinding,
     )
-    from testprotocols.operator_login import LOCAL_ACCOUNTS, LocalAccounts, LoginSource, NoCheck
+    from testprotocols.models.radius import ServerById
+    from testprotocols.operator_login import (
+        LOCAL_ACCOUNTS,
+        DevicePassword,
+        LocalAccounts,
+        LoginSource,
+        NoCheck,
+    )
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -319,7 +329,14 @@ def test_acl_bindings_and_login_sources_are_plain_types() -> None:
         "tftp",
     ]
     assert inspect.signature(AccessLists.set_acl).parameters["binding"].annotation == "AclBinding"
-    assert typing.get_args(LoginSource) == (str, LocalAccounts, AaaProtocol, NoCheck)
+    assert typing.get_args(LoginSource) == (
+        str,
+        ServerById,
+        LocalAccounts,
+        DevicePassword,
+        AaaProtocol,
+        NoCheck,
+    )
     local: object = LOCAL_ACCOUNTS
     assert local != "local"  # a plain Enum: never equal to a server name
     assert not hasattr(__import__("testprotocols.access_lists").access_lists, "parse_acl_binding")
@@ -451,7 +468,7 @@ def test_rollback_image_stays_a_driver_member() -> None:
 
     assert "rollback_image" in protocol_attrs(DeviceLifecycle)
     params = inspect.signature(DeviceLifecycle.rollback_image).parameters
-    assert list(params) == ["self"]
+    assert list(params) == ["self", "restart"]
     assert inspect.signature(DeviceLifecycle.rollback_image).return_annotation == "None"
     assert "previously running image" in _doc(DeviceLifecycle.rollback_image)
 
@@ -550,8 +567,9 @@ def test_stage_image_returns_the_staged_id() -> None:
 
 def test_the_two_lifecycle_refusals_are_stated() -> None:
     assert (
-        "raises ``NotSupportedError`` from all four staged members: ``list_images``, "
-        "``stage_image``, ``activate_image`` and ``rollback_image``" in _lifecycle_doc()
+        "raises ``NotSupportedError`` from all five staged members: ``list_images``, "
+        "``stage_image``, ``activate_image``, ``rollback_image`` and ``commit_image``"
+        in _lifecycle_doc()
     )
     assert (
         "A family whose import only replaces refuses ``replace=False`` per value "

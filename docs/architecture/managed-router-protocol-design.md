@@ -1010,7 +1010,8 @@ precedent), and **both have an existing contract**:
   deny-all rule it is) — never by leaving a list empty. An empty rule list removes the filter: every slot the
   driver owns for the binding is unbound and the driver's objects are
   deleted, while objects it did not write survive. `get_acl` on any
-  fail-open state — an unbound address family, a missing or empty list, a
+  fail-open state — an unbound address family, a missing or empty list (from
+  2027-01-01 only where the traffic is shown to pass: the delta of that date), a
   closing element that is not an active deny-all (disabled, negated or
   narrowed), or a vendor default that passes unmatched traffic — returns the
   rules followed by an allow-any rule, so a read after the write does not
@@ -1190,7 +1191,8 @@ contract fork) carries over unchanged.
 (`flow_export: FlowExport`), with the approved managed-router request as its
 consumer (intent I24): `set_flow_export` / `get_flow_export` over
 `FlowExportConfig` (one collector, its address and port, the exported
-interfaces, a source address and a sampling rate; `None` removes the export).
+interfaces, a source address and a sampling rate; `None` removes the export;
+from 2027-01-01 the source may be an interface, `source_interface`).
 The design note above is reversed: the export protocol is a field
 (`FlowExportProtocol`: NetFlow v5, NetFlow v9, IPFIX), because a test decodes
 what it captures; sFlow is not a member, and there is no flow-cache read
@@ -1371,8 +1373,9 @@ class DeviceLifecycle(Protocol):
     # added
     def list_images(self) -> list[SoftwareImage]: ...                # image_id, version, running, next_boot
     def stage_image(self, image: ImageSource) -> str: ...            # returns an image id
-    def activate_image(self, image_id: str) -> None: ...             # takes effect at the next reset
-    def rollback_image(self) -> None: ...
+    def activate_image(self, image_id: str, *, restart: bool = False) -> None: ...  # at the next reset, or at once (2027-01-01)
+    def rollback_image(self, *, restart: bool = False) -> None: ...
+    def commit_image(self) -> None: ...                              # 2027-01-01: keeps an image the family takes back otherwise
     # as published, the keyword added
     def export_configuration(self) -> bytes: ...                     # the family's own archive, opaque
     def import_configuration(self, archive: bytes, replace: bool = True) -> None: ...
@@ -1386,7 +1389,8 @@ and it is confirmed by `wait_for_boot` and then `DeviceInfo.software_version`.
 address and its optional `checksum_sha256` have one home: where *image*
 carries a checksum the transfer is verified against it and a mismatch raises
 naming the step. A family that upgrades in one action (the CPE gateway
-families) raises `NotSupportedError` from the four staged members. Overturned
+families) raises `NotSupportedError` from the staged members (four; five from
+2027-01-01, with `commit_image`). Overturned
 by a family whose staged image state `SoftwareImage` cannot carry, which would
 make the staged members a capability of their own.
 
@@ -1515,7 +1519,7 @@ class LocalAccounts(Enum):     # a plain Enum: never equal to a server name
     LOCAL = "local"            # the device's own accounts
 
 LOCAL_ACCOUNTS: Final = LocalAccounts.LOCAL   # neutrality: allow (an enum member)
-LoginSource = str | LocalAccounts   # a registered server name, or the device's own accounts
+LoginSource = str | LocalAccounts   # a registered server name, or the device's own accounts (more members since: the deltas of 2026-12-26 and 2027-01-01)
 
 class OperatorLogin(Protocol):
     def get_login_order(self) -> list[LoginSource]: ...
@@ -1921,7 +1925,9 @@ Covered checks with no member change.
     input on `set_login_order` and `set_command_authorization` (`ValueError`
     before any I/O). On SR OS and RouterOS command authorization follows the
     login order, so `set_command_authorization` accepts only the order the
-    held login order implies and refuses another per value (§8). Overturned
+    held login order implies and refuses another per value (§8); in that
+    order the local accounts are `LOCAL`, also where the login order holds
+    `ALSO_AFTER_REFUSAL`, a member of a login order only. Overturned
     if a family distinguishes "no command authorization" from local
     authorization; the empty order then gains that meaning.
   - [L2] VRP binds the server template before the scheme; FortiOS lifts the
@@ -4678,8 +4684,8 @@ announcement narrows the field at its removal step, not before.
 
 - `ManagementService` is the contract's neutral set, not a device vocabulary: a service
   only one family offers cannot be expressed, by design.
-- `LoginSource = str | LocalAccounts` is a sum type of a server name and a single-member
-  plain-`Enum` sentinel, not a C4 `E | str` widening: the local-accounts member never equals a
+- `LoginSource = str | LocalAccounts` (more members since: the deltas of 2026-12-26 and
+  2027-01-01) is a sum type of a server name and a plain-`Enum` sentinel, not a C4 `E | str` widening: the local-accounts member never equals a
   server name.
 - The stated exception: `read_capture(display_filter, fields)` takes two open values in
   the decoder's own language (display-filter text and field names), as the
@@ -5912,8 +5918,8 @@ stay open, each with the behaviour it states until it is made.
     `stage_image(image: ImageSource) -> str`, `activate_image` and
     `rollback_image`. A router driver realises `upgrade_firmware` as its own
     `stage_image`, `activate_image` and `reset`, in that order (M73); a CPE
-    gateway driver implements the four staged members where its family
-    publishes staged images and raises `NotSupportedError` from them where it
+    gateway driver implements the staged members (five from 2027-01-01, with
+    `commit_image`) where its family publishes staged images and raises `NotSupportedError` from them where it
     publishes none.
   - The configuration transfer is `export_configuration() -> bytes` and
     `import_configuration(archive: bytes, replace: bool = True)`; a CPE gateway
@@ -6903,6 +6909,77 @@ stay open, each with the behaviour it states until it is made.
   `SLAPolicy.unreported_conditions`. A field or a value the family has no form
   for is refused per value. No reviewed driver implements the capability on this
   tier, and no page was read for it. No row is added: no member is new.
+- **2027-01-01 — delta: router state as found.** The router-state-as-found
+  proposal (`docs/proposals/2027-01-01-router-state-as-found.md`, P1 to P12;
+  its `feat!:` PR) lets a record state common settings a router is found with.
+  The records above and their deltas stand as written, and where they say
+  otherwise this delta replaces them. Counts are of the eight router families,
+  from the proposal and its Outcome; "not found" means that the cited pages do not say.
+
+  *Logins and servers.* P1: 6 families can limit an SNMP community to a MIB
+  view (`SnmpCommunity.view`), 1 of them through the group the community
+  names; the other 2 refuse one per value. 4 hold one source list per address
+  family and 1 an IPv4 list only (`SourcesCover.OWN_ADDRESS_FAMILY`), and 3
+  one list of both (`ALL_REQUESTS`). P2: `LoginSource` gains
+  `DevicePassword.PRIVILEGED` (1 family) and `LocalAccounts` the members
+  `ALSO_AFTER_REFUSAL` (1 by a word of its order, and 2 where a refusal goes
+  on to the next entry) and `LOCAL_LOGINS_ONLY` (1).
+  `OperatorLogin.get_login_after_refusal` reads `NEXT_ENTRY` on 2, of which 1
+  has a setting that makes it `ENDS`; 5 read `ENDS`; on 1 it was not found and
+  the member is refused. On the first 2, local accounts behind a server are
+  `ALSO_AFTER_REFUSAL`, and `LOCAL_ACCOUNTS` is refused there per value. No
+  member writes that setting (`GAPS.md`, 2027-01-01). P3: 5 can hold a server
+  without a name; the orders (M109 and the three of `OperatorLogin`) give and
+  take it as a `ServerById`, and no longer raise over it. P8: 4 have a form
+  that takes a server's accounting port away (`NO_ACCOUNTING`), 1 of which
+  refuses it where the accounting would go on at the default port; on 1 it was
+  found for the older form of the entry only; on 1 every server has a port and
+  the value is refused; 2 have no such setting per server.
+
+  *Bindings, ports, peers, export, memory.* P4: 2 bind an access list to each
+  range of remote-login lines (`ManagementBinding.line`), 5 to the whole
+  device and 1 to an account; the 6 refuse a *line* per value. Lines of which
+  some hold a list and others none count as different lists, so a read without
+  a *line* raises, naming them. P5: with negotiation off and no speed or
+  duplex, 2 document what the port runs at, 2 hold the form without saying it,
+  2 cannot state it, the page of 1 asks for both values, and on 1 it was not
+  found. P6: `BgpPeerStatus.remote_as` is `None` where the report gives no
+  number; 1 documents that a disabled neighbour leaves the report
+  (`bgp-protocol-design.md`, the delta of this date). P7: 3 name the source of
+  a flow export by its interface only (`FlowExportConfig.source_interface`), 2
+  take both forms, and 3 an address only. P10: 1 prints free and cached memory
+  and an estimate, and nothing called shared; each figure is now reported by
+  itself.
+
+  *Capture and images.* P9: 4 end a capture after a time
+  (`start_capture(duration_s=)`), and on 1 of them every capture ends by
+  itself, so a call without a duration is refused there; 1 has a limit for its
+  interactive form only, 2 have none, and on 1 it was not found. P11: on 1
+  family, in one of its two modes, the activation restarts the device, which
+  goes back to the old image unless the new one is committed within the time
+  it gives (`commit_image`, the fifth staged member); 1 restarts by one of its
+  two forms, 3 only by an option or another command, and 3 do not. No commit
+  of a boot image was found on the other 7, which refuse `commit_image`.
+  Where the only activation restarts the device, `upgrade_firmware` no longer
+  has the order row M73 states (`SPLITS.md`, `DeviceLifecycle`, 2026-12-01).
+  `finalize_boot` commits nothing.
+
+  *Access lists.* P12, rows 16 and 17: a missing or empty list reads as an
+  open part only where the family documents, or a device shows, that the
+  traffic passes; 1 family admits every host by a missing list on one service
+  and none on another, 1 is not restricted by an empty list, and 1 does not
+  say. Writing back an open list sends nothing and leaves the open part as
+  held.
+  `set_acl` writes a non-empty list over such a slot also where the read
+  raises (decided by the maintainer on 2027-01-01): a refusal would leave
+  only the removal first, which opens the binding until the next write.
+  *Zones* (row 13): 1 family holds its zones in a named container, which
+  no member creates. Rows 4 to 12, 14, 15, 18 and 21 to 26 also change texts of
+  members this archetype composes; the table of P12 and the proposal's
+  "Outcome — the implementation" hold them. No row is added to §12:
+  `get_login_after_refusal` and `commit_image` extend the protocols of rows M36
+  and M26, and every other change is a field, a parameter, a value or a text of
+  a placed member.
 
 ### Exploration before the track (2026-08-20 to 2026-09-07)
 

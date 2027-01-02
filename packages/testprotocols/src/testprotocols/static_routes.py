@@ -83,7 +83,7 @@ class StaticRoutes(Protocol):
 
         A tracking object the driver created for a route stays when the route goes, since something
         else may have come to use it. ``ReachabilityProbe.remove_probe`` takes it away with its
-        probe, unless a route or another line names it.
+        probe, unless a static route names it.
 
         A family whose overlay's default route (``SiteToSiteVpn``) is an entry of this route
         table reserves its name: a *route* of that name raises ``ValueError``.
@@ -170,7 +170,7 @@ class StaticRoutes(Protocol):
 
         A tracking object the driver created for a route stays when the route goes, since something
         else may have come to use it. ``ReachabilityProbe.remove_probe`` takes it away with its
-        probe, unless a route or another line names it.
+        probe, unless a static route names it.
 
         In both forms ``vrf=None`` is the instance the driver works in by default, which its
         docstring names; it has no other name here (``docs/archetypes/README.md``, "One meaning of

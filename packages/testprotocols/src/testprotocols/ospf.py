@@ -134,9 +134,10 @@ class Ospf(Protocol):
         lowest free one; the driver's docstring states it. A held process is found by its instance
         and version, not by its number.
 
-        The reported fields are written; an object in the record is created or updated in place,
-        one absent is removed only if the read reports it; unreported parameters keep their
-        values (``docs/archetypes/README.md``, "Read and write reach").
+        The reported fields are written; an object in the record is created or updated in place, one
+        absent is removed only if the read reports it; unreported parameters keep their values
+        (``docs/archetypes/README.md``, "Read and write reach"). An area left out goes whole, with
+        settings no field states.
 
         A write that adds or removes a network statement is sent, also while an interface is
         unplaced: that interface may join or leave OSPF with it. ``OspfConfig.unplaced_interfaces``

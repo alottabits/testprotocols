@@ -1098,3 +1098,14 @@ the rule the family's one server could not be written at all, while its effect c
 away (`enabled=False` stops the log) and another server can take its place. What the contract
 cannot reach again is "no server held". The driver's docstring states the departure. It ends
 when a page or a device shows a form that clears the host (`GAPS.md`, 2026-12-28).
+
+**2027-01-01 — servers without a name in an order; the accounting port; aggregation modes.** The
+router-state-as-found proposal (`docs/proposals/2027-01-01-router-state-as-found.md`, P3, P8 and
+P12; its `feat!:` PR) changes these members; the records above and their deltas stand as first
+written, and where they say otherwise this delta replaces them. P3: `AaaClient.get_server_order`
+gives a server without a name as a `ServerById` and no longer raises over it, and
+`set_server_order` takes one. P8: `update_server` takes `NO_ACCOUNTING`, which a family without a
+form for it refuses per value. P12: for a group without a port any *mode* the family has is
+accepted, and a write of `LACP` keeps the held side of the negotiation (row 9); `get_port_status`
+takes a logical interface, or refuses it per value (row 25); `add_server` of an address and port a
+held server has is refused on a family that cannot hold both (row 26).

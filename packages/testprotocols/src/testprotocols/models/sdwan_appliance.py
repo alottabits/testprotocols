@@ -2199,13 +2199,13 @@ class BgpSessionState(StrEnum):
     taxonomies, not to standardized protocol states). The enum holds the states, not their
     causes.
 
-    A word the family prints that names no FSM state maps to the FSM state the family
-    documents the session to be in: an administratively stopped session is ``IDLE`` (RFC 4271
-    has no administrative state; a stopped session stays in Idle), and
-    ``BgpPeerStatus.admin_stopped`` says whether the family reports the stop. ``UNKNOWN``: the
-    driver cannot tell which FSM state applies: the device printed a word the driver's mapping
-    does not hold, or a word for which the family documents no FSM state (a session being
-    cleared or removed), or says it cannot tell (``docs/archetypes/README.md``, "Unrecognised
+    A word the family prints that names no FSM state maps to the FSM state the family documents the
+    session to be in: an administratively stopped session is ``IDLE`` (RFC 4271 has no
+    administrative state; a stopped session stays in Idle), and ``BgpPeerStatus.admin_stopped`` says
+    whether the family reports the stop. ``UNKNOWN``: the driver cannot tell which FSM state
+    applies: the device printed a word the driver's mapping does not hold, or a word for which the
+    family documents no FSM state (a session being cleared or removed), or says it cannot tell, or
+    its report leaves the configured neighbour out (``docs/archetypes/README.md``, "Unrecognised
     word").
     """
 
@@ -2586,20 +2586,26 @@ class BgpPeerStatus:
     ``ESTABLISHED`` and ``EARLIER``; for ``UNSTATED`` it rests on the family restarting
     that clock on a loss, which the documentation does not state.
 
-    ``admin_stopped`` is ``True`` where the family reports the session stopped by
-    configuration (the neighbour shut down), ``False`` where it reports that it is not, and
-    ``None`` where the family does not publish it. The driver fills it from the device's
-    operational report for the session (a state word or a flag), never from a configured
-    setting and never from the FSM state (``docs/archetypes/README.md``, "Nothing derived"). A
-    test that needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped is
-    True``. The neighbour's own administrative setting is ``BgpNeighbor.enabled``; neither is
+    ``admin_stopped`` is ``True`` where the family reports the session stopped by configuration (the
+    neighbour shut down), and ``False`` where it reports that it is not. The driver fills it from
+    the device's operational report for the session (a state word or a flag), never from a
+    configured setting and never from the FSM state (``docs/archetypes/README.md``, "Nothing
+    derived"). A test that needs "shut, not failing" requires ``state is IDLE`` and ``admin_stopped
+    is True``. The neighbour's own administrative setting is ``BgpNeighbor.enabled``; neither is
     read from the other.
+
+    *remote_as* is the number the device reports for the session, ``None`` where its report gives
+    none. The configured number is ``BgpNeighbor.remote_as``, or the group's; neither is read from
+    the other.
+
+    *admin_stopped* is ``None`` where the report gives no value for this session: the family does
+    not publish it, or the report leaves the neighbour out.
     """
 
     peer_ip: str
-    remote_as: int
+    remote_as: int | None  # as reported; None = the report gives none
     state: BgpSessionState
     prefixes_received: int | None = None
     uptime_seconds: int | None = None  # seconds on the clock uptime_start names
     uptime_start: UptimeStart | None = None
-    admin_stopped: bool | None = None  # None = the family does not publish it
+    admin_stopped: bool | None = None  # None = not published, or the report omits it

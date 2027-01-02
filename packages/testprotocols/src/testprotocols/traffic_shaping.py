@@ -61,10 +61,14 @@ class TrafficShaping(Protocol):
         enforces on the uplink's traffic (a shaper or policer caps it). *uplink* is the uplink
         name (``testprotocols.wan_uplinks``).
 
-        *down_kbps* and *up_kbps* are not negative; a driver refuses a negative value before
-        any device I/O. ``0`` means no limit in that direction, as in ``BandwidthLimit``: the
-        driver removes that direction's limit and never writes a zero rate. An *uplink* the
-        device does not hold raises ``KeyError``, from the driver's own read before any write.
+        *down_kbps* and *up_kbps* are not negative; a driver refuses a negative value before any
+        device I/O. ``0`` means no limit in that direction, as in ``BandwidthLimit``: the driver
+        removes that direction's limit and never writes a zero rate. An *uplink* the device does not
+        hold raises ``KeyError``, from the driver's own read before any write. A limit asked over a
+        held policy of the kind this member writes that states no limit (one that drops everything,
+        say) raises the no-acknowledgement error: its content cannot be told as a limit. ``0`` in
+        that direction is sent there, as the removal it is. A policy of another function in the slot
+        is refused per value, naming it (``docs/archetypes/README.md``, "Shared-object scope").
 
         A ``0`` in a direction takes away what the limit write put on the uplink for that
         direction. The policy or filter the driver binds to the uplink belongs to the shaping
@@ -112,9 +116,10 @@ class TrafficShaping(Protocol):
         ...
 
     def get_uplink_limits(self) -> dict[str, BandwidthLimit]:
-        """Return ``{uplink: BandwidthLimit}`` for every uplink: a limit the device enforces on
-        the uplink's traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``). The burst of
-        each direction is reported with its rate.
+        """Return ``{uplink: BandwidthLimit}`` for every uplink: a limit the device enforces on the
+        uplink's traffic. Keyed by the uplink name (``testprotocols.wan_uplinks``). The burst of
+        each direction is reported with its rate. A family that marks no uplinks reports every
+        routed interface.
 
         An uplink without a limit reads ``BandwidthLimit(0, 0)`` (unlimited); ``(0, 0)`` is never
         a measured or a declared capacity (a declared capacity is read by
@@ -241,9 +246,9 @@ class TrafficShaping(Protocol):
         entry that belongs to another function of the same device list is left as held
         (``docs/archetypes/README.md``, "Read and write reach").
 
-        Each rule's traffic class is its *match* when filled, else its released
-        *match_type* / *value*; a match kind the product cannot classify on is refused per
-        value, before any change.
+        Each rule's traffic class is its *match* when filled, else its released *match_type* /
+        *value*; a match kind the product cannot classify on is refused per value, before any
+        change. Where a family's rules act only beside a limit, the driver's docstring says so.
 
         A ``DscpMatch`` with no value, or with one outside 0 to 63, is a caller error
         (``ValueError``), before anything is sent. A family that matches one DSCP value per rule

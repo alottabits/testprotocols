@@ -1,12 +1,11 @@
 """Device lifecycle template.
 
-Defines the abstract contract for controlling a managed device through its
-boot lifecycle — boot detection, factory reset, reboot and finalization — and
-through its software and configuration lifecycle: the firmware upgrade in one
-action, the staged image members (list, stage, remove, activate, roll back) a family
-with more than one image slot publishes, and the export and import of its
-configuration archive. Each lever promises the device's acknowledgement; its
-effect is confirmed by ``wait_for_boot`` and the reads named per member.
+Defines the abstract contract for controlling a managed device through its boot lifecycle — boot
+detection, factory reset, reboot and finalization — and through its software and configuration
+lifecycle: the firmware upgrade in one action, the staged image members (list, stage, remove,
+activate, roll back, commit) a family with more than one image slot publishes, and the export and
+import of its configuration archive. Each lever promises the device's acknowledgement; its effect is
+confirmed by ``wait_for_boot`` and the reads named per member.
 """
 
 from __future__ import annotations
@@ -29,9 +28,9 @@ class DeviceLifecycle(Protocol):
     the matching ``wait_for_boot``. Restoring a device is the caller's: export the
     configuration first and import it back.
 
-    A family that upgrades in one action (``upgrade_firmware``) and publishes no staged
-    images raises ``NotSupportedError`` from all four staged members: ``list_images``,
-    ``stage_image``, ``activate_image`` and ``rollback_image``.
+    A family that upgrades in one action (``upgrade_firmware``) and publishes no staged images
+    raises ``NotSupportedError`` from all five staged members: ``list_images``, ``stage_image``,
+    ``activate_image``, ``rollback_image`` and ``commit_image``.
 
     Files a call places on the device (a staged image, a configuration file) and leaves
     after a failure are not partial state: the state a failure outcome names is what the
@@ -39,7 +38,8 @@ class DeviceLifecycle(Protocol):
     """
 
     def verify_booting(self) -> None:
-        """Verify that the device has entered the boot process."""
+        """Verify that the device has entered the boot process since the most recent restart a
+        member of this protocol caused."""
         ...
 
     @deprecated(
@@ -58,13 +58,14 @@ class DeviceLifecycle(Protocol):
     def wait_for_boot(self, timeout_s: int | None = None) -> None:
         """Block until the device has completed booting.
 
-        Implementations verify completion via a signal that
-        unambiguously postdates the most recent ``reset()`` — for
-        example, comparing an ACS-side ``last_boot_time`` against a
-        timestamp captured before the reset was issued. Raises
-        ``TimeoutError`` if completion is not observed within
-        *timeout_s*; when *timeout_s* is ``None`` the implementation
-        applies its own default deadline.
+        Implementations verify completion via a signal that unambiguously postdates the most recent
+        restart a member of this protocol caused — for example, comparing an ACS-side
+        ``last_boot_time`` against a timestamp captured before the reset was issued. Raises
+        ``TimeoutError`` if completion is not observed within *timeout_s*; when *timeout_s* is
+        ``None`` the implementation applies its own default deadline.
+
+        A restart no member caused, such as the device's own return to the committed image, has no
+        baseline: a test recognises it by ``DeviceInfo.software_version`` and the uptime.
         """
         ...
 
@@ -76,6 +77,9 @@ class DeviceLifecycle(Protocol):
         keeps any of the startup or running configuration; boot settings outside them (image
         locations, a boot options file) may stay. *method* is the channel the reset goes
         through, in the implementer's own words (``None``: its default channel).
+
+        The member records the baseline that ``wait_for_boot`` and ``verify_booting`` compare with,
+        as ``reset`` does.
 
         The way back is ``import_configuration`` of an archive ``export_configuration`` returned
         before; what that archive does not hold (keys, logs, other stored data, per family) is
@@ -103,35 +107,43 @@ class DeviceLifecycle(Protocol):
     def upgrade_firmware(self, image: ImageSource) -> None:
         """Upgrade the device's firmware from *image*.
 
-        A lever: the acknowledgement is the family accepting the transfer and the apply;
-        confirmed by ``wait_for_boot`` and then ``DeviceInfo.software_version``. On a family
-        that uploads the image and then reboots, the two steps are named and a rejection
-        raises naming the step; the driver puts nothing back. On a family that publishes
-        the staged members it is ``stage_image``, ``activate_image`` and ``reset`` in that
-        order, each step named the same way. A ``checksum_sha256`` on *image* is treated as
-        ``stage_image`` treats it.
+        A lever: the acknowledgement is the family accepting the transfer and the apply; confirmed
+        by ``wait_for_boot`` and then ``DeviceInfo.software_version``. On a family that uploads the
+        image and then reboots, the two steps are named and a rejection raises naming the step; the
+        driver puts nothing back. On a family that publishes the staged members it is
+        ``stage_image``, ``activate_image`` and ``reset`` in that order, each step named the same
+        way. On a family whose only activation restarts the device it is ``stage_image`` and
+        ``activate_image`` with *restart*. The member never commits. Call ``wait_for_boot``; where
+        ``list_images`` then shows that the running image is not ``next_boot``, call
+        ``commit_image``. A ``checksum_sha256`` on *image* is treated as ``stage_image`` treats it.
 
-        The way back, on a family that publishes the staged members, is ``activate_image`` with
-        the previously running image, then ``reset``. On a family that keeps no previous image,
-        it is staging the previous version again (an image the driver staged earlier stays
-        listed and can be activated again by its id). On a family that holds its images in
-        banks, the previous image is in the other bank until the next staging.
+        The member records the baseline that ``wait_for_boot`` and ``verify_booting`` compare with,
+        as ``reset`` does.
+
+        The way back, on a family that publishes the staged members, is ``activate_image`` with the
+        previously running image, then ``reset``; on a family whose only activation restarts the
+        device, it is ``rollback_image`` with *restart*, or ``activate_image`` with *restart*, and
+        ``commit_image`` where ``list_images`` shows the same. On a family that keeps no previous
+        image, it is staging the previous version again (an image the driver staged earlier stays
+        listed and can be activated again by its id). On a family that holds its images in banks,
+        the previous image is in the other bank until the next staging.
         """
         ...
 
     def list_images(self) -> list[SoftwareImage]:
-        """Return the software images held on the device; raises ``NotSupportedError``
-        where the family publishes no image list (a family that upgrades in one action,
-        ``upgrade_firmware``). The same holds for ``stage_image``, ``activate_image`` and
-        ``rollback_image``.
+        """Return the software images held on the device; raises ``NotSupportedError`` where the
+        family publishes no image list (a family that upgrades in one action, ``upgrade_firmware``).
+        The same holds for ``stage_image``, ``activate_image``, ``rollback_image`` and
+        ``commit_image``.
 
-        The read that shows the image writes' effect: after ``stage_image`` the
-        returned id is listed; after ``activate_image`` that image is
-        ``next_boot``; after ``rollback_image`` the previously running image
-        is ``next_boot`` again. With no activation pending, what a rollback does is per
-        family, as each archetype design composing ``DeviceLifecycle`` records for its
-        families (§8 Driver-facing neutrality notes): it raises, re-selects the running
-        image, or makes the other held image ``next_boot``.
+        The read that shows the image writes' effect: after ``stage_image`` the returned id is
+        listed; after ``activate_image`` that image is ``next_boot``; after one with *restart* it is
+        ``running``, and where the family asks for a commit it is ``next_boot`` only after
+        ``commit_image``; after ``rollback_image`` the previously running image is ``next_boot``
+        again. With no activation pending, what a rollback does is per family, as each archetype
+        design composing ``DeviceLifecycle`` records for its families (§8 Driver-facing neutrality
+        notes): it raises, re-selects the running image, or makes the other held image
+        ``next_boot``.
         """
         ...
 
@@ -165,10 +177,17 @@ class DeviceLifecycle(Protocol):
         """
         ...
 
-    def activate_image(self, image_id: str) -> None:
+    def activate_image(self, image_id: str, *, restart: bool = False) -> None:
         """Make the staged image *image_id* the one the device boots next.
 
-        Takes effect at the next reset; ``KeyError`` if *image_id* is not staged.
+        ``KeyError`` if *image_id* is not staged.
+
+        *restart* ``False``: the image takes effect at the next reset, and the device keeps running.
+        ``True``: the activation restarts the device at once, and the member records the baseline
+        that ``wait_for_boot`` and ``verify_booting`` compare with, as ``reset`` does. A family that
+        has one form only refuses the other per value, naming the one it has. On a family that takes
+        an activated image back unless it is committed, the docstring names the time the family
+        gives; this member never commits (``commit_image``).
 
         On a family that saves the running configuration to the startup configuration when it
         sets the boot image, the member also saves every pending configuration change; the
@@ -180,13 +199,20 @@ class DeviceLifecycle(Protocol):
         """
         ...
 
-    def rollback_image(self) -> None:
+    def rollback_image(self, *, restart: bool = False) -> None:
         """Make the previously running image the one the device boots next.
 
         With no activation pending, what a rollback does is per family, as each archetype
         design composing ``DeviceLifecycle`` records for its families (§8 Driver-facing
         neutrality notes): it raises, re-selects the running image, or makes the other held
         image ``next_boot``.
+
+        *restart* as in ``activate_image``. Before the commit of an activated image it ends that
+        activation; after it, it returns to the image that ran before. Where a family says that the
+        device may restart, *restart* ``True`` is the value to give, and the member records the
+        baseline only where the device's answer announces the restart. A test calls
+        ``wait_for_boot``, which waits for the new start where the baseline was recorded, and then
+        sees by the uptime (``DeviceHealth.get_seconds_uptime``) whether the device restarted.
 
         On a family that saves the running configuration to the startup configuration when it
         sets the boot image, the member also saves every pending configuration change; the
@@ -195,6 +221,15 @@ class DeviceLifecycle(Protocol):
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found next-boot image where the family commits atomically, otherwise the
         steps applied before the rejection.
+        """
+        ...
+
+    def commit_image(self) -> None:
+        """Keep the activated image the device runs: without this, a family that asks for a commit
+        goes back to the image it ran before, after a time or at the next restart. Confirmed by
+        ``list_images``: the running image is then ``next_boot``. With nothing to commit, nothing is
+        sent. A family that keeps an activated image without a commit raises ``NotSupportedError``.
+        ``finalize_boot`` does not commit.
         """
         ...
 
