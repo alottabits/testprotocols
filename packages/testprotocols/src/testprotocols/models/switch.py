@@ -292,6 +292,10 @@ class SwitchPort:
     with no voice VLAN on a port refuses a ``voice_vlan`` the same way
     (``docs/archetypes/README.md``, "Per-value refusal").
 
+    On some families *description* is the text ``RoutedInterface.description`` reports for a routed
+    port, and a write through either changes both (``docs/archetypes/README.md``, "Shared-object
+    scope").
+
     ``enabled`` is the port's administrative state: ``False`` when the port is switched off by
     its own setting; ``True`` otherwise. ``PortStatusEntry.admin_enabled`` reads the same
     setting.
@@ -370,6 +374,9 @@ class LinkAggregationGroup:
     selects"; pass a named *group_id*; at removal ``None`` only creates a group where the plane
     assigns identifiers. Removal not before the first release 6 months after the release that
     deprecates it.
+
+    On some families *name* is the text ``RoutedInterface.description`` reports for the aggregate,
+    and a write through either changes both (``docs/archetypes/README.md``, "Shared-object scope").
 
     *mode* ``None`` means that the group has no member port and the family holds the mode on the
     ports. A driver never returns ``None`` because it could not read the mode: that read raises.

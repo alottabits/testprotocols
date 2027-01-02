@@ -10,6 +10,7 @@ import dataclasses
 import importlib
 import inspect
 from enum import Enum, StrEnum
+from pathlib import Path
 
 import pytest
 import testprotocols
@@ -28,7 +29,7 @@ from testprotocols.models.sdwan_appliance import (
     VpnPeerStatus,
     VpnSessionMetrics,
 )
-from testprotocols.models.switch import NtpServer
+from testprotocols.models.switch import LinkAggregationGroup, NtpServer, SwitchPort
 from testprotocols.models.switch_routing import InterfaceMode, RoutedInterface
 from testprotocols.models.syslog import SyslogServer
 from testprotocols.routed_interfaces import RoutedInterfaces
@@ -356,3 +357,75 @@ def test_p6_the_texts() -> None:
         "except the ports on a protocol change and a held source that the other form replaces",
         "On a *protocol* change the source and the timeout are carried into the new entry.",
     )
+
+
+# --- the rules and the tracking files --------------------------------------------------
+
+_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _rule(name: str) -> str:
+    """One of the "Driver-facing rules" (the bullet *name* opens), its whitespace collapsed."""
+    text = (_ROOT / "docs" / "archetypes" / "README.md").read_text("utf-8")
+    start = text.index(f"\n- **{name}.**") + 1
+    return " ".join(text[start : text.index("\n- **", start)].split())
+
+
+@pytest.mark.parametrize(
+    ("rule", "text"),
+    [
+        (
+            "Shared-object scope",
+            "A field whose docstring says that it states only what the entry itself holds is not a "
+            "shared setting where the device holds the value on another object: a value is refused "
+            "per value, naming where the device holds it. *Why:* a family can hold both, and the "
+            "entry would else read a value it does not hold.",
+        ),
+        (
+            "Secrets",
+            "or where a device check showed that the device takes its printed line back as stored "
+            "text: the line entered again prints unchanged and still holds the first secret. The "
+            "driver's `source:` line names the check and the release.",
+        ),
+        (
+            "Secrets",
+            "is malformed on a write (`ValueError`) in every family, except where a field's "
+            "docstring lets it stand for the secret as held (`BgpNeighbor.password`, "
+            "`BgpPeerGroup.password`).",
+        ),
+        (
+            "Reads back",
+            "`None` in `SyslogServer.facility` or `AaaServerConfig.timeout_ms` may read back as "
+            "the value the device shows on every entry",
+        ),
+        (
+            "Reads back",
+            "`None` in `RoutedInterface.description` may read back as a text the device writes by "
+            "itself",
+        ),
+    ],
+)
+def test_the_driver_facing_rules(rule: str, text: str) -> None:
+    assert text in _rule(rule)
+
+
+def test_p1_the_members_that_share_the_description_say_so() -> None:
+    _holds(
+        SwitchPort,
+        "On some families *description* is the text ``RoutedInterface.description`` reports for a "
+        "routed port, and a write through either changes both (``docs/archetypes/README.md``, "
+        '"Shared-object scope").',
+    )
+    _holds(
+        LinkAggregationGroup,
+        "On some families *name* is the text ``RoutedInterface.description`` reports for the "
+        "aggregate, and a write through either changes both (``docs/archetypes/README.md``, "
+        '"Shared-object scope").',
+    )
+
+
+def test_what_was_left_out_has_an_entry() -> None:
+    gaps = (_ROOT / "packages" / "testprotocols" / "GAPS.md").read_text("utf-8")
+    assert "## 2026-06-14 — `Vrf` / multi-VRF awareness [closed 2027-01-02]" in gaps
+    headings = [line for line in gaps.splitlines() if line.startswith("## 2027-01-02 — ")]
+    assert len(headings) == 9

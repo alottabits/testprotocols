@@ -332,7 +332,9 @@ below); and "One rule table" (the filter-and-NAT-rules proposal,
 (2026-12-27)"); and "One meaning of `vrf`", "Which lists cover every instance" and "`None` in a request" (the
 every-rule-shown proposal, `docs/proposals/2026-12-27-every-rule-shown.md`, P1 and P9); and "Device
 text is a signal" and "A condition a test needs has a field" (the SLA-policy proposal,
-`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P3). The maintainer's
+`docs/proposals/2026-12-27-sla-policy-thresholds.md`, P3). The router-settings proposal,
+`docs/proposals/2027-01-02-router-settings.md`, adds to "Shared-object scope", "Reads back" and
+"Secrets". The maintainer's
 consolidation of the rules of 2026-12-24 added sentences to "Own state" (a
 write of a state with nothing held, an object stored as several items, the default of a missing
 statement), to "Kinds of state" (the operator switch) and to "Acknowledged calls" (a read before the
@@ -594,6 +596,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   place. A refusal would not give the setting one writer: both functions still
   exist and both read it.
 
+  *A field of the entry alone.* A field whose docstring says that it states only
+  what the entry itself holds is not a shared setting where the device holds the
+  value on another object: a value is refused per value, naming where the device
+  holds it. *Why:* a family can hold both, and the entry would else read a value
+  it does not hold.
+
   *The only exceptions, which stay refused.* First, a slot that holds one
   object at a time and that two functions need, such as one filter slot for an
   access list and a QoS classifier: writing one object displaces the other, and
@@ -818,7 +826,12 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   where it stores only the "on"; `None` for a setting
   `maybe_inherited` names may read back as the value that applies; and a stated
   `BgpConfig.peer_groups` may read back with the group the driver makes on a
-  family that requires one ("Nothing picked"). An address or a prefix
+  family that requires one ("Nothing picked"). Three more, each stated on its
+  field: `None` in `SyslogServer.facility` or `AaaServerConfig.timeout_ms` may
+  read back as the value the device shows on every entry; and `None` in
+  `RoutedInterface.description` may read back as a text the device writes by
+  itself, on a family whose pages do not give the form of that text. An address
+  or a prefix
   has one standard spelling, the one Python's
   `ipaddress` module prints: an IPv4 address in dotted decimal, an IPv6
   address in lower case with its longest run of zero groups compressed
@@ -1111,15 +1124,21 @@ harmonisation proposal's Design delta (2026-12-03) (e) measured.
   with its `SecretForm`: `CLEAR` (the secret itself), `DEVICE_STORED` (the device's own stored
   text, valid for writing back to the device it was read from), or `UNREADABLE` (the read gives
   no form a write can take). A family reads `DEVICE_STORED` only where its documented command
-  syntax has an input form for stored text (a keyword or a type marker); a stored or masked form
-  with no documented input form reads `UNREADABLE`. A write accepts the clear or the
-  device-stored form; an `UNREADABLE` secret carries no text and is malformed on a write
-  (`ValueError`). The secret stays out of `repr`. A write that would replace a held secret the
-  read gives as `UNREADABLE` without the caller supplying it is refused per value ("Undo"). Where
-  the device stores a secret in a form the driver cannot compare with the clear one, writing the
-  same clear secret again may send it again. An error may carry a secret the caller passed or the
-  device returned ("Error text"); keeping it out of run logs that are shared is the concern of
-  the test execution.
+  syntax has an input form for stored text (a keyword or a type marker), or where a device check
+  showed that the device takes its printed line back as stored text: the line entered again prints
+  unchanged and still holds the first secret. The driver's `source:` line names the check and the
+  release. *Why:* the rule keeps a stored text from being written as a new secret, and such a check
+  proves that it is not. A stored or masked form with neither reads `UNREADABLE`. A write accepts
+  the clear or the device-stored form; an `UNREADABLE` secret carries no text and is malformed on a
+  write (`ValueError`) in every family, except where a field's docstring lets it stand for the
+  secret as held (`BgpNeighbor.password`, `BgpPeerGroup.password`). *Why:* the record is part of a
+  whole-configuration write, so without the exception one unreadable password would stop every
+  change of the configuration. The secret stays out of `repr`. A write that would replace a held
+  secret the read gives as `UNREADABLE` without the caller supplying it is refused per value
+  ("Undo"). Where the device stores a secret in a form the driver cannot compare with the clear one,
+  writing the same clear secret again may send it again. An error may carry a secret the caller
+  passed or the device returned ("Error text"); keeping it out of run logs that are shared is the
+  concern of the test execution.
 - **No side effects.**
   1. A write changes only what its own read reports. It changes no other setting of the device
      as a side effect, whether device-wide or not. It binds what the driver sends: what the

@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2027-01-02 |
 | Use case | `router-settings` — maintainer-originated: a test removes an object of a router and puts it back as it was found, or adds one the device accepts |
-| Round | 2 |
+| Round | 3 |
 | Status | `accepted with conditions` |
 
 ## Summary
@@ -517,7 +517,7 @@ the interface description as its row.
   is taken as stored ("Neutrality evidence"). Until it is done, the driver reads such a password as ``UNREADABLE``
   ("Secrets": stored text needs a proven input form). A neighbour that is changed keeps it; one that is removed comes
   back only with a password the caller supplies. The other check of the draft is done: the printed line is an input
-  form.
+  form. The Catalyst 9300 driver cites the same device check, as it runs the same operating system.
 - P2: where a line without a type marker holds the password in clear, it reads ``CLEAR``, and ``CLEAR`` is written
   without one.
 - P3, P4, P6: a source interface that the entry spells otherwise than the interface list reads by the name of the list,
@@ -612,3 +612,25 @@ stands:
 | N2 | Taken | P1 |
 | N3 | Taken | The two Outcome sections |
 | N4 | Taken | P6, evidence |
+
+## Outcome — the implementation (2027-01-02)
+
+Implemented on 2027-01-02 by the `feat:` PR of this proposal: P1 to P6. The design documents of the touched capabilities
+hold a delta of this date, `GAPS.md` the entries of "Out of scope" and the updates named above, and `CHANGELOG.md` the
+entries of "Release and migration".
+
+Texts the implementation states beyond the accepted ones, each with its reason. No field, type or default differs from
+the items above.
+
+| Item | Text | Reason |
+| --- | --- | --- |
+| P1 | `SwitchPort` and `LinkAggregationGroup`: one sentence each, that on some families *description*, or *name*, is the text `RoutedInterface.description` reports, and that a write through either changes both | Decision 3 says that the docstrings say so; the items quote it for `set_interface` only |
+| P1 | `RoutedInterface`: the sentence on what the record carries names the routing instance and the description too | It listed every other group of fields |
+| P2 | `BgpNeighbor`, *maybe_inherited*: a ``None`` beside which the neighbour may hold a value is "never in *password*, which then reads ``UNREADABLE``" | The older sentence allowed it for every setting, and the record written back would then ask to remove a password nobody saw |
+| P2 | `BgpNeighbor`: "None of the three is part of what identifies the neighbour" becomes "No setting is"; "One case sends nothing" becomes "One case sends nothing, beside that of *description* below" | There are five settings now, and two such cases |
+| P2 | `BgpPeerGroup`: *password* and *description* are the group's own, and *description* is by the rules of `RoutedInterface.description` | The item gives the rules of the text for a neighbour only |
+| P2 | `Secret`: ``UNREADABLE`` is also said of a form without an input form "and no device check showed one", and "A form marked ``unverified:`` is never read so" is a sentence of its own | The definition has to agree with the added clause; behind "never on", that clause would have read as a second thing forbidden |
+| P5 | `VpnPeerStatus` and `get_vpn_peers`: a family that cannot name the remote transport reports one record per ``(name, uplink, tunnel_address)``, the last ``None`` where the device prints none | One record per ``(name, uplink)`` contradicts "two sessions that differ in this address are two records" |
+| P5 | The same two: the read fails over two address families only where the sessions carry the same *tunnel_address* or none; the key is stated with six parts wherever it stands | It follows from the key |
+| P5 | `VpnSessionMetrics`, `get_vpn_session_metrics` and *The join*: no metrics record resolves *tunnel_address*, which plays no part in the join | The metrics record was said to have the key of the peer record. The only driver that reports metrics holds no such address; `GAPS.md` names the trigger |
+| P6 | `update_server`: "``None`` changes nothing" begins with "*source*, *source_interface* and *timeout_ms*:", and "Only fields passed are changed" names a held source that the other form replaces | The first had no subject in that docstring, and the second would contradict the exchange of the two forms |

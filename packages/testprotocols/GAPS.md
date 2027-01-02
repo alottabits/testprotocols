@@ -804,7 +804,7 @@ lacking it raise unsupported-capability.
 
 ---
 
-## 2026-06-14 — `Vrf` / multi-VRF awareness [priority: medium]
+## 2026-06-14 — `Vrf` / multi-VRF awareness [closed 2027-01-02]
 
 **Signal:** Spec-review feedback: modern distribution switches use VRFs for
 segmentation. VRF is present on the enterprise on-box families (Catalyst 9300,
@@ -882,6 +882,13 @@ device holds. An instance is now taken by the rule lists of `L3Firewall`, `L7Fir
 (`docs/proposals/2026-12-27-every-rule-shown.md`, P1; `2026-12-27-lan-and-routing-records.md`, P2;
 `2026-12-27-probes-and-routes-shown.md`, P5; `2026-12-27-servers-channels-bindings.md`, P1, P2, P4).
 The entry stays open for `RoutedInterfaces`, on the trigger of 2026-12-26.
+
+**Update (2027-01-02, the router-settings proposal): closed for `RoutedInterfaces`, the last member
+this entry named.** `RoutedInterface.vrf` states the instance an interface is in, and
+`set_interface` moves it. The trigger, a test over several instances, was not met; the reason is
+another and enough by itself: `list_interfaces` already lists the interfaces of every instance, and
+a reader could not tell one in an instance of its own from one in the default instance
+(`docs/proposals/2027-01-02-router-settings.md`, P1).
 
 ---
 
@@ -2277,6 +2284,7 @@ a group's, and a removed group takes them with it.
 **Design notes (when picked up):**
 - Where the device's identifier carries the address family, `remote_transport` carries the device's word as printed and nothing is added.
 - Where the family prints it in a field of its own, a defaulted key field on `VpnPeerStatus` (and the matching part of `VpnSessionMetrics`), `None` where the record names no address family, added by a `feat:` change.
+**Update (2027-01-02, the router-settings proposal):** the key has a sixth part, `VpnPeerStatus.tunnel_address`, the far end's address inside the overlay (`docs/proposals/2027-01-02-router-settings.md`, P5). The read now fails only where the two sessions also carry the same tunnel address, or none. The entry stays open for those.
 **Cross-references:** `site_to_site_vpn.py` (`get_vpn_peers`), `models/sdwan_appliance.py` (`VpnPeerStatus`, `VpnPeerKind`).
 
 ---
@@ -2563,6 +2571,8 @@ that leaves entries out keeps its docstring's statement under "Read and write re
 - **A static-route field held per route:** one function, not two. The effect on the sibling next hops is the device's, is stated, and is what the read then shows.
 - **The accounting port and the login-accounting switch:** two settings, not one. `acct_port` is the port the device holds for the server, also while accounting is off; whether operator sessions are accounted is read by `OperatorLogin.get_accounting`.
 - **Outbound translation:** two settings, not one. No reviewed family holds one setting that both functions reach: a zone's *masquerade* is read by `FirewallZones.get_zone_defaults`, and `NatRules.get_outbound_rules` leaves it out. The sentence that both reads agree afterwards is removed from the three docstrings.
+**Update (2027-01-02, the router-settings proposal): a new row, both functions kept.** The maintainer decided two things (`docs/proposals/2027-01-02-router-settings.md`, "Decisions of the maintainer", 2 and 3). One member for one device object is preferred, not required: several members may address the values of one object where that makes them more portable, with as little overlap as possible, preferably none. And one overlap stays:
+- **The description of an interface:** `RoutedInterfaces.set_interface` (`RoutedInterface.description`) and, on some families, `SwitchPorts.set_port` (`SwitchPort.description`) for a routed port, or `LinkAggregation` (`LinkAggregationGroup.name`) for an aggregate. Each member reads and writes the text, and the docstrings say so. A field that only reads there would refuse on one interface what it writes on another.
 What follows is the entry's original text, of 2026-12-25.
 **Trigger to act:** the contract review before the 0.14.0 release, which must decide each row: a pair can be merged without a deprecation period only while it is unreleased.
 **Out of scope right now because:** giving a setting one function changes members, which is a contract change of its own with its own proposal; the rule above keeps every write possible and every read true until then.
@@ -2944,3 +2954,94 @@ A second point: a read that gives `WanIpv6ModeKind.DISABLED` does not name the m
 **Design notes (when picked up):**
 - A read and a write of the client's line of an interface close it: whether the client is on, its host name and its client identifier.
 **Cross-references:** `dhcp_client.py` (`release_dhcp`, `renew_dhcp`, `observe_lease`); `routed_interfaces.py` (`set_interface`, an address taken at run time).
+
+---
+
+## 2027-01-02 — `AaaServerConfig`: the number of retransmissions of a login server [priority: low]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope". A family holds how often a request is sent again beside the timeout of a login server. One number has two meanings: 3 is four requests on some families and three on others, and for three families no page says which.
+**Trigger to act:** a test that sets or compares the number of requests, and a page or a device check that settles the meaning for those three families.
+**Out of scope right now because:** a field needs one meaning, a count that is the same on every family, and it cannot be filled on three of them.
+**Design notes (when picked up):**
+- State the number of requests sent in all, the first included, and have the driver convert.
+**Cross-references:** `models/radius.py` (`AaaServerConfig.timeout_ms`), `aaa_client.py`.
+
+---
+
+## 2027-01-02 — a source, a facility or a timeout held beyond the server's entry [priority: low]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope", and decision 1 of the maintainer. Families hold the source of NTP, syslog or login requests, the syslog facility or the timeout of a login server for the whole device, an instance, a segment, a server group or several services. The fields of `NtpServer`, `SyslogServer` and `AaaServerConfig` state what the server's own entry holds and read `None` there; no member reads the wider setting.
+**Trigger to act:** a test that has to read or set such a value, or to put it back.
+**Out of scope right now because:** it is a setting of another object, and no test needs it yet.
+**Design notes (when picked up):**
+- A pair of members of its own, one that reads the setting and one that writes it. It does not overlap with the fields: neither reports nor writes the other's value.
+**Cross-references:** `models/switch.py` (`NtpServer`), `models/syslog.py` (`SyslogServer`), `models/radius.py` (`AaaServerConfig`); `docs/archetypes/README.md` ("Shared-object scope").
+
+---
+
+## 2027-01-02 — BGP: a password on the process or on a range of neighbours, a key chain, TCP-AO [priority: low]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope". `BgpNeighbor.password` and `BgpPeerGroup.password` state the TCP MD5 secret of a neighbour and of a group. Three families hold one on the whole process, and three on a range of accepted neighbours (`BgpNeighborRange`). A key chain or TCP-AO protects a session in place of the password.
+**Trigger to act:** a test that removes a range or the process and puts it back; for a key chain or TCP-AO, a test that needs such a session.
+**Out of scope right now because:** no test does; a key chain is an object of its own, with several keys and lifetimes. Until then the driver's docstring names them (`lossy:`).
+**Cross-references:** `models/sdwan_appliance.py` (`BgpConfig`, `BgpNeighborRange`, `BgpNeighbor`, `BgpPeerGroup`).
+
+---
+
+## 2027-01-02 — `RoutedInterface`: a second text beside the description [priority: low]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope". 2 families hold an alias beside the description of an interface. A removal loses it.
+**Trigger to act:** a test that sets it, or that removes the object and needs it back.
+**Out of scope right now because:** no test needs it yet; until then the driver's docstring names it (`lossy:`).
+**Cross-references:** `models/switch_routing.py` (`RoutedInterface.description`).
+
+---
+
+## 2027-01-02 — `RoutedInterface`: the IPv6 addresses of an interface [priority: medium]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope". At least 6 of the 8 router families hold IPv6 addresses on an interface beside the IPv4 ones, and the record has no field for them. A removal loses them.
+**Trigger to act:** a test that sets them, or that removes the object and needs them back.
+**Out of scope right now because:** no test needs them yet; until then the driver's docstring names them (`lossy:`).
+**Cross-references:** `models/switch_routing.py` (`RoutedInterface.ip_address`, `secondary_addresses`); `GAPS.md`, 2026-12-02 (IPv6 in the released address-text fields).
+
+---
+
+## 2027-01-02 — `BgpNeighbor`: communities sent, next-hop-self, stored received routes [priority: medium]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope". Three settings of a neighbour have no field: whether communities are sent to it (at least 8 families), next-hop-self (at least 8) and whether the routes received from it are stored (at least 7). A neighbour that is removed and added again comes back without them.
+**Trigger to act:** a test that sets one of them, or that removes the object and needs one of them back.
+**Out of scope right now because:** no test needs them yet; until then the driver's docstring names them (`lossy:`).
+**Design notes (when picked up):**
+- Like the other settings of the record: each states what the neighbour holds itself, `None` where it holds none, with a member of `BgpSetting` and the same field on `BgpPeerGroup`.
+**Cross-references:** `models/sdwan_appliance.py` (`BgpNeighbor`, `BgpPeerGroup`, `BgpSetting`); the 2026-12-03 entry on timers and multi-hop (this file).
+
+---
+
+## 2027-01-02 — `VpnHub`: the priority of a hub and its multicast entry [priority: low]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope". 3 families hold a priority on a hub's entry, and 2 an entry that sends multicast to the hub. A hub that is removed and added again comes back without them.
+**Trigger to act:** a test that sets one of them, or that removes the object and needs one of them back.
+**Out of scope right now because:** no test needs them yet; until then the driver's docstring names them (`lossy:`).
+**Cross-references:** `models/sdwan_appliance.py` (`VpnHub`).
+
+---
+
+## 2027-01-02 — `SiteToSiteVpnWhiteBox.reset_tunnel`: one of two hubs that share an outer address [priority: low]
+
+**Signal:** `docs/proposals/2027-01-02-router-settings.md`, "Out of scope". *name* and *tunnel_address* together identify a hub, and `reset_tunnel` takes a name, so it resets the sessions of every hub that carries the name.
+**Trigger to act:** a test that has to reset one of them.
+**Out of scope right now because:** no test needs it yet.
+**Design notes (when picked up):**
+- A selector with the tunnel address, keyword-only, beside *peer*.
+**Cross-references:** `site_to_site_vpn.py` (`reset_tunnel`), `models/sdwan_appliance.py` (`VpnHub.tunnel_address`).
+
+---
+
+## 2027-01-02 — `VpnSessionMetrics`: figures per tunnel address [priority: low]
+
+**Signal:** the implementation of `docs/proposals/2027-01-02-router-settings.md`, P5. `VpnPeerStatus.tunnel_address` joined the key of the peer record. A metrics record has no such part, so its figures never resolve it: two sessions that differ only in the tunnel address share one metrics record. The only reference driver that reports them holds no such address.
+**Trigger to act:** a family that publishes its path figures per tunnel address.
+**Out of scope right now because:** a key part that no family fills would state nothing.
+**Design notes (when picked up):**
+- A part *tunnel_address* of the key, `None` meaning "not resolved", as for the other parts.
+**Cross-references:** `site_to_site_vpn.py` (`get_vpn_session_metrics`, *The join*), `models/sdwan_appliance.py` (`VpnSessionMetrics`).
