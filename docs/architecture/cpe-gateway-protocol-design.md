@@ -3446,7 +3446,7 @@ relies on rather than contradicts; M3, M21 and M32 are the `tier-staged` rows
   container of a family that has one (row 13). No manifest Outcome or
   placement changes.
 - **2027-01-02 — delta: the source of a server's requests, and the facility
-  (M30).** The router-settings proposal
+  (M23, M30).** The router-settings proposal
   (`docs/proposals/2027-01-02-router-settings.md`, P3 and P4; its `feat:` PR)
   gives `NtpServer` the fields *source* and *source_interface*, and
   `SyslogServer` the same two and *facility*. The records above stand as

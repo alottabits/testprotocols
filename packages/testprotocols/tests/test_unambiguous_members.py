@@ -519,7 +519,7 @@ def test_p6_peer_record() -> None:
         " where the device prints none, with the state the device itself prints for those,"
         " or refuses ``get_vpn_peers`` where the device prints only"
         " per-session states",
-        "a driver never derives a pair's state from its sessions' states",
+        "a driver never derives that state from the states of the sessions",
         '"Nothing derived"',
         "Disagreeing sessions are never reported as ``VpnPeerState.UNKNOWN``, which keeps its"
         " cannot-tell meaning",

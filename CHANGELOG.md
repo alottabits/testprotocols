@@ -519,8 +519,8 @@ their tags and PR history.
   not include the address family and the two do not differ in the tunnel address. A family that
   cannot name the remote transport of its sessions reports one record per `(name, uplink,
   tunnel_address)` with the state the device itself prints for those, or refuses the read where the
-  device prints only per-session states; a driver never derives a pair's state from its sessions'
-  states, and disagreeing sessions are never reported as `VpnPeerState.UNKNOWN`. Old shape: "the
+  device prints only per-session states; a driver never derives that state from the states of the
+  sessions, and disagreeing sessions are never reported as `VpnPeerState.UNKNOWN`. Old shape: "the
   peer's testbed-level site name", unbound to the hub's name, with multiplicity unstated; new shape:
   the hub's name on a site record, one record per session keyed `(kind, name, uplink, remote_device,
   remote_transport, tunnel_address)`. The signature is unchanged. Migration: a driver maps its peer

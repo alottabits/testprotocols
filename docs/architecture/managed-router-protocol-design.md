@@ -6990,13 +6990,16 @@ stay open, each with the behaviour it states until it is made.
 
   *Interfaces and neighbours.* P1: `RoutedInterface.vrf` is stated on the
   interface on 5 and listed in the instance on 2; on 1 the instance is part of
-  the interface's name. A move to another instance takes the addresses away on
-  3, and on 1 by an extract of the vendor's guide; on 1 they stay, and on 2 it
-  was not found. The driver enters them again, or refuses the move over a
-  setting it cannot enter again. 6 hold one description on the interface, and 2
-  two texts, of which the field states one; 2 write a text by themselves where
-  none is configured. P2: 7 hold a BGP password on the neighbour and on a group,
-  1 of them only from a later release, and 1 on the neighbour only.
+  the interface's name. This ends the default-VRF scope for `RoutedInterfaces`,
+  which the delta of 2026-12-26 kept, and closes `GAPS.md`, 2026-06-14, to which
+  M42 points. A move to another instance takes the addresses away on 3, and on 1
+  by an extract of the vendor's guide; on 1 they stay, and on 2 it was not
+  found; on the 1 whose interface name holds the instance there is no move. The
+  driver enters the addresses again, or refuses the move over a setting it
+  cannot enter again. 6 hold one description on the interface, and 2 two texts,
+  of which the field states one; 2 write a text by themselves where none is
+  configured. P2: 7 hold a BGP password on the neighbour and on a group, 1 of
+  them only from a later release, and 1 on the neighbour only.
 
   *Servers.* P3: 4 hold the source of the requests on the NTP server's entry, 3
   by an interface only and 1 in either form; the other 4 read `None` and refuse

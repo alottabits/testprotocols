@@ -363,9 +363,9 @@ on the hub's entry, all three of router families, and 2 of these require it; the
 and refuse a value. On those 3 *name* is always the address or host name the hub is reached at,
 never a name of the test bed (`precise-types-design.md`, the note of this date). `VpnPeerStatus`
 gains *tunnel_address*, and the key of the record is `(kind, name, uplink, remote_device,
-remote_transport, tunnel_address)`. So two sessions that differ only in address family are two
-records also where their tunnel addresses differ, and the read fails only where those are equal or
-absent (`GAPS.md`, 2026-12-07). A family that cannot name the remote transport reports one record
-per `(name, uplink, tunnel_address)`. `VpnSessionMetrics` keeps its five parts: no metrics record
-resolves the tunnel address (`GAPS.md`, 2027-01-02). `reset_tunnel` takes a name and resets the
-sessions of every hub that carries it.
+remote_transport, tunnel_address)`. So an IPv4 and an IPv6 session with one peer over one uplink are
+two records also where only their tunnel addresses tell them apart, and the read fails only where
+nothing in the key does (`GAPS.md`, 2026-12-07). A family that cannot name the remote transport
+reports one record per `(name, uplink, tunnel_address)`. `VpnSessionMetrics` keeps its five parts:
+no metrics record resolves the tunnel address (`GAPS.md`, 2027-01-02). `reset_tunnel` takes a name
+and resets the sessions of every hub that carries it.

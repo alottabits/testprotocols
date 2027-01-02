@@ -1625,7 +1625,7 @@ class VpnPeerStatus:
     transport in its read reports one record per ``(name, uplink, tunnel_address)``, the last
     ``None`` where the device prints none, with the state the device itself prints for those, or
     refuses ``get_vpn_peers`` where the device prints only per-session states: a driver never
-    derives a pair's state from its sessions' states (``docs/archetypes/README.md``, "Nothing
+    derives that state from the states of the sessions (``docs/archetypes/README.md``, "Nothing
     derived"). Disagreeing sessions are never reported as ``VpnPeerState.UNKNOWN``, which keeps its
     cannot-tell meaning (``docs/archetypes/README.md``, "Unrecognised word").
 
