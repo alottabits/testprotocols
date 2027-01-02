@@ -52,6 +52,10 @@ Taken on 2027-01-02, on the draft of this text:
    its own member to read it and its own to write it.
 2. One member for one device object is preferred, not required. Several members may address the values of one device
    object where that makes them more portable, and their overlap is kept to a minimum, preferably none.
+3. One overlap stays: the description of an interface (P1) is the text that `SwitchPort.description` reports for a
+   routed port, and `LinkAggregationGroup.name` for an aggregate, on some families. Each member reads and writes it,
+   and the docstrings say so. The other way, a field that only reads there, would refuse on one interface what it
+   writes on another.
 
 ## Items
 
