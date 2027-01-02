@@ -5,7 +5,7 @@
 | Date | 2027-01-02 |
 | Use case | `router-settings` — maintainer-originated: a test removes an object of a router and puts it back as it was found, or adds one the device accepts |
 | Round | 2 |
-| Status | `under review` |
+| Status | `accepted with conditions` |
 
 ## Summary
 
@@ -372,6 +372,9 @@ the interface description as its row.
   > keeps that name here. Where two held entries answer to one session, the read raises the no-acknowledgement error,
   > naming them ("Ambiguous object"). Two sessions that differ in this address are two records, also where they differ
   > in address family.
+  >
+  > Where the hub's entry holds no tunnel address, the session still carries the one the device prints: the session
+  > then belongs to the hub of its *name*, and the address is the session's alone.
 
   *Docstring of `SiteToSiteVpn.reset_tunnel`*, **added**:
 
@@ -379,6 +382,14 @@ the interface description as its row.
 
 - **Mechanism**: `defaulted field`
   `reuse` fails: a pair in *name* would break the one namespace with `VpnPeerStatus.name`.
+
+  The released *name* changes at once, without a period, on the families whose entry holds a tunnel address ("Change
+  at once", first ground): a name of the test bed and an outer address cannot share one field with one meaning.
+  Consumer check: no `testoperations` operation builds a `VpnHub`. `verify_home` reads the sessions, and its
+  deprecated `HomeDetails.peer_states` maps a name to the state its records share. Two hubs of one *name* then are one
+  entry, and none where their states differ. That is what the field already says of a name with several records, so
+  its code and its rule stay; `peers` holds every record. The `feat:` PR adds to its docstring that such records can
+  be those of two hubs.
 - **Placement**: promote to `testprotocols`; carried patch.
 - **Affected**: `VpnHub`, `VpnPeerStatus`, `SiteToSiteVpn`; 11 reference drivers with hubs, 3 of which hold the address.
   Two of the three stop naming hubs by the test bed's name. One router driver then reads a hub given as a pair, over
@@ -520,6 +531,8 @@ the interface description as its row.
   names it (``lossy:``). A second text of an interface, an alias (2 families). IPv6 addresses of an interface (at least
   6 of the 8 router families). Of a neighbour: whether communities are sent (at least 8), next-hop-self (at least 8),
   stored received routes (at least 7). Of a hub: its priority (3) and multicast (2).
+- **The reset of one of two hubs that share an outer address.** `reset_tunnel` takes a name and resets both. A
+  selector with the tunnel address waits for a test that needs it. To `GAPS.md`.
 - **Timers and multi-hop of a neighbour**: `GAPS.md`, 2026-12-03, stands. **The cluster of a hub**: one family holds it.
   **Where an interface gets an address at run time**: `RoutedInterface` states the configured address.
 
@@ -562,3 +575,13 @@ above.
 
 Notes: N1, N2 and N3 in P1; N4 in "Verification"; N5 in P4, where only a documented number or a word of RFC 5424
 itself maps; N6 in P6; N7 under "Decisions of the maintainer".
+
+## Outcome — the review of round 2
+
+P1, P2, P3, P4 and P6 are accepted; P5 is accepted with one condition. What the review asked for and how it stands:
+
+| Point | Resolution | Where |
+| --- | --- | --- |
+| C1 | The ground for the change of *name* without a period, and the result of the consumer check | P5, under Mechanism |
+| N1 | Taken: one sentence in the docstring of `VpnPeerStatus` | P5 |
+| N2 | Taken: to `GAPS.md` | Out of scope |
