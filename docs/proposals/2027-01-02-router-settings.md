@@ -44,6 +44,15 @@ The first choice needs a sentence in `docs/archetypes/README.md`, "Shared-object
 > holds the value on another object: a value is refused per value, naming where the device holds it. *Why:* a family can
 > hold both, and the entry would else read a value it does not hold.
 
+## Decisions of the maintainer
+
+Taken on 2027-01-02, on the draft of this text:
+
+1. A field covers only what the object's own entry holds. A value the device holds elsewhere for another function gets
+   its own member to read it and its own to write it.
+2. One member for one device object is preferred, not required. Several members may address the values of one device
+   object where that makes them more portable, and their overlap is kept to a minimum, preferably none.
+
 ## Items
 
 ### P1 — model `RoutedInterface`: the routing instance and the description
@@ -439,7 +448,9 @@ The first choice needs a sentence in `docs/archetypes/README.md`, "Shared-object
   and three on others, and for three families no page says which. A field would need a count with one meaning, which
   cannot be filled there. No test needs it yet. To `GAPS.md`.
 - **A source, a facility or a timeout held for the whole device, an instance, a group or several services.** It is a
-  setting of another object, with its own pair of members when a test needs it. To `GAPS.md`.
+  setting of another object and gets its own pair of members, one that reads it and one that writes it, when a test
+  needs it (decision 1). The pair and the fields here do not overlap: neither reports nor writes the other's value. To
+  `GAPS.md`, with that test as the trigger and this shape as the design note.
 - **A password on the whole BGP process, or on a range of accepted neighbours** (`BgpNeighborRange`), and a key chain or
   TCP-AO. Three families each hold the first two. They are left out because no test removes a range or the process and
   puts it back; a key chain is an object of its own, with several keys and lifetimes. Until then the driver's docstring
