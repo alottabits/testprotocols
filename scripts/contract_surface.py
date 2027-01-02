@@ -119,9 +119,14 @@ _ANY_BREAK = (BREAKING, CONSUMER)
 _ANNOUNCED = (BREAKING, CONSUMER, DEPRECATED)
 _UNKNOWN = (BREAKING, CONSUMER, DEPRECATED, CHANGED)
 
+_NO_OWN_SETTING = (
+    "docs/proposals/2027-01-02-router-settings.md, P6: the str or int is the setting itself, not "
+    "another form of the enum, whose one member asks to take the server's own value away"
+)
+
 # Recorded exceptions to the rule that a new protocol member takes the bare enum: a
 # parameter whose vocabulary vendors extend, so its raw word is part of the contract, or
-# one whose ``int`` is a quantity and not a form of the enum.
+# one whose ``str`` or ``int`` is a value of its own and not a form of the enum.
 # Key: ``module:Class.member(parameter)``; value: where the decision is recorded.
 OPEN_VOCABULARY: dict[str, str] = {
     "testprotocols.dns_client:DnsClient.resolve(record_type)": (
@@ -132,6 +137,9 @@ OPEN_VOCABULARY: dict[str, str] = {
         "docs/proposals/2027-01-01-router-state-as-found.md, P8: the int is a port number, not "
         "another form of the enum, whose one member asks to take the port away"
     ),
+    "testprotocols.aaa_client:AaaClient.update_server(source)": _NO_OWN_SETTING,
+    "testprotocols.aaa_client:AaaClient.update_server(source_interface)": _NO_OWN_SETTING,
+    "testprotocols.aaa_client:AaaClient.update_server(timeout_ms)": _NO_OWN_SETTING,
 }
 
 _ENUM_BASES = frozenset({"Enum", "StrEnum", "IntEnum", "Flag", "IntFlag", "ReprEnum"})

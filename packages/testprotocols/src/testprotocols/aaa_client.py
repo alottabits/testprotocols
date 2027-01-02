@@ -33,6 +33,19 @@ class NoAccounting(Enum):
 NO_ACCOUNTING: Final = NoAccounting.NO_ACCOUNTING
 
 
+class NoOwnSetting(Enum):
+    """The request of ``AaaClient.update_server`` to take a server's own source or timeout away. A
+    plain ``Enum``: it never compares equal to a value, and it is not ``None``, which changes
+    nothing.
+    """
+
+    NO_OWN_SETTING = "no_own_setting"
+
+
+#: Take the server's own value away (an enum member, not a value).
+NO_OWN_SETTING: Final = NoOwnSetting.NO_OWN_SETTING
+
+
 @runtime_checkable
 class AaaClient(Protocol):
     """Abstract contract for an AAA-authenticating device."""
@@ -49,6 +62,9 @@ class AaaClient(Protocol):
         acct_secret: str | Secret | None = None,
         enabled: bool = True,
         vrf: str | None = None,
+        source: str | None = None,
+        source_interface: str | None = None,
+        timeout_ms: int | None = None,
     ) -> None:
         """Register an AAA server under *name*.
 
@@ -89,6 +105,11 @@ class AaaClient(Protocol):
         (``docs/archetypes/README.md``, "One meaning of `vrf`"). A family whose server entry has no
         form for it, or none for this protocol or address family, refuses it per value.
 
+        *source*, *source_interface* and *timeout_ms* are as in ``AaaServerConfig``; with ``None``
+        the driver sends none, and never a default of its own. A family that counts whole seconds
+        refuses another timeout per value. A family without the setting on the server refuses a
+        value per value. 0 or less is a ``ValueError``.
+
         On a family whose login accounting is one switch of the login service for every server, the
         entry is sent whatever that switch's state, with or without an accounting port, and
         ``acct_port`` reads the port the device holds, also while the switch is off. The switch
@@ -112,6 +133,9 @@ class AaaClient(Protocol):
         acct_secret: str | Secret | None = None,
         enabled: bool | None = None,
         server_id: str | None = None,
+        source: str | NoOwnSetting | None = None,
+        source_interface: str | NoOwnSetting | None = None,
+        timeout_ms: int | NoOwnSetting | None = None,
     ) -> None:
         """Update one or more fields of an already-registered server.
 
@@ -126,11 +150,11 @@ class AaaClient(Protocol):
         server and add it again. A changed part of the identifier, such as an address, gives a new
         *server_id*.
 
-        Only fields passed (non-None) are changed, except the ports on a protocol change.
-        *secret* is as in ``add_server``.
-        Raises KeyError if *name* is not registered.
-        *address* is as in ``add_server``; an address and port that another held server has are
-        refused as there. *enabled* switches the server on or off; ``None`` changes nothing.
+        Only fields passed (non-None) are changed, except the ports on a protocol change and a held
+        source that the other form replaces. *secret* is as in ``add_server``. Raises KeyError if
+        *name* is not registered. *address* is as in ``add_server``; an address and port that
+        another held server has are refused as there. *enabled* switches the server on or off;
+        ``None`` changes nothing.
 
         *acct_secret* ``None`` changes nothing of its own: a new *secret* also becomes the
         accounting secret where the entry's ``acct_secret`` reads ``None``, and leaves a separate
@@ -151,6 +175,20 @@ class AaaClient(Protocol):
         the held secret into the rewritten entry where it can and refuses per value, before any
         write, an update given without *secret* where it cannot; pass *secret* with the change; the
         same holds for a separate *acct_secret*.
+
+        *source*, *source_interface* and *timeout_ms*: ``None`` changes nothing. ``NO_OWN_SETTING``
+        takes the server's own value away; where the entry always holds a timeout, it sets the
+        documented default, or is refused per value where none is documented (``NO_ACCOUNTING`` is
+        refused there, since no port means "none"; a default timeout is what a server without its
+        own has). A *source_interface* takes the place of a held *source*, and the other way round,
+        on a family that holds one of them. Where the family enters the whole server line again for
+        a change, the driver carries the source and the timeout, and a setting no field states, into
+        it.
+
+        On a *protocol* change the source and the timeout are carried into the new entry. One it
+        cannot hold is refused per value, naming it, unless the call gives ``NO_OWN_SETTING`` or
+        another value for it. A setting no field states goes with the old entry, and the driver's
+        docstring names it.
 
         On a family whose login accounting is one switch of the login service for every server, the
         entry is sent whatever that switch's state, with or without an accounting port, and

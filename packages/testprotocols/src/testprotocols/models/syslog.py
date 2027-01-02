@@ -114,6 +114,31 @@ class SyslogServer:
     family's documents do not establish whether it verifies the server, the read raises the
     no-acknowledgement error, naming the entry.
 
+    *source* and *source_interface* are by the rules of ``NtpServer``, for the messages to this
+    destination.
+
+    *facility* is the facility number (RFC 5424, 0 to 23) that the destination's entry puts on every
+    message it sends. It selects nothing: which messages go is *roles* and *other_messages*. A
+    number, since vendors give one name to different numbers; a number outside the range is a
+    ``ValueError``, and one the family has no word for is refused per value. Whether it is in use is
+    not reported.
+
+    The number of a word is the one the family's documentation gives, or the one RFC 5424 gives
+    where the word is that RFC's own (``local0`` to ``local7``); the driver lists each word with its
+    source. A held word that neither settles makes the read raise the no-acknowledgement error,
+    naming the entry and the word; its number in a request is refused per value.
+
+    ``None``: the entry, as the device shows it, states none. Each message then carries its own
+    facility, the one the device holds for all destinations, or the family's default, and the
+    driver's docstring says which (``lossy:``). Where the device shows a facility on every entry,
+    the read gives it, the default included. A family that holds no facility on the entry reads
+    ``None`` and refuses a value per value.
+
+    ``None`` in a request leaves the entry without a statement of its own. Where the line requires
+    one, the driver sends the documented default, or, where there is none, the number its docstring
+    states. Where the device then shows a number, the read gives it (a stated exception to "Reads
+    back").
+
     A destination is identified by *host*, *port*, *transport* and *vrf* together (the host an
     address by value or a name without regard to case; ``docs/archetypes/README.md``, "Matched by
     key"): one host on two ports, over two transports or in two routing instances is two
@@ -137,3 +162,6 @@ class SyslogServer:
     vrf: str | None = field(default=None, kw_only=True)  # the instance; None = the default one
     tls_profile: str | None = field(default=None, kw_only=True)  # the device's TLS object; TLS only
     other_messages: tuple[str, ...] = field(default=(), kw_only=True)  # in the device's words
+    source: str | None = field(default=None, kw_only=True)  # an address of the device
+    source_interface: str | None = field(default=None, kw_only=True)  # None = the entry names none
+    facility: int | None = field(default=None, kw_only=True)  # 0 to 23; None = it states none

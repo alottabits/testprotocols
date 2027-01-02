@@ -2,7 +2,13 @@
 
 __version__ = "0.13.0"
 
-from testprotocols.aaa_client import NO_ACCOUNTING, AaaClient, NoAccounting
+from testprotocols.aaa_client import (
+    NO_ACCOUNTING,
+    NO_OWN_SETTING,
+    AaaClient,
+    NoAccounting,
+    NoOwnSetting,
+)
 from testprotocols.access_lists import AccessLists
 from testprotocols.admin_credential import AdminCredential
 from testprotocols.aftr_gateway import AftrGateway
@@ -167,6 +173,7 @@ __all__ = [
     "LOCAL_ACCOUNTS",
     "NO_ACCOUNTING",
     "NO_CHECK",
+    "NO_OWN_SETTING",
     "AaaClient",
     "AccessLists",
     "AccountingScope",
@@ -249,6 +256,7 @@ __all__ = [
     "NmapScanner",
     "NoAccounting",
     "NoCheck",
+    "NoOwnSetting",
     "NtpClient",
     "NtpConfig",
     "OperatorLogin",

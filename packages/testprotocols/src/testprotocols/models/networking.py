@@ -42,20 +42,24 @@ class Secret:
     ``CLEAR``: *text* is the secret itself. ``DEVICE_STORED``: *text* is the device's own stored
     form (a cipher or hash text with its type marker, as the device prints it), valid for writing
     back to the device it was read from; it is not a portable value, and a test never compares it
-    across devices. ``UNREADABLE``: the read gives no form a write can take (the device prints
-    none, or prints a stored or masked form for which the family's documented syntax has no input
-    form); *text* is ``None``. *text* is ``None`` exactly when *form* is ``UNREADABLE``; the record
-    holds no check, and a driver given a ``Secret`` that breaks it raises ``ValueError``. *text* is
-    left out of ``repr``. A family reads ``DEVICE_STORED`` only where its documented command
-    syntax has an input form for stored text, never on a form marked ``unverified:``. One record
-    serves every secret, the PPPoE password among them, and a Wi-Fi passphrase later.
+    across devices. ``UNREADABLE``: the read gives no form a write can take (the device prints none,
+    or prints a stored or masked form for which the family's documented syntax has no input form and
+    no device check showed one); *text* is ``None``. *text* is ``None`` exactly when *form* is
+    ``UNREADABLE``; the record holds no check, and a driver given a ``Secret`` that breaks it raises
+    ``ValueError``. *text* is left out of ``repr``. A family reads ``DEVICE_STORED`` only where its
+    documented command syntax has an input form for stored text, never on a form marked
+    ``unverified:``, or where a device check showed that the device takes its printed line back as
+    stored text: the line entered again prints unchanged and still holds the first secret. The
+    driver's ``source:`` line names the check and the release. One record serves every secret, the
+    PPPoE password among them, and a Wi-Fi passphrase later.
 
     On a write, ``CLEAR`` text is written as the secret, and ``DEVICE_STORED`` text is written in
     the family's input form for stored text; a family with no such form refuses ``DEVICE_STORED``
     per value (``NotSupportedError``). An ``UNREADABLE`` secret carries no text and is malformed on
-    a write (``ValueError``) in every family. ``SecretForm`` is one enum for the read and the
-    write, although ``UNREADABLE`` is a member only a device reports: one ``Secret`` type lets a
-    value that was read be written back unchanged.
+    a write (``ValueError``) in every family, except where a field's docstring lets it stand for the
+    secret as held (``BgpNeighbor.password``, ``BgpPeerGroup.password``). ``SecretForm`` is one enum
+    for the read and the write, although ``UNREADABLE`` is a member only a device reports: one
+    ``Secret`` type lets a value that was read be written back unchanged.
     """
 
     form: SecretForm

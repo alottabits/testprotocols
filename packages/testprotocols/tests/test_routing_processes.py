@@ -242,9 +242,10 @@ def test_p1_record_docstrings() -> None:
         " one. The instance is an argument of both, not a field."
     ) in config
     routing = _doc(importlib.import_module("testprotocols.models.switch_routing"))
-    assert "``RoutedInterface`` does not name a VRF (GAPS.md); an OSPF process is selected" in (
-        routing
-    )
+    assert (
+        "``RoutedInterface.vrf`` names the routing instance an interface is in; an OSPF process is"
+        " selected by one (``ospf.Ospf``)."
+    ) in routing
     assert "default VRF" not in routing
 
 

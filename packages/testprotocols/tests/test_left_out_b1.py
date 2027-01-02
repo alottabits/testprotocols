@@ -361,7 +361,7 @@ def test_p1_container() -> None:
 def test_p1_server_fields() -> None:
     fields = _fields(AaaServerConfig)
     assert fields[0] == ("name", "str | None", False)
-    assert fields[-4:] == [
+    assert fields[8:12] == [
         ("server_id", "str | None", True),
         ("held_in", "AaaContainer | None", True),
         ("vrf", "str | None", True),
@@ -397,6 +397,8 @@ def test_p2_the_instance_is_part_of_the_key() -> None:
         ("prefer", "bool", False),
         ("enabled", "bool", True),
         ("vrf", "str | None", True),
+        ("source", "str | None", True),
+        ("source_interface", "str | None", True),
     ]
     assert NtpServer("192.0.2.20", True).vrf is None
     assert NtpServer("192.0.2.20") != NtpServer("192.0.2.20", vrf="mgmt")

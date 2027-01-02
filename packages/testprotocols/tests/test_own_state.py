@@ -199,6 +199,8 @@ def test_p2_p3_layouts_unchanged() -> None:
         ("enabled", "bool", True),
         ("mtu", "int | None", None),
         ("secondary_addresses", "tuple[str, ...]", ()),
+        ("vrf", "str | None", None),
+        ("description", "str | None", None),
     ]
     assert _fields(InterfaceService) == [
         ("name", "str", M),
@@ -279,7 +281,7 @@ def test_p3_sentences() -> None:
     )
     assert "``enabled`` is the interface's administrative state" not in record
     assert "the interface's own state only" not in record
-    assert "list_interface_services" not in record
+    assert "both reads give the same membership, also after a move" in record
     service = _doc(InterfaceService)
     assert "``enabled`` is the service's own administrative state." in service
     assert "which the interfaces it holds share" not in service
@@ -318,6 +320,7 @@ def test_p4_records() -> None:
         ("name", "str", M),
         ("use_default_route", "bool", False),
         ("default_route_enabled", "bool", True),
+        ("tunnel_address", "str | None", None),
     ]
     assert dataclasses.fields(VpnHub)[2].kw_only is True
     assert _fields(SiteToSiteVpnConfig) == [
@@ -656,6 +659,8 @@ def test_p6_p7_fields() -> None:
         ("ipv4_unicast", "bool | None", None),
         ("groups", "tuple[PeerGroupKey, ...] | None", None),
         ("maybe_inherited", "tuple[BgpSetting, ...]", ()),
+        ("password", "Secret | None", None),
+        ("description", "str | None", None),
     ]
     assert _fields(OspfInterfaceSettings) == [
         ("interface", "str", M),
@@ -678,7 +683,14 @@ def test_p6_p7_fields() -> None:
     # Rule (g), round 2 (N4): every new state field is keyword-only; the released fields stay
     # positional.
     new_fields = {
-        BgpNeighbor: {"enabled", "ipv4_unicast", "groups", "maybe_inherited"},
+        BgpNeighbor: {
+            "enabled",
+            "ipv4_unicast",
+            "groups",
+            "maybe_inherited",
+            "password",
+            "description",
+        },
         OspfInterfaceSettings: {"enabled"},
         OspfConfig: {"disabled_areas", "unplaced_interfaces"},
     }
@@ -712,7 +724,7 @@ def test_p6_sentences() -> None:
 
     neighbour = _doc(BgpNeighbor)
     assert neighbour.startswith(
-        "A configured BGP neighbor (minimal — timers/auth/multihop grow on evidence)."
+        "A configured BGP neighbor (minimal — timers/multihop grow on evidence)."
     )
     assert (
         "Every neighbour the process holds is listed, whatever its own state"
@@ -1471,6 +1483,9 @@ def test_p15_fields() -> None:
         "vrf",
         "tls_profile",
         "other_messages",
+        "source",
+        "source_interface",
+        "facility",
     ]
     for cls in (SyslogServer, NtpServer, AaaServerConfig, SnmpCommunity):
         assert ("enabled", "bool", True) in _fields(cls), cls
@@ -1488,6 +1503,9 @@ def test_p15_fields() -> None:
         "held_in",
         "vrf",
         "group_vrfs",
+        "source",
+        "source_interface",
+        "timeout_ms",
     ]
     assert _frozen(SnmpCommunity)
     assert not _frozen(SyslogServer)
@@ -1510,12 +1528,21 @@ def test_p15_aaa_client_parameters() -> None:
         "acct_secret",
         "enabled",
         "vrf",
+        "source",
+        "source_interface",
+        "timeout_ms",
     ]
     assert add["enabled"].kind is inspect.Parameter.KEYWORD_ONLY
     assert add["enabled"].default is True
     assert str(add["enabled"].annotation) == "bool"
     update = inspect.signature(AaaClient.update_server).parameters
-    assert list(update)[-2:] == ["enabled", "server_id"]
+    assert list(update)[-5:] == [
+        "enabled",
+        "server_id",
+        "source",
+        "source_interface",
+        "timeout_ms",
+    ]
     assert update["enabled"].kind is inspect.Parameter.KEYWORD_ONLY
     assert update["enabled"].default is None
     assert str(update["enabled"].annotation) == "bool | None"

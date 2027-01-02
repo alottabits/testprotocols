@@ -52,14 +52,15 @@ class HomeDetails:
     peer name, and *peers*, every record ``get_vpn_peers`` returned, in the order read and
     unchanged, the kind included (``()`` in a record built with the released three fields).
 
-    Deprecated: ``peer_states``, the overlay's states by peer name; use ``peers``. The mapping
-    holds the ``VpnPeerKind.SITE`` records only: a gateway or an unknown record that shares a
-    site's name never merges into the site's entry, and a caller that needs their states reads
-    ``peers``. A peer has one record per session (``VpnPeerStatus``), so during the period the
-    mapping holds, for each site name, the state its records share; a name whose records
-    differ is left out of the mapping, so that the mapping never states a state no record has.
-    Reading the field never warns. At removal ``peer_states`` goes and ``peers`` stays. Removal
-    not before the first release 6 months after the release that deprecates it.
+    Deprecated: ``peer_states``, the overlay's states by peer name; use ``peers``. The mapping holds
+    the ``VpnPeerKind.SITE`` records only: a gateway or an unknown record that shares a site's name
+    never merges into the site's entry, and a caller that needs their states reads ``peers``. A peer
+    has one record per session (``VpnPeerStatus``), so during the period the mapping holds, for each
+    site name, the state its records share; a name whose records differ is left out of the mapping,
+    so that the mapping never states a state no record has. Such records can be those of two hubs
+    that carry one name (``VpnHub.tunnel_address``). Reading the field never warns. At removal
+    ``peer_states`` goes and ``peers`` stays. Removal not before the first release 6 months after
+    the release that deprecates it.
     """
 
     defined_subnet: str | None

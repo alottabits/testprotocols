@@ -38,7 +38,13 @@ def _text(path: str) -> str:
 def test_the_enums_are_closed() -> None:
     assert [m.value for m in PeerGroupKind] == ["group", "template"]
     assert [m.value for m in PeerAs] == ["internal", "external"]
-    assert [m.value for m in BgpSetting] == ["remote_as", "enabled", "ipv4_unicast"]
+    assert [m.value for m in BgpSetting] == [
+        "remote_as",
+        "enabled",
+        "ipv4_unicast",
+        "password",
+        "description",
+    ]
 
 
 def test_the_new_names_are_exported() -> None:

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, StrEnum
 
+from testprotocols.models.networking import Secret
 from testprotocols.models.ports import PortRange
 
 # Syslog destinations: defined in ``testprotocols.models.syslog``, re-exported here unchanged
@@ -1464,10 +1465,10 @@ class VpnPeerState(StrEnum):
 class VpnHub:
     """A hub a spoke connects to.
 
-    ``name`` is the testbed-level hub identifier; the plugin maps it to the
-    vendor's id. ``name`` is the name ``VpnPeerStatus.name`` reports for the same site, on a
-    record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route`` is
-    ``True`` where the device holds the entry that points the spoke's default route into the
+    ``name`` is the testbed-level hub identifier; the plugin maps it to the vendor's id, except as
+    stated for *tunnel_address*. ``name`` is the name ``VpnPeerStatus.name`` reports for the same
+    site, on a record of kind ``VpnPeerKind.SITE``: one namespace per family. ``use_default_route``
+    is ``True`` where the device holds the entry that points the spoke's default route into the
     overlay via this hub, whatever that entry's own state, which is ``default_route_enabled``.
 
     ``default_route_enabled`` is that entry's own administrative state: ``False`` where the
@@ -1477,11 +1478,31 @@ class VpnHub:
     (``ValueError``) on every family. A family whose entry cannot be switched off refuses
     ``False`` per value. With ``use_default_route`` ``False``, ``default_route_enabled`` is
     ``True``: no entry is held, so none is held switched off ("Own state").
+
+    *tunnel_address* is the hub's own address inside the overlay, where the hub's entry on this
+    device holds one beside the address it is reached at. ``None`` on a read: the entry holds none.
+    It is an address; anything else is a ``ValueError``.
+
+    On a family whose entry holds a tunnel address, *name* is always the address or host name the
+    hub is reached at, as the entry holds it, never a name of the test bed: the two fields are the
+    whole entry, and a hub needs no other source. On every other family *name* is as before. The
+    driver's docstring says which.
+
+    ``None`` in a request asks for an entry that holds none, as on a read. A family that requires
+    one refuses it per value, naming this field; a family whose entry has no such address refuses a
+    value per value.
+
+    *name* and *tunnel_address* together identify a hub, ``None`` included: one hub address reached
+    at two outer addresses is two entries, and so is one outer address with two tunnel addresses.
+    The same two twice in a request is a ``ValueError``. A request that gives a held hub another
+    tunnel address, or ``None``, takes the held entry away and makes the one it names.
     """
 
     name: str
     use_default_route: bool = False
     default_route_enabled: bool = field(default=True, kw_only=True)  # the entry's own state
+    # the hub's address inside the overlay; None = the entry holds none
+    tunnel_address: str | None = field(default=None, kw_only=True)
 
 
 @dataclass
@@ -1588,36 +1609,49 @@ class VpnPeerStatus:
     session when the product reports it, else ``""``; a name is the uplink name
     (``testprotocols.wan_uplinks``).
 
-    The record's key is the device's own key for the session, complete:
-    ``(kind, name, uplink, remote_device, remote_transport)`` is unique; a gateway and a site
-    may carry the same name on a family. A family that builds one
-    session per pair of local uplink and remote transport, or per remote device of a site,
-    reports one record per session, each with the state the device prints for that session:
-    nothing folded, nothing repeated, and no record whose state stands for several sessions.
-    *remote_transport* is the peer's transport the session runs to, as the device names it; it
-    is not an uplink of this device, so it is not named ``uplink``. *remote_device* is the
-    device's own identifier for the far-end device (a system address), filled where the peer
-    name is a site that may hold more than one device. Each ``None`` has one meaning: on
-    *remote_transport*, the record names no remote transport; on *remote_device*, the record
+    The record's key is the device's own key for the session, complete: ``(kind, name, uplink,
+    remote_device, remote_transport, tunnel_address)`` is unique; a gateway and a site may carry the
+    same name on a family. A family that builds one session per pair of local uplink and remote
+    transport, or per remote device of a site, reports one record per session, each with the state
+    the device prints for that session: nothing folded, nothing repeated, and no record whose state
+    stands for several sessions. *remote_transport* is the peer's transport the session runs to, as
+    the device names it; it is not an uplink of this device, so it is not named ``uplink``.
+    *remote_device* is the device's own identifier for the far-end device (a system address), filled
+    where the peer name is a site that may hold more than one device. Each ``None`` has one meaning:
+    on *remote_transport*, the record names no remote transport; on *remote_device*, the record
     names no remote device. Where the family does not report the local uplink, the record's
-    ``uplink`` is not reported and there is one record per peer (and remote part, where
-    reported). A family that holds sessions per remote transport but cannot name the remote
-    transport in its read reports one record per ``(name, uplink)`` with the state the device
-    itself prints for that pair, or refuses ``get_vpn_peers`` where the device prints only
-    per-session states: a driver never derives a pair's state from its sessions' states
-    (``docs/archetypes/README.md``, "Nothing derived"). Disagreeing sessions are never reported
-    as ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning
-    (``docs/archetypes/README.md``, "Unrecognised word").
+    ``uplink`` is not reported and there is one record per peer (and remote part and tunnel address,
+    where reported). A family that holds sessions per remote transport but cannot name the remote
+    transport in its read reports one record per ``(name, uplink)`` with the state the device itself
+    prints for that pair, or refuses ``get_vpn_peers`` where the device prints only per-session
+    states: a driver never derives a pair's state from its sessions' states
+    (``docs/archetypes/README.md``, "Nothing derived"). Disagreeing sessions are never reported as
+    ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning (``docs/archetypes/README.md``,
+    "Unrecognised word").
 
-    *Address family.* Two sessions with one peer over one uplink that differ only in address
-    family are two records only where the device's own identifier of the tunnel includes the
-    address family; the remote transport the device names then differs between them, and
-    ``remote_transport`` carries the device's word as printed. Where it does not, the two
-    sessions share every key part the device prints, the key cannot be stated, and
-    ``get_vpn_peers`` fails with the no-acknowledgement error, naming the peer, on a unit that
-    holds both sessions ("Ambiguous object"). A family that prints the address family in a
-    field of its own beside the tunnel (a path type), not in the remote transport's word, fails
-    the same way on such a dual-stack unit: the record has no field for it.
+    *tunnel_address* is the far end's address inside the overlay, as the device prints it for the
+    session; ``None``: the record names none. It joins the record's key: ``(kind, name, uplink,
+    remote_device, remote_transport, tunnel_address)``. On a ``VpnPeerKind.SITE`` record *name* and
+    *tunnel_address* are those of the hub's entry, where that holds the address; the driver finds
+    the entry by the addresses the device prints, so a hub held by host name keeps that name here.
+    Where two held entries answer to one session, the read raises the no-acknowledgement error,
+    naming them ("Ambiguous object"). Two sessions that differ in this address are two records, also
+    where they differ in address family.
+
+    Where the hub's entry holds no tunnel address, the session still carries the one the device
+    prints: the session then belongs to the hub of its *name*, and the address is the session's
+    alone.
+
+    *Address family.* Two sessions with one peer over one uplink that differ only in address family
+    are two records only where the device's own identifier of the tunnel includes the address
+    family; the remote transport the device names then differs between them, and
+    ``remote_transport`` carries the device's word as printed. Where it does not, and the two carry
+    the same *tunnel_address* or none, the two sessions share every key part the device prints, the
+    key cannot be stated, and ``get_vpn_peers`` fails with the no-acknowledgement error, naming the
+    peer, on a unit that holds both sessions ("Ambiguous object"). A family that prints the address
+    family in a field of its own beside the tunnel (a path type), not in the remote transport's
+    word, fails the same way on such a dual-stack unit: the record has no field for it, and only
+    another *tunnel_address* keeps the two apart.
 
     *kind* defaults to ``VpnPeerKind.SITE``: a driver that maps every peer to the name its hub
     write takes, refusing the read where it cannot, returns site peers only; a driver that
@@ -1654,6 +1688,8 @@ class VpnPeerStatus:
     remote_device: str | None = None  # None: the record names no remote device
     remote_transport: str | None = None  # None: the record names no remote transport
     kind: VpnPeerKind = VpnPeerKind.SITE  # what the far end is; a key part
+    # the far end's address inside the overlay; None: the record names none; a key part
+    tunnel_address: str | None = field(default=None, kw_only=True)
 
 
 class VpnMetricsSpan(StrEnum):
@@ -1678,17 +1714,16 @@ class VpnSessionMetrics:
     """Overlay path quality as the device measures it over the window, at the grain the
     family publishes.
 
-    *The key.* Every record has the identifying parts of the peer record (``VpnPeerStatus``),
-    ``(kind, name, uplink, remote_device, remote_transport)``, each part with the meaning
-    ``VpnPeerStatus`` gives it, ``uplink`` being the uplink name
-    (``testprotocols.wan_uplinks``), and each part the figures are not attributed to is
-    ``None`` with one meaning, **not resolved**: the device does not attribute the figures to
-    one value of that part. A figure per local uplink has ``kind`` and ``name`` ``None`` (it
-    covers every peer the uplink carries); a figure per tunnel on a family whose metrics name
-    no local uplink has ``uplink`` ``None``; a figure per pair of local uplink and remote site
-    has the remote parts ``None``. ``kind`` is ``None`` exactly when ``name`` is. All records
-    of one read resolve the same parts (one grain per family), and the key is unique in the
-    list.
+    *The key.* Every record has the identifying parts of the peer record (``VpnPeerStatus``) but
+    *tunnel_address*, which no metrics record resolves: ``(kind, name, uplink, remote_device,
+    remote_transport)``, each part with the meaning ``VpnPeerStatus`` gives it, ``uplink`` being the
+    uplink name (``testprotocols.wan_uplinks``), and each part the figures are not attributed to is
+    ``None`` with one meaning, **not resolved**: the device does not attribute the figures to one
+    value of that part. A figure per local uplink has ``kind`` and ``name`` ``None`` (it covers
+    every peer the uplink carries); a figure per tunnel on a family whose metrics name no local
+    uplink has ``uplink`` ``None``; a figure per pair of local uplink and remote site has the remote
+    parts ``None``. ``kind`` is ``None`` exactly when ``name`` is. All records of one read resolve
+    the same parts (one grain per family), and the key is unique in the list.
 
     *Several grains.* A family that publishes figures at more than one grain reports one,
     fixed for the family and recorded in the archetype's matrix: the grain whose resolved parts
@@ -2254,6 +2289,8 @@ class BgpSetting(StrEnum):
     REMOTE_AS = "remote_as"
     ENABLED = "enabled"
     IPV4_UNICAST = "ipv4_unicast"
+    PASSWORD = "password"
+    DESCRIPTION = "description"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2267,10 +2304,11 @@ class AsRange:
 @dataclass(frozen=True, kw_only=True)
 class BgpPeerGroup:
     """A peer group the device holds, and the settings the group itself holds. ``None`` in
-    *remote_as*, *accepted_as*, *enabled* or *ipv4_unicast*: the group holds no such setting. It
-    never means "off". What a member then does follows from its own settings, its groups and the
-    process, by the device's rules, which this contract does not work out: the driver's docstring
-    cites them where they are documented, and ``Bgp.get_bgp_neighbors`` reports the sessions.
+    *remote_as*, *accepted_as*, *enabled*, *ipv4_unicast*, *password* or *description*: the group
+    holds no such setting. It never means "off". What a member then does follows from its own
+    settings, its groups and the process, by the device's rules, which this contract does not work
+    out: the driver's docstring cites them where they are documented, and ``Bgp.get_bgp_neighbors``
+    reports the sessions.
 
     *remote_as* is the AS number the group assigns: a member without an AS of its own has it.
     ``PeerAs``: the group assigns no number, only that its members are internal or external, and so
@@ -2288,6 +2326,9 @@ class BgpPeerGroup:
     (``BgpNeighbor.groups``). *interfaces* names the interfaces on which the device accepts
     neighbours for this group without an address or a range configured, as a set.
 
+    *password* and *description* are the group's own. What *password* ``None``, ``UNREADABLE`` and
+    ``DEVICE_STORED`` say of a neighbour (``BgpNeighbor``) holds for a group in the same words.
+
     A setting of the group that no field states does not make the read raise. A write that keeps the
     group keeps it, and the driver's docstring names it (``lossy:``).
     """
@@ -2299,12 +2340,13 @@ class BgpPeerGroup:
     ipv4_unicast: bool | None = None  # as enabled
     follows: tuple[PeerGroupKey, ...] = ()
     interfaces: tuple[str, ...] = ()
+    password: Secret | None = field(default=None, repr=False)  # None = it holds none
+    description: str | None = None  # None = it holds none
 
 
 @dataclass
 class BgpNeighbor:
-    """A configured BGP neighbor (minimal — timers/auth/multihop grow on
-    evidence).
+    """A configured BGP neighbor (minimal — timers/multihop grow on evidence).
 
     *remote_as*, *enabled* and *ipv4_unicast* are the settings the neighbour holds itself. ``None``:
     it holds none, and what its groups, the process (``BgpConfig.ipv4_unicast_default``) or the
@@ -2352,13 +2394,14 @@ class BgpNeighbor:
 
     For a setting that the held neighbour's *maybe_inherited* names: ``None`` sends the documented
     form that takes the neighbour's own away, and is refused per value, naming the setting, where
-    there is none. One case sends nothing: the family's documentation gives the rule for what
-    applies without a statement of the neighbour's own, which the driver's docstring cites, and the
-    value held is that one. The read may then still give the value and name the setting (a stated
-    exception to "Reads back"). A driver without such a rule never judges it. The value left as read
-    is not written for a neighbour that stays, also where its group changes in the same request:
-    what the neighbour then holds is the device's, and the next read shows it. For a neighbour made
-    anew, a value the request states is written as its own; ``None`` has it follow its group.
+    there is none. One case sends nothing, beside that of *description* below: the family's
+    documentation gives the rule for what applies without a statement of the neighbour's own, which
+    the driver's docstring cites, and the value held is that one. The read may then still give the
+    value and name the setting (a stated exception to "Reads back"). A driver without such a rule
+    never judges it. The value left as read is not written for a neighbour that stays, also where
+    its group changes in the same request: what the neighbour then holds is the device's, and the
+    next read shows it. For a neighbour made anew, a value the request states is written as its own;
+    ``None`` has it follow its group.
 
     In *groups*, ``None`` and the held value make no statement. Another value moves the neighbour:
     into the groups stated, ``()`` out of every one. ``()`` is refused per value where the family
@@ -2375,6 +2418,42 @@ class BgpNeighbor:
     driver's docstring names the group it ends in (the same exception). The same request sent again
     leaves it there.
 
+    *password* is the shared secret of the TCP MD5 signature (RFC 2385) that the neighbour holds
+    itself, in the form the family gives it (``Secret``). *description* is its free text, by the
+    rules of ``RoutedInterface.description``. Both are settings like the three above: ``None`` is
+    "it holds none of its own", a group or the process may give one, and *maybe_inherited* names one
+    the device does not show to be the neighbour's own.
+
+    A read gives ``None`` in *password* only where the device shows that the neighbour holds none of
+    its own. ``UNREADABLE`` says only that the read gives no form a write can take. It does not say
+    that a password is held: a device that leaves the password out of its reply without a word reads
+    ``UNREADABLE`` too. ``None`` in a request takes the neighbour's own away. ``None`` in
+    *description* sends nothing where the held neighbour's *maybe_inherited* names it and the read
+    gave ``None``.
+
+    Two held states the record cannot state: a statement of the neighbour that it has no password
+    although its group has one, and a password that a field beside it holds switched off. The read
+    raises the no-acknowledgement error, naming the neighbour ("Own state", "Ambiguous object"), and
+    so does a write that would keep or change that neighbour. It can still be removed.
+
+    ``None`` in *password* does not say that the session is unprotected: a key chain or TCP-AO has
+    no field here, and the driver's docstring names it (``lossy:``). Where writing a password would
+    take the place of such a statement, the write is refused per value, naming it. Elsewhere it is
+    sent, and the device answers.
+
+    ``UNREADABLE`` in *password* is a stated exception to "Secrets". For a held neighbour whose
+    password reads ``UNREADABLE`` it asks for the password as held, and nothing is sent for it.
+    Where the family can carry out another change in the request only by entering the password
+    again, that change is refused per value, naming the password. For any other neighbour it is a
+    ``ValueError``: the caller supplies the password.
+
+    ``DEVICE_STORED`` text can be bound to the neighbour or the group it was read from; the driver's
+    docstring says so. A ``CLEAR`` password is written in the family's form that leaves it clear,
+    where it has one, so that it reads back as written; elsewhere the device stores it in its own
+    form and the read gives that. A clear password that the driver cannot compare with the stored
+    one is sent again, which can restart the session. Whether a new password takes effect at once is
+    the device's, and a session that stays up does not show that it did.
+
     A neighbour is identified by *peer_ip* within the configuration, compared by value. The same
     address twice in one request is a caller error (``ValueError``).
     """
@@ -2385,8 +2464,10 @@ class BgpNeighbor:
     ipv4_unicast: bool | None = field(default=None, kw_only=True)  # its own; False = held off
     # None in a request = no statement; () = in no group. A read always gives a tuple.
     groups: tuple[PeerGroupKey, ...] | None = field(default=None, kw_only=True)
-    # the settings above that may not be the neighbour's own; ignored on a write
+    # the settings that may not be the neighbour's own; ignored on a write
     maybe_inherited: tuple[BgpSetting, ...] = field(default=(), kw_only=True)
+    password: Secret | None = field(default=None, repr=False, kw_only=True)  # None = it holds none
+    description: str | None = field(default=None, kw_only=True)  # its own; None = it holds none
 
 
 @dataclass(frozen=True, kw_only=True)
