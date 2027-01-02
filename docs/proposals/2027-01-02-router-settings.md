@@ -4,7 +4,7 @@
 | --- | --- |
 | Date | 2027-01-02 |
 | Use case | `router-settings` — maintainer-originated: a test removes an object of a router and puts it back as it was found, or adds one the device accepts |
-| Round | 1 |
+| Round | 2 |
 | Status | `under review` |
 
 ## Summary
@@ -20,7 +20,7 @@ VPN hub at all, because the record has no place for an address they require.
 | P2 | `BgpNeighbor`, `BgpPeerGroup` | the password and the description |
 | P3 | `NtpServer` | the source of the requests |
 | P4 | `SyslogServer` | the source of the messages, and their facility |
-| P5 | `VpnHub` | the hub's address inside the overlay |
+| P5 | `VpnHub`, `VpnPeerStatus` | the hub's address inside the overlay |
 | P6 | `AaaServerConfig`, `AaaClient` | the source of the requests and the timeout |
 
 Three choices hold for every item:
@@ -32,8 +32,8 @@ Three choices hold for every item:
 2. **``None`` in a request means that the object holds none,** as "`None` in a request" has it, except in P5 and in
    `update_server` (P6). A caller that leaves the field out takes a held value away. This is why the fields come before
    0.14.0: added later, they would make an unchanged test remove a value that the driver keeps today.
-3. **No read gives ``None`` while the object holds a value the field can state**; a value held switched off reads as not
-   set ("Own state").
+3. **No read gives ``None`` while the object holds a value the field can state.** A value the record cannot state makes
+   the read raise, naming it ("Own state", its last sentence; "Ambiguous object").
 
 P3 and P5 are held on the entry by fewer than half of the drivers. They are fields all the same: two families or more
 hold the value, no read reports it, and the others read ``None`` (question 12, *Visibility*).
@@ -57,6 +57,9 @@ Taken on 2027-01-02, on the draft of this text:
    and the docstrings say so. The other way, a field that only reads there, would refuse on one interface what it
    writes on another.
 
+The `feat:` PR records decisions 2 and 3 in `GAPS.md`, as an update of 2026-12-25 (settings two functions reach), with
+the interface description as its row.
+
 ## Items
 
 ### P1 — model `RoutedInterface`: the routing instance and the description
@@ -78,9 +81,10 @@ Taken on 2027-01-02, on the draft of this text:
 
   > *vrf* is the routing instance the interface is in (``docs/archetypes/README.md``, "One meaning of `vrf`"). It is no
   > part of the key, which stays *name*. Where the instance is part of the name the family gives an interface, a *vrf*
-  > that contradicts *name* is refused per value, and a part of the name that is no instance reads ``None``. Where the
-  > family keeps no object for an instance (a number on the interface), none can be missing: a number is written as
-  > given. Elsewhere the instance must exist; no write here creates one.
+  > that contradicts *name* is refused per value, and a part of the name that is no instance reads ``None``. Where a
+  > service that ``list_interface_services`` lists is a routing instance, both reads give the same membership, also
+  > after a move. Where the family keeps no object for an instance (a number on the interface), none can be missing: a
+  > number is written as given. Elsewhere the instance must exist; no write here creates one.
   >
   > *description* is the free text the device holds on this interface; ``""`` is malformed (``ValueError``). Where the
   > device holds one text on the port and one on the logical unit, it is that of the object *name* names. A second text
@@ -115,6 +119,11 @@ Taken on 2027-01-02, on the draft of this text:
   *Docstring of `RoutedInterfaces`*: "Scope is the default VRF; multi-VRF is deferred (GAPS.md)" becomes "The lists
   cover every routing instance".
 
+  This ends "Scope — default VRF only" of `docs/architecture/l3-switch-protocol-design.md` for `RoutedInterfaces`, which
+  its delta of 2026-12-27 still keeps, and `GAPS.md`, 2026-06-14 (`Vrf`). That entry waits for a test over several
+  instances. The reason here is another one and enough by itself: the list already holds the interfaces of every
+  instance, and a reader cannot tell. The `feat:` PR adds the delta to the L3-switch and the managed-router design.
+
 - **Mechanism**: `defaulted field`
   `reuse` fails: no member states either value for an interface.
 - **Placement**: promote to `testprotocols`; carried patch.
@@ -133,6 +142,7 @@ Taken on 2027-01-02, on the draft of this text:
   | Two texts | FortiOS and FortiSwitchOS (`alias` beside it); Junos and EX4400 (port and unit) |
   | No text beside the key | Meraki MS: a value is refused |
   | The device writes one by itself | VRP, Comware |
+  | Refuses `RoutedInterfaces` whole | UniFi Pro Max |
 
 ### P2 — models `BgpNeighbor` and `BgpPeerGroup`: the password and the description
 
@@ -162,14 +172,15 @@ Taken on 2027-01-02, on the draft of this text:
   > are settings like the three above: ``None`` is "it holds none of its own", a group or the process may give one, and
   > *maybe_inherited* names one the device does not show to be the neighbour's own.
   >
-  > A read gives ``None`` in *password* only where the neighbour holds no statement about a password in force. Where it
-  > holds one that switches the password of its group off, or the device leaves the password out of its reply without
-  > saying whether one is held, the read gives ``UNREADABLE`` and *maybe_inherited* names the setting. ``None`` in a
-  > request then takes the neighbour's own statement away, the one that switches off included. ``None`` in *description*
-  > sends nothing where the held neighbour's *maybe_inherited* names it and the read gave ``None``.
+  > A read gives ``None`` in *password* only where the neighbour holds none of its own. Where the device leaves the
+  > password out of its reply, the read gives ``UNREADABLE``; where it does not say either whether one is held,
+  > *maybe_inherited* names the setting too. ``None`` in a request takes the neighbour's own away. ``None`` in
+  > *description* sends nothing where the held neighbour's *maybe_inherited* names it and the read gave ``None``.
   >
-  > A password that a field beside it switches off reads ``None`` ("Own state"). A password in a request also switches
-  > it on, and ``None`` over one in force takes it away or switches it off.
+  > Two held states the record cannot state: a statement of the neighbour that it has no password although its group has
+  > one, and a password that a field beside it holds switched off. The read raises the no-acknowledgement error, naming
+  > the neighbour ("Own state", "Ambiguous object"), and so does a write that would keep or change that neighbour. It
+  > can still be removed.
   >
   > ``None`` in *password* does not say that the session is unprotected: a key chain or TCP-AO has no field here, and
   > the driver's docstring names it (``lossy:``). Where writing a password would take the place of such a statement, the
@@ -281,9 +292,10 @@ Taken on 2027-01-02, on the draft of this text:
   > different numbers; a number outside the range is a ``ValueError``, and one the family has no word for is refused per
   > value. Whether it is in use is not reported.
   >
-  > The number of a word is the one the family's documentation gives, or the one RFC 5424 gives the facility of exactly
-  > that description, which the driver cites. A held word that neither settles makes the read raise the
-  > no-acknowledgement error, naming the entry and the word; its number in a request is refused per value.
+  > The number of a word is the one the family's documentation gives, or the one RFC 5424 gives where the word is that
+  > RFC's own (``local0`` to ``local7``); the driver lists each word with its source. A held word that neither settles
+  > makes the read raise the no-acknowledgement error, naming the entry and the word; its number in a request is refused
+  > per value.
   >
   > ``None``: the entry, as the device shows it, states none. Each message then carries its own facility, the one the
   > device holds for all destinations, or the family's default, and the driver's docstring says which (``lossy:``).
@@ -315,42 +327,62 @@ Taken on 2027-01-02, on the draft of this text:
 
 ### P5 — model `VpnHub`: the hub's address inside the overlay
 
-- **Item**: P5, model (`VpnHub`, one field more).
-- **Need**: a spoke of two families registers with the hub's tunnel address, paired with its outer address, and the line
-  is refused without it. `VpnHub.name` is one text, so a test can keep or remove such a hub and never add one the driver
-  does not already know. A third family holds the same pair, and a read has no place for its second half. Checked:
-  `VpnPeerStatus` describes a session, not the configuration.
+- **Item**: P5, model (`VpnHub`, `VpnPeerStatus`, one field more each).
+- **Need**: a spoke of two families registers with the hub's tunnel address, paired with its outer address, and the
+  line is refused without it. `VpnHub.name` is one text, so a test can keep or remove such a hub and never add one the
+  driver does not already know. A third family holds the same pair, and a read has no place for its second half.
+  Checked: `VpnPeerStatus` describes a session, not the configuration; on the same families it leaves out the tunnel
+  address the device prints for it.
 - **Proposed design**:
 
   ```python
   class VpnHub:                             # models/sdwan_appliance.py, one field more
       tunnel_address: str | None = field(default=None, kw_only=True)  # the hub's address inside the overlay
+
+  class VpnPeerStatus:                      # one field more, and part of the record's key
+      tunnel_address: str | None = field(default=None, kw_only=True)  # the far end's address inside the overlay
   ```
+
+  *Docstring of `VpnHub`*: its first sentence on ``name`` gains "except as stated for *tunnel_address*". **Added**:
 
   > *tunnel_address* is the hub's own address inside the overlay, where the hub's entry on this device holds one beside
   > the address it is reached at. ``None`` on a read: the entry holds none. It is an address; anything else is a
   > ``ValueError``.
   >
-  > ``None`` in a request makes no statement. A held hub keeps its address. A new hub gets the one the driver knows for
-  > *name*; where the family requires one and the driver knows none, the hub is refused per value, naming this field. A
-  > *name* the driver does not know is the hub's outer address or host name itself, on a family whose entry holds a
-  > tunnel address beside it: with *tunnel_address* the entry is complete, and the read gives the same *name*. A host
-  > name on such a family that takes an address only is refused per value. On every other family an unknown *name* is
-  > treated as before. An address that contradicts the one the driver knows for *name* is refused per value. A family
-  > whose entry has no such address refuses a value per value.
+  > On a family whose entry holds a tunnel address, *name* is always the address or host name the hub is reached at, as
+  > the entry holds it, never a name of the test bed: the two fields are the whole entry, and a hub needs no other
+  > source. On every other family *name* is as before. The driver's docstring says which.
+  >
+  > ``None`` in a request makes no statement about a held hub, which keeps its address. For a new hub it says that the
+  > entry holds none; a family that requires one refuses it per value, naming this field. A family whose entry has no
+  > such address refuses a value per value.
   >
   > *name* and *tunnel_address* together identify a hub: one hub address reached at two outer addresses is two entries,
   > and so is one outer address with two tunnel addresses. The same two twice in a request is a ``ValueError``. ``None``
   > names the held entry of *name* that holds no tunnel address, where there is one; else the one held entry of that
   > *name*; where several are held, it is refused per value, naming their addresses ("Nothing picked"). An entry that
-  > another hub of the request names by its address is not meant by ``None``. Where two hubs carry one *name*,
-  > ``VpnPeerStatus.name`` does not say which of them a session belongs to.
+  > another hub of the request names by its address is not meant by ``None``.
+
+  *Docstring of `VpnPeerStatus`*, **added**:
+
+  > *tunnel_address* is the far end's address inside the overlay, as the device prints it for the session; ``None``: the
+  > record names none. It joins the record's key: ``(kind, name, uplink, remote_device, remote_transport,
+  > tunnel_address)``. On a ``VpnPeerKind.SITE`` record *name* and *tunnel_address* are those of the hub's entry, where
+  > that holds the address; the driver finds the entry by the addresses the device prints, so a hub held by host name
+  > keeps that name here. Where two held entries answer to one session, the read raises the no-acknowledgement error,
+  > naming them ("Ambiguous object"). Two sessions that differ in this address are two records, also where they differ
+  > in address family.
+
+  *Docstring of `SiteToSiteVpn.reset_tunnel`*, **added**:
+
+  > A name that several hubs carry resets the sessions of each of them.
 
 - **Mechanism**: `defaulted field`
   `reuse` fails: a pair in *name* would break the one namespace with `VpnPeerStatus.name`.
 - **Placement**: promote to `testprotocols`; carried patch.
-- **Affected**: `VpnHub`; 11 reference drivers with hubs, 3 of which hold the address. One router driver then reads a
-  hub given as a pair, over which its read raises today.
+- **Affected**: `VpnHub`, `VpnPeerStatus`, `SiteToSiteVpn`; 11 reference drivers with hubs, 3 of which hold the address.
+  Two of the three stop naming hubs by the test bed's name. One router driver then reads a hub given as a pair, over
+  which its read raises today.
 - **Neutrality evidence**: required: VRP (`nhrp entry`, one line), OneOS 6 (`nhs` and `map`, two lines). Held, not
   required: IOS XE (`ip nhrp nhs … nbma …`, or `ip nhrp map` beside `ip nhrp nhs`; its dynamic form holds the outer
   address only). On another object than the hub's entry, so not this field: FortiOS and FortiGate (the tunnel
@@ -358,6 +390,8 @@ Taken on 2027-01-02, on the draft of this text:
   place of a hub: Comware. An identifier of the controller: Meraki MX, Catalyst SD-WAN, VeloCloud. No hub list: Prisma
   SD-WAN. One tunnel address at several outer addresses: IOS XE (the vendor's data model); one outer address with
   several tunnel addresses: VRP, on two tunnel interfaces; within one interface not found.
+  The session read prints the tunnel address beside the outer one: IOS XE (`show dmvpn detail`), VRP (`display nhrp peer
+  all`), OneOS 6 (`show nhrp forwarding statistics`), Comware (`display advpn session`).
 
 ### P6 — model `AaaServerConfig`, capability `AaaClient`: the source and the timeout
 
@@ -410,9 +444,11 @@ Taken on 2027-01-02, on the draft of this text:
   *`update_server`*, **added**:
 
   > ``None`` changes nothing. ``NO_OWN_SETTING`` takes the server's own value away; where the entry always holds a
-  > timeout, it sets the documented default. A *source_interface* takes the place of a held *source*, and the other way
-  > round, on a family that holds one of them. Where the family enters the whole server line again for a change, the
-  > driver carries the source and the timeout, and a setting no field states, into it.
+  > timeout, it sets the documented default, or is refused per value where none is documented (``NO_ACCOUNTING`` is
+  > refused there, since no port means "none"; a default timeout is what a server without its own has). A
+  > *source_interface* takes the place of a held *source*, and the other way round, on a family that holds one of them.
+  > Where the family enters the whole server line again for a change, the driver carries the source and the timeout, and
+  > a setting no field states, into it.
   >
   > On a *protocol* change the source and the timeout are carried into the new entry. One it cannot hold is refused per
   > value, naming it, unless the call gives ``NO_OWN_SETTING`` or another value for it. A setting no field states goes
@@ -445,17 +481,22 @@ Taken on 2027-01-02, on the draft of this text:
 
 - Contract tests pin each field, its type, its default and its docstring, and that a record built as before equals one
   with the fields left at their defaults.
-- Each reference driver gets, per field: the read of a held value, the write, the write back that sends nothing, the
-  removal, and the refusal where the family has no form. A removed and added object reads as it was found, except for
-  a secret that reads ``UNREADABLE``.
+- Before the `feat:` PR merges, every reference driver that reaches a changed member implements each field of it: it
+  reads the held value, writes it and takes it away, or refuses a value per value where the family has no form on the
+  object. That is P1 on 14 drivers, P2 on 18, P3 on 19, P4 on 24, P5 on 13 (11 of them with hubs) and P6 on 15. Each
+  has the plugin driver shape and acknowledges every call: the device's own reply is checked, a rejection raises, and
+  no state is read back after a write (`docs/archetypes/README.md`, "The reference corpus").
+- Its tests cover, per field: the read of a held value, the write, the write back that sends nothing, the removal, and
+  the refusal. A removed and added object reads as it was found, except for a secret that reads ``UNREADABLE``.
 - P1: on each family that takes addresses away with a move, a move that keeps them, and one that is refused over a
   setting the driver cannot enter again.
 - P2: a configuration with an ``UNREADABLE`` password is changed elsewhere and written; the password is not sent. A
-  neighbour that switches its group's password off reads and writes back unchanged.
-- P2, a device check on the family whose stored line has no documented input form ("Neutrality evidence"): whether the
-  printed line, entered again, restores the password. Until it is done, the driver reads such a password as
-  ``UNREADABLE`` ("Secrets": stored text needs a proven input form). A neighbour that is changed keeps it; one that is
-  removed comes back only with a password the caller supplies.
+  neighbour with one of the two states the record cannot state makes the read raise, and can be removed.
+- P2, two device checks: on the family whose stored line has no documented input form, whether the printed line,
+  entered again, restores the password; on the family that takes clear and stored text behind one keyword, whether
+  stored text is taken as stored ("Neutrality evidence"). Until its check is done, each driver reads such a password
+  as ``UNREADABLE`` ("Secrets": stored text needs a proven input form). A neighbour that is changed keeps it; one that
+  is removed comes back only with a password the caller supplies.
 - P2: where a line without a type marker holds the password in clear, it reads ``CLEAR``, and ``CLEAR`` is written
   without one.
 - P3, P4, P6: a source interface that the entry spells otherwise than the interface list reads by the name of the list,
@@ -474,9 +515,13 @@ Taken on 2027-01-02, on the draft of this text:
   TCP-AO. Three families each hold the first two. They are left out because no test removes a range or the process and
   puts it back; a key chain is an object of its own, with several keys and lifetimes. Until then the driver's docstring
   names them (``lossy:``). To `GAPS.md`, with that test as the trigger.
-- **Multicast, priority and cluster of a hub**; timers, communities, stored routes and next-hop-self of a neighbour;
-  IPv6 addresses of an interface; where an interface gets an address at run time. A removed and added neighbour or hub
-  comes back without them.
+- **Held by two or more reviewed families and left without a field.** Each gets an entry in `GAPS.md`, with its count
+  and the trigger "a test that sets it, or that removes the object and needs it back"; until then the driver's docstring
+  names it (``lossy:``). A second text of an interface, an alias (2 families). IPv6 addresses of an interface (at least
+  6 of the 8 router families). Of a neighbour: whether communities are sent (at least 8), next-hop-self (at least 8),
+  stored received routes (at least 7). Of a hub: its priority (3) and multicast (2).
+- **Timers and multi-hop of a neighbour**: `GAPS.md`, 2026-12-03, stands. **The cluster of a hub**: one family holds it.
+  **Where an interface gets an address at run time**: `RoutedInterface` states the configured address.
 
 ## Release and migration
 
@@ -494,7 +539,26 @@ All six items land in 0.14.0.
   password of a neighbour that stays reads ``UNREADABLE``. Migration: state that password.
 - *Consumer action*, P4: the read of the destinations raises where one holds a facility word whose number the family's
   documentation does not settle; it read before. Migration: give that destination a facility with a documented number.
-- *Consumer action*, P5: on a family whose entry holds the tunnel address, an outer address the driver does not know,
-  which raised `KeyError`, is now a hub.
+- *Consumer action*, P5: on a family whose entry holds the tunnel address, `VpnHub.name` and `VpnPeerStatus.name` are
+  the address or host name the hub is reached at, where a driver gave the test bed's name before, and a new hub needs
+  *tunnel_address*. Migration: give both addresses; `reset_tunnel` takes the same *name*.
+- *Consumer action*, P2: the read raises over a neighbour that states "no password" below a group with one, or holds a
+  password switched off; it read before. Migration: remove that statement, or the neighbour.
 - *Consumer action*, all items: a record that is compared with one built by hand can differ by the new fields.
 - `GAPS.md`, 2026-06-14 (`Vrf`), closes for `RoutedInterfaces`; the entries named above are added.
+
+## Round 2 — response to conditions
+
+The review of round 1 (pull request #163, 2027-01-02) accepted all six items with conditions. Each is met in the text
+above.
+
+| Condition | Answer |
+| --- | --- |
+| C1 (P2) | Both states the record cannot state make the read raise, by "Own state" and "Ambiguous object". `UNREADABLE` is left for a password the device does not give. Choice 3 of the Summary follows the same sentence |
+| C2 (P5) | `VpnPeerStatus` gets *tunnel_address*, and it joins the record's key. The families that hold the address on the hub print it for the session |
+| C3 (P5) | On a family whose entry holds a tunnel address, *name* is always the address or host name the hub is reached at. The text about names the driver knows is gone |
+| C4 (all) | In "Verification", with the number of drivers per item |
+| C5 (P1, P2, P5) | In "Out of scope", each with its count and trigger. The cluster of a hub is held by one family, which is why it gets no entry |
+
+Notes: N1, N2 and N3 in P1; N4 in "Verification"; N5 in P4, where only a documented number or a word of RFC 5424
+itself maps; N6 in P6; N7 under "Decisions of the maintainer".
