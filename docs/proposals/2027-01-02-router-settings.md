@@ -83,9 +83,9 @@ The first choice needs a sentence in `docs/archetypes/README.md`, "Shared-object
   > every other setting the interface held before the move that the family's pages do not say stays; it reads them
   > before the move. Where the family's pages show that one cannot be entered again in the new instance, or the family
   > fixes the instance when the interface is made, the move is refused per value, naming the setting, before anything is
-  > sent; removing the interface and adding it is the way out. On a family without an atomic commit the interface has no
-  > address for a moment, which the driver states (``lossy:``). A session over the interface can end; that is the
-  > device's reaction.
+  > sent; removing the interface and adding it is the way out, where it can be removed. On a family without an atomic
+  > commit the interface has no address for a moment, which the driver states (``lossy:``). A session over the interface
+  > can end; that is the device's reaction.
   >
   > *description* ``None`` takes a held text away. Where another member reports the same text
   > (``SwitchPort.description``, ``LinkAggregationGroup.name`` on some families), the write changes it there too, and
@@ -172,7 +172,8 @@ The first choice needs a sentence in `docs/archetypes/README.md`, "Shared-object
   > Whether a new password takes effect at once is the device's, and a session that stays up does not show that it did.
 
   *Docstring of `BgpPeerGroup`*: *password* and *description* join the settings of which ``None`` means "the group holds
-  none"; the paragraphs on ``UNREADABLE`` and ``DEVICE_STORED`` hold for a group too.
+  none"; the paragraphs on ``UNREADABLE`` and ``DEVICE_STORED`` hold for a group too, and where the device does not say
+  whether the group holds a password, the read gives ``UNREADABLE``.
 
   *First line of the docstring of `BgpNeighbor`*: "timers/auth/multihop" becomes "timers/multihop".
 
@@ -197,7 +198,7 @@ The first choice needs a sentence in `docs/archetypes/README.md`, "Shared-object
   | Clear, or stored by a device-wide switch | IOS XE, Catalyst 9300; the command-line form for stored text not found |
   | Clear by a further command or flag | Junos, EX4400, RouterOS (left out of the reply for a user without the right) |
   | Not given | Catalyst SD-WAN. Form not found: FortiOS, FortiGate, FortiSwitchOS, AOS-CX, Meraki MX, Prisma SD-WAN, VeloCloud |
-  | A password held switched off | Prisma SD-WAN, VeloCloud |
+  | A password can be held switched off | Prisma SD-WAN, VeloCloud (concluded from their two fields; no page says so) |
   | A key chain or TCP-AO excludes the password | IOS XE, VRP, Comware, Junos, AOS-CX; on SR OS both are held and the key chain counts |
   | A statement "no password" below a group that has one | EOS |
   | Session after a change | IOS XE: until the hold time ends; VRP: made anew; RouterOS: restarted; AOS-CX: unchanged until cleared; others not found |
@@ -313,17 +314,18 @@ The first choice needs a sentence in `docs/archetypes/README.md`, "Shared-object
   >
   > ``None`` in a request makes no statement. A held hub keeps its address. A new hub gets the one the driver knows for
   > *name*; where the family requires one and the driver knows none, the hub is refused per value, naming this field. A
-  > *name* the driver does not know is the hub's outer address or host name itself, on a family whose entry holds one:
-  > with *tunnel_address* the entry is complete, and the read gives the same *name*. A host name on a family that takes
-  > an address only is refused per value. Any other text the driver does not know is a ``KeyError``, as before. An
-  > address that contradicts the one the driver knows for *name* is refused per value. A family whose entry has no such
-  > address refuses a value per value.
+  > *name* the driver does not know is the hub's outer address or host name itself, on a family whose entry holds a
+  > tunnel address beside it: with *tunnel_address* the entry is complete, and the read gives the same *name*. A host
+  > name on such a family that takes an address only is refused per value. On every other family an unknown *name* is
+  > treated as before. An address that contradicts the one the driver knows for *name* is refused per value. A family
+  > whose entry has no such address refuses a value per value.
   >
   > *name* and *tunnel_address* together identify a hub: one hub address reached at two outer addresses is two entries,
   > and so is one outer address with two tunnel addresses. The same two twice in a request is a ``ValueError``. ``None``
   > names the held entry of *name* that holds no tunnel address, where there is one; else the one held entry of that
-  > *name*; where several are held, it is refused per value, naming their addresses ("Nothing picked"). Where two hubs
-  > carry one *name*, ``VpnPeerStatus.name`` does not say which of them a session belongs to.
+  > *name*; where several are held, it is refused per value, naming their addresses ("Nothing picked"). An entry that
+  > another hub of the request names by its address is not meant by ``None``. Where two hubs carry one *name*,
+  > ``VpnPeerStatus.name`` does not say which of them a session belongs to.
 
 - **Mechanism**: `defaulted field`
   `reuse` fails: a pair in *name* would break the one namespace with `VpnPeerStatus.name`.
@@ -459,6 +461,9 @@ All six items land in 0.14.0.
   read gives (`dataclasses.replace`), or state the value.
 - *Consumer action*, P2: on a family that can only replace its whole neighbour table, a change is refused while the
   password of a neighbour that stays reads ``UNREADABLE``. Migration: state that password.
-- *Consumer action*, P5: an address the driver does not know, which raised `KeyError`, is now a hub.
+- *Consumer action*, P4: the read of the destinations raises where one holds a facility word whose number the family's
+  documentation does not settle; it read before. Migration: give that destination a facility with a documented number.
+- *Consumer action*, P5: on a family whose entry holds the tunnel address, an outer address the driver does not know,
+  which raised `KeyError`, is now a hub.
 - *Consumer action*, all items: a record that is compared with one built by hand can differ by the new fields.
 - `GAPS.md`, 2026-06-14 (`Vrf`), closes for `RoutedInterfaces`; the entries named above are added.
