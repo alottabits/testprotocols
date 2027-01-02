@@ -47,10 +47,10 @@ class Secret:
     no device check showed one); *text* is ``None``. *text* is ``None`` exactly when *form* is
     ``UNREADABLE``; the record holds no check, and a driver given a ``Secret`` that breaks it raises
     ``ValueError``. *text* is left out of ``repr``. A family reads ``DEVICE_STORED`` only where its
-    documented command syntax has an input form for stored text, never on a form marked
-    ``unverified:``, or where a device check showed that the device takes its printed line back as
-    stored text: the line entered again prints unchanged and still holds the first secret. The
-    driver's ``source:`` line names the check and the release. One record serves every secret, the
+    documented command syntax has an input form for stored text, or where a device check
+    showed that the device takes its printed line back as stored text: the line entered again prints
+    unchanged and still holds the first secret. The driver's ``source:`` line names the check and
+    the release. A form marked ``unverified:`` is never read so. One record serves every secret, the
     PPPoE password among them, and a Wi-Fi passphrase later.
 
     On a write, ``CLEAR`` text is written as the secret, and ``DEVICE_STORED`` text is written in

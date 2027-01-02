@@ -233,10 +233,11 @@ class SiteToSiteVpn(Protocol):
         IPv4 and an IPv6 session to one peer over one uplink where the device's identifier of the
         tunnel does not include the address family and the two do not differ in *tunnel_address*
         (``VpnPeerStatus``, *Address family*). A family that cannot name the remote transport of its
-        sessions reports one record per ``(name, uplink)`` with the state the device itself prints
-        for that pair, or refuses ``get_vpn_peers`` where the device prints only per-session states;
-        disagreeing sessions are never reported as ``VpnPeerState.UNKNOWN``. The two reads join as
-        the module docstring states (*The join*).
+        sessions reports one record per ``(name, uplink, tunnel_address)``, the last ``None`` where
+        the device prints none, with the state the device itself prints for those, or refuses
+        ``get_vpn_peers`` where the device prints only per-session states; disagreeing sessions are
+        never reported as ``VpnPeerState.UNKNOWN``. The two reads join as the module docstring
+        states (*The join*).
 
         Empty list when the device participates in no overlay.
         """

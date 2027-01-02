@@ -515,8 +515,9 @@ def test_p6_peer_record() -> None:
         " reported and there is one record per peer (and remote part and tunnel address, where"
         " reported)",
         "A family that holds sessions per remote transport but cannot name the remote transport"
-        " in its read reports one record per ``(name, uplink)`` with the state the device itself"
-        " prints for that pair, or refuses ``get_vpn_peers`` where the device prints only"
+        " in its read reports one record per ``(name, uplink, tunnel_address)``, the last ``None``"
+        " where the device prints none, with the state the device itself prints for those,"
+        " or refuses ``get_vpn_peers`` where the device prints only"
         " per-session states",
         "a driver never derives a pair's state from its sessions' states",
         '"Nothing derived"',

@@ -1622,12 +1622,12 @@ class VpnPeerStatus:
     names no remote device. Where the family does not report the local uplink, the record's
     ``uplink`` is not reported and there is one record per peer (and remote part and tunnel address,
     where reported). A family that holds sessions per remote transport but cannot name the remote
-    transport in its read reports one record per ``(name, uplink)`` with the state the device itself
-    prints for that pair, or refuses ``get_vpn_peers`` where the device prints only per-session
-    states: a driver never derives a pair's state from its sessions' states
-    (``docs/archetypes/README.md``, "Nothing derived"). Disagreeing sessions are never reported as
-    ``VpnPeerState.UNKNOWN``, which keeps its cannot-tell meaning (``docs/archetypes/README.md``,
-    "Unrecognised word").
+    transport in its read reports one record per ``(name, uplink, tunnel_address)``, the last
+    ``None`` where the device prints none, with the state the device itself prints for those, or
+    refuses ``get_vpn_peers`` where the device prints only per-session states: a driver never
+    derives a pair's state from its sessions' states (``docs/archetypes/README.md``, "Nothing
+    derived"). Disagreeing sessions are never reported as ``VpnPeerState.UNKNOWN``, which keeps its
+    cannot-tell meaning (``docs/archetypes/README.md``, "Unrecognised word").
 
     *tunnel_address* is the far end's address inside the overlay, as the device prints it for the
     session; ``None``: the record names none. It joins the record's key: ``(kind, name, uplink,
@@ -2326,8 +2326,9 @@ class BgpPeerGroup:
     (``BgpNeighbor.groups``). *interfaces* names the interfaces on which the device accepts
     neighbours for this group without an address or a range configured, as a set.
 
-    *password* and *description* are the group's own. What *password* ``None``, ``UNREADABLE`` and
-    ``DEVICE_STORED`` say of a neighbour (``BgpNeighbor``) holds for a group in the same words.
+    *password* and *description* are the group's own. *description* is by the rules of
+    ``RoutedInterface.description``. What *password* ``None``, ``UNREADABLE`` and ``DEVICE_STORED``
+    say of a neighbour (``BgpNeighbor``) holds for a group in the same words.
 
     A setting of the group that no field states does not make the read raise. A write that keeps the
     group keeps it, and the driver's docstring names it (``lossy:``).
@@ -2360,7 +2361,7 @@ class BgpNeighbor:
     routes only where its group, the process or the device's default switches the exchange on; a
     caller that needs it states ``True``. Neither is the session's state
     (``Bgp.get_bgp_neighbors``), and a switch-off of the whole process is ``BgpConfig.enabled``, not
-    the neighbour's. None of the three is part of what identifies the neighbour.
+    the neighbour's. No setting is part of what identifies the neighbour.
 
     *groups* names the peer groups and templates the neighbour is in, as a set: the order has no
     documented meaning on any reviewed family, so a request that differs only in order sends
@@ -2369,8 +2370,8 @@ class BgpNeighbor:
     *maybe_inherited* names the settings for which the device does not show, or its documentation
     does not say, whether the value read is the neighbour's own: a value that may come from its
     group, the process or the device's default, also where the device writes that line itself when
-    the neighbour is made, or a ``None`` beside which the neighbour may hold one. On a write it
-    makes no statement.
+    the neighbour is made, or a ``None`` beside which the neighbour may hold one (never in
+    *password*, which then reads ``UNREADABLE``). On a write it makes no statement.
 
     On a write, each setting ends as stated: a value becomes the neighbour's own, also where its
     group holds the same, and ``None`` takes the neighbour's own away, so that it follows its group

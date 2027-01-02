@@ -121,6 +121,8 @@ def test_p1_the_interface_states_its_instance_and_its_text() -> None:
         "Elsewhere the instance must exist; no write here creates one.",
         '``""`` is malformed (``ValueError``)',
         "the routing instance, the administrative state, the MTU and the description",
+        "A text the device writes by itself where none is configured reads ``None`` where the "
+        "family's pages give its form",
     )
 
 
@@ -179,6 +181,13 @@ def test_p2_the_neighbour_states_its_password() -> None:
         "It can still be removed.",
         "it asks for the password as held, and nothing is sent for it",
         "For any other neighbour it is a ``ValueError``: the caller supplies the password.",
+        "``None`` in *password* does not say that the session is unprotected",
+        "``DEVICE_STORED`` text can be bound to the neighbour or the group it was read from",
+        "A ``CLEAR`` password is written in the family's form that leaves it clear, where it has "
+        "one",
+        "or a ``None`` beside which the neighbour may hold one (never in *password*, which then "
+        "reads ``UNREADABLE``). On a write it makes no statement.",
+        "No setting is part of what identifies the neighbour.",
     )
 
 
@@ -187,6 +196,8 @@ def test_p2_the_group_says_the_same_in_the_same_words() -> None:
         BgpPeerGroup,
         "``None`` in *remote_as*, *accepted_as*, *enabled*, *ipv4_unicast*, *password* or "
         "*description*: the group holds no such setting.",
+        "*password* and *description* are the group's own. *description* is by the rules of "
+        "``RoutedInterface.description``.",
         "What *password* ``None``, ``UNREADABLE`` and ``DEVICE_STORED`` say of a neighbour "
         "(``BgpNeighbor``) holds for a group in the same words.",
     )
@@ -198,11 +209,12 @@ def test_p2_the_secret_states_its_exception_and_the_device_check() -> None:
         "is malformed on a write (``ValueError``) in every family, except where a field's "
         "docstring lets it stand for the secret as held (``BgpNeighbor.password``, "
         "``BgpPeerGroup.password``).",
-        "or where a device check showed that the device takes its printed line back as stored "
-        "text: the line entered again prints unchanged and still holds the first secret. The "
-        "driver's ``source:`` line names the check and the release.",
+        "has an input form for stored text, or where a device check showed that the device takes "
+        "its printed line back as stored text: the line entered again prints unchanged and "
+        "still holds the first secret. The driver's ``source:`` line names the check and the "
+        "release.",
         "has no input form and no device check showed one",
-        "never on a form marked ``unverified:``",
+        "A form marked ``unverified:`` is never read so.",
     )
 
 
@@ -229,6 +241,7 @@ def test_p4_the_facility_selects_nothing() -> None:
         "*facility* is the facility number (RFC 5424, 0 to 23)",
         "It selects nothing: which messages go is *roles* and *other_messages*.",
         "A held word that neither settles makes the read raise the no-acknowledgement error",
+        "``None``: the entry, as the device shows it, states none.",
         "``None`` in a request leaves the entry without a statement of its own.",
     )
 
@@ -275,7 +288,15 @@ def test_p5_the_key_of_a_session_is_one_everywhere() -> None:
         "and only another *tunnel_address* keeps the two apart",
         "one record per peer (and remote part and tunnel address, where reported)",
         "the address is the session's alone",
+        "Where two held entries answer to one session, the read raises the no-acknowledgement "
+        "error, naming them",
     )
+    for holder in (VpnPeerStatus, SiteToSiteVpn.get_vpn_peers):
+        _holds(
+            holder,
+            "reports one record per ``(name, uplink, tunnel_address)``, the last ``None`` where "
+            "the device prints none, with the state the device itself prints for those",
+        )
     _holds(SiteToSiteVpn.get_vpn_peers, "and the two do not differ in *tunnel_address*")
 
 
@@ -320,6 +341,7 @@ def test_p6_the_texts() -> None:
     _holds(
         AaaServerConfig,
         "are settings of the server's own entry, or of the named object it is kept in",
+        "There they are shared: a write changes the other servers too",
         "*source* and *source_interface* are by the rules of ``NtpServer``, for authentication",
         "in milliseconds",
     )
