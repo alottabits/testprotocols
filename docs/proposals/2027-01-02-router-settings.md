@@ -452,10 +452,12 @@ Taken on 2027-01-02, on the draft of this text:
   setting the driver cannot enter again.
 - P2: a configuration with an ``UNREADABLE`` password is changed elsewhere and written; the password is not sent. A
   neighbour that switches its group's password off reads and writes back unchanged.
-- P2, a device check on IOS XE: whether a printed `password 7 <text>` line is accepted when it is entered again. Until
-  it is, the driver reads such a password as ``UNREADABLE`` ("Secrets": stored text needs a proven input form). A
-  neighbour that is changed keeps it; one that is removed comes back only with a password the caller supplies.
-- P2, OneOS 6: a password without a type number reads ``CLEAR``, and ``CLEAR`` is written without one.
+- P2, a device check on the family whose stored line has no documented input form ("Neutrality evidence"): whether the
+  printed line, entered again, restores the password. Until it is done, the driver reads such a password as
+  ``UNREADABLE`` ("Secrets": stored text needs a proven input form). A neighbour that is changed keeps it; one that is
+  removed comes back only with a password the caller supplies.
+- P2: where a line without a type marker holds the password in clear, it reads ``CLEAR``, and ``CLEAR`` is written
+  without one.
 - P3, P4, P6: a source interface that the entry spells otherwise than the interface list reads by the name of the list,
   and the record written back sends nothing.
 
