@@ -692,13 +692,30 @@ the items above.
 | P12, row 22 | `set_interface_dhcp` points to the sentence on a key held twice, and `set_outbound_rules` says the same of its rules | Both call a key given twice a caller error |
 | P12, row 23 | `set_uplink_bandwidth`: the no-acknowledgement error is for a limit asked over a held policy of the kind the member writes that states no limit; `0` is sent there. A policy of another function in the slot stays refused per value, naming it. "Shared-object scope" says the same at its first exception. This narrows the row | The content of the first cannot be told as a limit ("Which error"). `0` over it is the removal, which needs no content ("Ambiguous object"). The second is an object of another function that the write would displace, which the first exception already refuses. "A policy that is no limit" fitted both, with two errors |
 | P2 | `set_command_authorization`: in the order the login order implies, the local accounts are `LOCAL`, also where the login order holds `ALSO_AFTER_REFUSAL` | That value stands in a login order only, so a login order copied as it is would be refused, and no text said why |
-| P12, row 16 | `set_acl`: a non-empty list is written also over a slot that names a missing or empty list, where the read raises; "Which error" gains this stated exception | By the rule a driver would refuse what it cannot read. The caller would then have to remove the binding first, which opens it until the next write, and the same binding is lost. Decided by the maintainer on 2026-12-24 and again on 2027-01-01 |
+| P12, row 16 | `set_acl`: a non-empty list is written also over a slot that names a missing or empty list, where the read raises; "Which error" gains this stated exception | By the rule a driver would refuse what it cannot read. The caller would then have to remove the binding first, which opens it until the next write, and the same binding is lost. Decided by the maintainer on 2027-01-01, with this implementation |
 | P12, row 14 | A filter names a family "by an address or by its protocol" | ICMP and ICMPv6 each name one address family without an address |
 | P12, row 26 | `update_server`: an address another held server has is refused as in `add_server` | On a family that cannot hold both, the write would replace the other server's port and secret |
 | P4 | `set_bound_list` and `set_acl`: lines that hold different lists, or some a list and others none, are written over by a binding without a *line*; `get_bound_list` calls them no such slot. "Which error" names the exception | `ManagementBinding` says that a write with `None` writes every line; a driver that refuses what its read raises over would break it |
 | P3 | `OperatorLogin`: where an order names protocols and never servers, a `ServerById` is refused per value, as a name is | The family has no place for either |
 | P9 | `tcpdump`: a `ValueError` where *duration_s* is given for a driver without the parameter, or beside *filters* | The operation would else drop the argument without a word |
-| P8 | `update_server(acct_port)` is a recorded exception to the rule on open vocabulary (`OPEN_VOCABULARY`, `docs/architecture/precise-types-design.md`) | A number, or the one value that takes the port away |
+| P8 | `update_server(acct_port)` is a recorded exception to rule C4, which asks for the bare enum on a new parameter (`docs/architecture/precise-types-design.md`; `OPEN_VOCABULARY` in `scripts/contract_surface.py`) | A number, or the one value that takes the port away |
 | P5 | One family whose page asks for both values: no code path refuses one of the two statements alone; the value is sent and the commit decides | The found state has to be writable again ("Undo"), and a commit is atomic |
 | P8 | One family counted as having no accounting port per server has one. `NO_ACCOUNTING` takes it away, and is refused per value where the accounting would go on at the default port. A second one counted so has a port on every server, always, and refuses the value | Pages of the vendors show the statement and its default |
 | P2 | One of the two families with "not found" ends the login at a refusal by the server, so `get_login_after_refusal` reads `ENDS`. For the other it stays not found | A page of the vendor says so |
+
+Neutrality evidence of the two corrections of counts, P8 and P2:
+
+- P8: Junos, statement `radius-server (System)`: `accounting-port`, one per server, "Default: 1813". RouterOS, manual
+  page "RADIUS": `accounting-port` of a `/radius` entry, "Default: 1813", with no form that leaves it out.
+- P2: RouterOS, manual page "RADIUS": "When the server of the first matching entry refuses the user, the router does not
+  ask the next entry." The family for which it stays not found is FortiOS.
+
+Where the conditions of round 1 that bind this PR are met:
+
+| Condition | Met in |
+| --- | --- |
+| C5 | `docs/architecture/precise-types-design.md`, the note of 2027-01-01, item 1: `BgpPeerStatus.remote_as` under the no-period exception |
+| C8 | `testoperations.pcap_capture:tcpdump` passes *duration_s* on |
+| C9 | The same note, item 2: the consumer check of `MemoryUtilization` |
+| C11 | `DeviceLifecycle.finalize_boot` is unchanged; a test pins its text |
+| C14 | `PortStatus.list_port_status` is unchanged |

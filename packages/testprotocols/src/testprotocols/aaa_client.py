@@ -248,7 +248,7 @@ class AaaClient(Protocol):
         (``docs/archetypes/README.md``, "Shared-object scope").
 
         A server with *held_in* has no place of its own in this order, so *names* does not hold it.
-        A ``ServerById`` of one is refused per value, naming it.
+        A ``ServerById`` of a server with *held_in* is refused per value, naming it.
 
         A write rejected at any step raises naming the step; the driver puts nothing back. The state
         is then the as-found server order of *protocol* where the family commits atomically,

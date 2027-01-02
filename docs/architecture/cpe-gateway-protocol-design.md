@@ -1201,7 +1201,7 @@ fired on 2026-12-01 with the managed-router design (its row M26): the pair,
 with `list_images` and `rollback_image`, landed there on the dual-image
 router families. A gateway family that publishes staged images (the TR-181
 `FirmwareImage` table, one of the five columns) implements the four staged
-members and answers `commit_image` (the delta of 2027-01-01); a family that
+members and refuses `commit_image` (the delta of 2027-01-01); a family that
 publishes none raises `NotSupportedError` from all five (`GAPS.md`
 2026-10-20).
 

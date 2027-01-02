@@ -2485,8 +2485,9 @@ their tags and PR history.
   `LocalAccounts.LOCAL_LOGINS_ONLY` and `DevicePassword.PRIVILEGED`. `ALSO_AFTER_REFUSAL` and
   `PRIVILEGED` belong in a login order only, the first never as its first entry, and
   `LOCAL_LOGINS_ONLY` in a command-authorization order only; anywhere else each is a `ValueError`,
-  which a driver raises before anything is sent. Old behaviour: an order with a
-  server without a name, or with one of these sources, made the read raise. New behaviour: it is
+  which a driver raises before anything is sent. `get_server_order` returns
+  `list[str | ServerById] | None` (was: `list[str] | None`), and *names* of `set_server_order` is
+  `list[str | ServerById]` (was: `list[str]`). Old behaviour: an order with a server without a name, or with one of these sources, made the read raise. New behaviour: it is
   read, and written back. Migration: report a server without a name, and each of two servers that
   carry one name, as `ServerById(server_id)`; accept one on a write, `KeyError` for an identifier
   the device does not hold; refuse a source the family does not have per value. On a family where a
@@ -2522,7 +2523,7 @@ their tags and PR history.
   Migration: report each where the device holds it, and refuse a value the family cannot hold per
   value; read `auto_negotiate=False` alone in place of raising. Proposal
   `docs/proposals/2027-01-01-router-state-as-found.md` P1, P4, P5, P7; PR #162.
-- **docstrings** `testprotocols.static_routes:StaticRoutes.remove_static_route`,
+- **docstrings** `testprotocols.static_routes:StaticRoutes.add_static_route`, `remove_static_route`,
   `testprotocols.reachability_probe:ReachabilityProbe.remove_probe`,
   `testprotocols.access_lists:AccessLists.get_acl`, `set_acl`,
   `testprotocols.interface_dhcp:InterfaceDhcp.set_interface_dhcp`,

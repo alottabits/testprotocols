@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import shlex
 import shutil
 import subprocess
 import warnings
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import cast
 
 import pytest
@@ -141,6 +142,18 @@ class _BeforeDuration(_Old):
         return "s1"
 
 
+class _Unreadable:
+    """A callable whose signature cannot be read, as of some compiled ones."""
+
+    __signature__ = 0
+
+    def __init__(self, start: Callable[..., str]) -> None:
+        self.start = start
+
+    def __call__(self, *args: object, **kwargs: object) -> str:
+        return self.start(*args, **kwargs)
+
+
 class _AnyKeyword(_Old):
     """A driver that forwards every keyword."""
 
@@ -159,6 +172,16 @@ def test_tcpdump_passes_the_duration_on() -> None:
     with tcpdump(cast(PcapCapture, forwards), "x.pcap", "eth0", duration_s=30):
         pass
     assert forwards.calls[0] == ("start_capture", ("eth0", 30))
+
+
+def test_tcpdump_passes_the_duration_on_where_a_signature_cannot_be_read() -> None:
+    driver = _Both()
+    driver.__dict__["start_capture"] = _Unreadable(driver.start_capture)
+    with pytest.raises(TypeError):
+        inspect.signature(driver.start_capture)
+    with tcpdump(driver, "x.pcap", "eth0", duration_s=30):
+        pass
+    assert driver.durations == [30]
 
 
 def test_tcpdump_without_a_duration_calls_a_driver_that_does_not_know_it_as_before() -> None:

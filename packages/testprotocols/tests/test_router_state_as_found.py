@@ -437,7 +437,8 @@ def test_p11_the_way_back_and_the_list_state_the_commit() -> None:
         ),
         (
             AaaClient.set_server_order,
-            "so *names* does not hold it. A ``ServerById`` of one is refused per value, naming it.",
+            "so *names* does not hold it. A ``ServerById`` of a server with *held_in* is refused "
+            "per value, naming it.",
         ),
         (
             OperatorLogin,

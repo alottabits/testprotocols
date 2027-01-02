@@ -6960,6 +6960,8 @@ stay open, each with the behaviour it states until it is made.
   it gives (`commit_image`, the fifth staged member); 1 restarts by one of its
   two forms, 3 only by an option or another command, and 3 do not. No commit
   of a boot image was found on the other 7, which refuse `commit_image`.
+  Where the only activation restarts the device, `upgrade_firmware` no longer
+  has the order row M73 states (`SPLITS.md`, `DeviceLifecycle`, 2026-12-01).
   `finalize_boot` commits nothing.
 
   *Access lists.* P12, rows 16 and 17: a missing or empty list reads as an
@@ -6969,7 +6971,7 @@ stay open, each with the behaviour it states until it is made.
   say. Writing back an open list sends nothing and leaves the open part as
   held.
   `set_acl` writes a non-empty list over such a slot also where the read
-  raises (the maintainer, 2026-12-24 and 2027-01-01): a refusal would leave
+  raises (decided by the maintainer on 2027-01-01): a refusal would leave
   only the removal first, which opens the binding until the next write.
   *Zones* (row 13): 1 family holds its zones in a named container, which
   no member creates. Rows 4 to 12, 14, 15, 18 and 21 to 26 also change texts of
