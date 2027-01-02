@@ -222,7 +222,7 @@ the interface description as its row.
   | On the group only | FortiSwitchOS |
   | Stored text with an input form | Comware, SR OS, EOS; OneOS 6 (a type number beside the text: one for clear text to be stored, another for text already stored); VRP (clear, or stored by a keyword that takes both forms, which the page tells apart by length only: a device check) |
   | Clear, as entered | OneOS 6, where the line has no type number |
-  | Clear, or stored by a device-wide switch | IOS XE, Catalyst 9300. Stored, the line prints as `password 7 <text>`; whether the command takes that line back is not found, and its page rules out a password of the form "number-space-anything": a device check |
+  | Clear, or stored by a device-wide switch | IOS XE, Catalyst 9300. Stored, the line prints as `password 7 <text>`. No page gives it as an input form; a device (IOS XE 26.02.01, neighbour shut down) took the printed line back, printed it again unchanged, and the text still decoded to the first password |
   | Clear by a further command or flag | Junos, EX4400, RouterOS (left out of the reply for a user without the right) |
   | Not given | Catalyst SD-WAN. Form not found: FortiOS, FortiGate, FortiSwitchOS, AOS-CX, Meraki MX, Prisma SD-WAN, VeloCloud |
   | A password can be held switched off | Prisma SD-WAN, VeloCloud (concluded from their two fields; no page says so) |
@@ -503,11 +503,11 @@ the interface description as its row.
   setting the driver cannot enter again.
 - P2: a configuration with an ``UNREADABLE`` password is changed elsewhere and written; the password is not sent. A
   neighbour with one of the two states the record cannot state makes the read raise, and can be removed.
-- P2, two device checks: on the family whose stored line has no documented input form, whether the printed line,
-  entered again, restores the password; on the family that takes clear and stored text behind one keyword, whether
-  stored text is taken as stored ("Neutrality evidence"). Until its check is done, each driver reads such a password
-  as ``UNREADABLE`` ("Secrets": stored text needs a proven input form). A neighbour that is changed keeps it; one that
-  is removed comes back only with a password the caller supplies.
+- P2, one device check is open, on the family that takes clear and stored text behind one keyword: whether stored text
+  is taken as stored ("Neutrality evidence"). Until it is done, the driver reads such a password as ``UNREADABLE``
+  ("Secrets": stored text needs a proven input form). A neighbour that is changed keeps it; one that is removed comes
+  back only with a password the caller supplies. The other check of the draft is done: the printed line is an input
+  form.
 - P2: where a line without a type marker holds the password in clear, it reads ``CLEAR``, and ``CLEAR`` is written
   without one.
 - P3, P4, P6: a source interface that the entry spells otherwise than the interface list reads by the name of the list,
